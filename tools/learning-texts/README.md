@@ -15,10 +15,10 @@ a file whose size or SHA-256 differs from the lock stops the build.
 
 | Collection | Edition | Source | Licence |
 |---|---|---|---|
-| `bavli` | Wikisource Talmud Bavli | Sefaria export | CC-BY-SA |
+| `bavli` | William Davidson Edition, vocalized Aramaic; מתני׳/גמ׳ markers from the Wikisource Talmud Bavli (same segments); perek names from Sefaria's index | Sefaria export | CC-BY-NC (markers CC-BY-SA) |
 | `yerushalmi` | H. W. Guggenheimer, *The Jerusalem Talmud* (De Gruyter 1999–2015), Hebrew text | Sefaria export | CC-BY |
 | `mishnah` | Mishnah after the Kaufmann manuscript, ed. Dan Be'eri | Sefaria export | Public domain |
-| `rambam` | Wikisource Mishneh Torah (a few lost halachot from he.wikisource's own chapter pages) | Sefaria export, he.wikisource | CC-BY-SA |
+| `rambam` | Torat Emet 363/370, vocalized; the four introductory books, Chametz uMatzah 9 and empty halachot from the Wikisource Mishneh Torah (some lost halachot of that from he.wikisource's own chapter pages) | Sefaria export, he.wikisource | CC BY-NC-SA 2.5 / CC-BY-SA |
 | `tanakh` | Miqra al pi ha-Masorah | Sefaria export | CC-BY-SA |
 | `kitzur` | Kitzur Shulchan Aruch, Torat Emet 357 (vocalized); siman titles from Sefaria's index of the book | Sefaria export (`json/` and `schemas/`) | Public domain (as Sefaria marks it) |
 | `shemirat-halashon` | Shemirat HaLashon, Torat Emet 370 (vocalized), footnotes kept on lines of their own | Sefaria export | CC BY-NC-SA 2.5 (Torat Emet's terms) |

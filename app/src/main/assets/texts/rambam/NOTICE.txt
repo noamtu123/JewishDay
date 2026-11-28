@@ -1,0 +1,5 @@
+Mishneh Torah: the Torat Emet edition (Torat Emet 363 and 370), vocalized, as published by Sefaria
+(sefaria.org); Torat Emet's terms are CC BY-NC-SA 2.5, https://creativecommons.org/licenses/by-nc-sa/2.5/ .
+The four introductory books, Hilchot Chametz uMatzah 9 and a few halachot Torat Emet leaves empty: the
+Wikisource Mishneh Torah (Hebrew Wikisource contributors, CC BY-SA 4.0), some chapters from he.wikisource's
+own pages. Reformatted for JewishDay: markup removed, one halacha per line.

@@ -37,6 +37,7 @@ private const val ContactEmail = "jewishdayapp@gmail.com"
 private const val TapsToUnlockDeveloperMode = 7
 private const val CcBySaUrl = "https://creativecommons.org/licenses/by-sa/4.0/"
 private const val CcByUrl = "https://creativecommons.org/licenses/by/4.0/"
+private const val CcByNcUrl = "https://creativecommons.org/licenses/by-nc/4.0/"
 private const val CcByNcSaUrl = "https://creativecommons.org/licenses/by-nc-sa/2.5/"
 private const val ToratEmetTermsUrl = "https://www.toratemetfreeware.com/online/a_rights.html"
 
@@ -227,6 +228,12 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             label = stringResource(R.string.about_texts_license_by),
             value = "creativecommons.org/licenses/by/4.0",
             onClick = { onOpen(CcByUrl) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+        AboutLinkRow(
+            label = stringResource(R.string.about_texts_license_by_nc),
+            value = "creativecommons.org/licenses/by-nc/4.0",
+            onClick = { onOpen(CcByNcUrl) },
         )
         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
         AboutLinkRow(

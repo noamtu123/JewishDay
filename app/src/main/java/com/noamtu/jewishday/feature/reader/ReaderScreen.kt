@@ -241,8 +241,8 @@ private fun ReaderTopBar(
                 }
             }
         }
-        // Only where the text is pointed: on an unpointed daf the switch would do nothing.
-        if (state.portion?.hasPoints == true) {
+        // Always there: every track is read pointed now, and the switch shows it with or without.
+        run {
             val pointsLabel = stringResource(R.string.reader_points)
             IconToggleButton(
                 checked = state.showPoints,

@@ -1,0 +1,4 @@
+Talmud Bavli: the William Davidson Edition, vocalized Aramaic (Sefaria, sefaria.org), licensed
+CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/ . The מתני׳ / גמ׳ markers it leaves out, and the
+perek names, from the Wikisource Talmud Bavli (Hebrew Wikisource contributors, CC BY-SA 4.0) and Sefaria's index.
+Reformatted for JewishDay: markup removed, one segment per line.

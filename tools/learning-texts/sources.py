@@ -22,9 +22,15 @@ WIKISOURCE_API = "https://he.wikisource.org/w/api.php"
 WIKISOURCE_RAW = "https://he.wikisource.org/w/index.php?oldid={rev}&action=raw"
 
 BAVLI_VERSION = "Wikisource Talmud Bavli.json"
+# The vocalized text the Bavli is read in; the Wikisource text still gives the מתני׳/גמ׳ markers it drops.
+BAVLI_VOCALIZED = "William Davidson Edition - Vocalized Aramaic.json"
 YERUSHALMI_VERSION = "The Jerusalem Talmud, edition by Heinrich W. Guggenheimer. Berlin, De Gruyter, 1999-2015.json"
 MISHNAH_VERSION = "Mishnah based on the Kaufmann manuscript, edited by Dan Be'eri.json"
 RAMBAM_VERSION = "Wikisource Mishneh Torah.json"
+# Torat Emet's vocalized Mishneh Torah: "363" for most books, "370" for Sefer Ahavah, and Kings and Wars with
+# the censor's omissions put back. The four introductory books have no Torat Emet version (Wikisource only).
+RAMBAM_POINTED = ("Torat Emet 363.json", "Torat Emet 363 .json", "Torat Emet 370.json",
+                  "Torat Emet 363 - censorship omissions reinserted  .json")
 TANAKH_VERSION = "Miqra according to the Masorah.json"
 # Torat Emet's texts, by way of Sefaria. The Kitzur's siman titles come from Sefaria's index of the book.
 KITZUR_TEXT = "json/Halakhah/Kitzur Shulchan Arukh/Hebrew/Torat Emet 357.json"
@@ -95,6 +101,8 @@ def sefaria_entries():
         parts = path.split("/")
         if len(parts) == 7 and parts[5] == "Hebrew" and parts[6] == BAVLI_VERSION:
             entries.append(("bavli", parts[4], path))
+        if len(parts) == 7 and parts[5] == "Hebrew" and parts[6] == BAVLI_VOCALIZED:
+            entries.append(("bavli-vocalized", parts[4], path))
     for path in sefaria_names("json/Talmud/Yerushalmi/Seder "):
         parts = path.split("/")
         if len(parts) == 7 and parts[5] == "Hebrew" and parts[6] == YERUSHALMI_VERSION:
@@ -107,6 +115,8 @@ def sefaria_entries():
         parts = path.split("/")
         if len(parts) == 7 and parts[5] == "Hebrew" and parts[6] == RAMBAM_VERSION:
             entries.append(("rambam", parts[4].removeprefix("Mishneh Torah, "), path))
+        if len(parts) == 7 and parts[5] == "Hebrew" and parts[6] in RAMBAM_POINTED:
+            entries.append(("rambam-pointed", f"{parts[4].removeprefix('Mishneh Torah, ')}|{parts[6][:-5].strip()}", path))
     for section in ("Prophets", "Writings"):
         for path in sefaria_names(f"json/Tanakh/{section}/"):
             parts = path.split("/")

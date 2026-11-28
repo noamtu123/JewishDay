@@ -689,7 +689,7 @@
     <!-- About: heading of the credits for the texts the learning reader shows. -->
     <string name="about_texts_title">Texts in the learning reader</string>
     <!-- About: credit line. Keep "Hebrew Wikisource contributors" and the licence name exact. -->
-    <string name="about_texts_bavli">Talmud Bavli and Mishneh Torah: Hebrew Wikisource contributors, licensed CC BY-SA.</string>
+    <string name="about_texts_bavli">Talmud Bavli: the William Davidson Edition, vocalized (Sefaria), licensed CC BY-NC. Its מתני׳ / גמ׳ markers, and the Mishneh Torah\'s introductory books and a few of its chapters: Hebrew Wikisource contributors, licensed CC BY-SA.</string>
     <!-- About: credit line. Keep the editor's name, publisher and licence name exact. -->
     <string name="about_texts_yerushalmi">Talmud Yerushalmi: edition by Heinrich W. Guggenheimer (Berlin: De Gruyter, 1999–2015), licensed CC BY.</string>
     <!-- About: credit line. Keep the names and the licence name exact. -->
@@ -711,7 +711,7 @@
     <!-- About: credit line. Keep "Torat Emet" exact. -->
     <string name="about_texts_kitzur">Kitzur Shulchan Aruch, vocalized: the Torat Emet edition, marked public domain by Sefaria.</string>
     <!-- About: credit line. Keep "Torat Emet" and the licence name exact; it allows non-commercial use only. -->
-    <string name="about_texts_shemirat_halashon">Shemirat HaLashon: the Torat Emet edition, licensed CC BY-NC-SA 2.5 (attribution, non-commercial, share-alike).</string>
+    <string name="about_texts_shemirat_halashon">Shemirat HaLashon and the vocalized Mishneh Torah: the Torat Emet edition, licensed CC BY-NC-SA 2.5 (attribution, non-commercial, share-alike).</string>
     <!-- About row: open Torat Emet's terms of use. -->
     <string name="about_texts_torat_emet_terms">Torat Emet\'s terms of use</string>
     <!-- About row: open the CC BY-NC-SA 2.5 licence. -->
@@ -728,4 +728,6 @@
     <string name="reader_finished_cycle">This completes the cycle of %1$s.</string>
     <!-- About: credit line for the reader's Hebrew font. Keep the font's name and licence exact. -->
     <string name="about_texts_font">Hebrew font: Noto Serif Hebrew, by the Noto Project Authors, licensed under the SIL Open Font License 1.1.</string>
+    <!-- About row: open the CC BY-NC licence. -->
+    <string name="about_texts_license_by_nc">CC BY-NC 4.0 licence</string>
 </resources>

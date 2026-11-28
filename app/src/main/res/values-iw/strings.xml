@@ -366,7 +366,7 @@
     <string name="reader_next_day">היום הבא</string>
     <string name="reader_missing">הטקסט של היום הזה אינו כלול באפליקציה.</string>
     <string name="about_texts_title">הטקסטים בקורא הלימוד</string>
-    <string name="about_texts_bavli">תלמוד בבלי ומשנה תורה: תורמי ויקיטקסט העברית (Hebrew Wikisource contributors), ברישיון CC BY-SA.</string>
+    <string name="about_texts_bavli">תלמוד בבלי: מהדורת וויליאם דוידסון, מנוקדת (ספריא), ברישיון CC BY-NC. סימוני מתני׳ / גמ׳, וספרי ההקדמה וכמה פרקים של משנה תורה: תורמי ויקיטקסט העברית (Hebrew Wikisource contributors), ברישיון CC BY-SA.</string>
     <string name="about_texts_yerushalmi">תלמוד ירושלמי: מהדורת היינריך גוגנהיימר (Heinrich W. Guggenheimer; ברלין: De Gruyter, 1999–2015), ברישיון CC BY.</string>
     <string name="about_texts_tanakh">תנ״ך: מקרא על פי המסורה, ברישיון CC BY-SA.</string>
     <string name="about_texts_mishnah">משנה: כתב יד קאופמן, בעריכת דן בארי, נחלת הכלל.</string>
@@ -377,7 +377,7 @@
     <string name="reader_text_larger">הגדלת הטקסט</string>
     <string name="reader_note_whole_chapters">במהדורה זו אין סימון לדפי הבבלי במסכת שקלים, ולכן מוצג כל הפרק שהדף נמצא בו (ושני הפרקים, כשאחד מסתיים בו).</string>
     <string name="about_texts_kitzur">קיצור שולחן ערוך מנוקד: מהדורת תורת אמת, שספריא מסמנת כנחלת הכלל.</string>
-    <string name="about_texts_shemirat_halashon">שמירת הלשון: מהדורת תורת אמת, ברישיון CC BY-NC-SA 2.5 (ייחוס, שימוש לא מסחרי, שיתוף זהה).</string>
+    <string name="about_texts_shemirat_halashon">שמירת הלשון ומשנה תורה המנוקד: מהדורת תורת אמת, ברישיון CC BY-NC-SA 2.5 (ייחוס, שימוש לא מסחרי, שיתוף זהה).</string>
     <string name="about_texts_torat_emet_terms">תנאי השימוש של תורת אמת</string>
     <string name="about_texts_license_by_nc_sa">רישיון CC BY-NC-SA 2.5</string>
     <string name="reader_contents">לקפוץ למקום בטקסט</string>
@@ -385,4 +385,5 @@
     <string name="reader_finished_book">סיום %1$s.</string>
     <string name="reader_finished_cycle">בזה נשלם מחזור %1$s.</string>
     <string name="about_texts_font">גופן עברי: Noto Serif Hebrew, מאת Noto Project Authors, ברישיון SIL Open Font License 1.1.</string>
+    <string name="about_texts_license_by_nc">רישיון CC BY-NC 4.0</string>
 </resources>

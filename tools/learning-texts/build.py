@@ -191,16 +191,32 @@ def bold_markers(line):
     return GEMARA_MARKER.sub(lambda m: m.group(1) if line[max(0, m.start() - 3):m.start()] == "<b>" else f"<b>{m.group(1)}</b>", line)
 
 
-def bavli_book(data, index):
+MARKER_START = re.compile(r"^(?:<b>)?(מתני['׳]|גמ['׳])(?:</b>)?\s")
+
+
+def bavli_book(data, index, vocalized):
+    """
+    The William Davidson vocalized text, amud by amud and segment by segment as Sefaria numbers them,
+    with the מתני׳ / גמ׳ markers that edition leaves out taken from the Wikisource text, which lines up with it
+    segment for segment (checked here).
+    """
+    plain = json.loads(data)["text"]
+    pointed = json.loads(vocalized)["text"]
+    if [len(amud_segments) for amud_segments in plain] != [len(amud_segments) for amud_segments in pointed]:
+        raise SystemExit("Bavli: the vocalized edition does not line up with Wikisource")
     book = Book()
     lines_of = {}
-    for position, segments in enumerate(json.loads(data)["text"]):
+    for position, segments in enumerate(pointed):
         if not segments:
             continue
         book.section(amud(position))
         for number, segment in enumerate(segments, start=1):
             lines_of[f"{amud(position)}:{number}"] = len(book.lines)
-            book.line(bold_markers(clean_talmud(segment)))
+            text = clean_talmud(segment) or bold_markers(clean_talmud(plain[position][number - 1]))
+            marker = MARKER_START.match(bold_markers(clean_talmud(plain[position][number - 1])))
+            if marker and not MARKER_START.match(text):
+                text = f"<b>{marker.group(1)}</b> {text}"
+            book.line(text)
     for node in json.loads(index)["alts"]["Chapters"]["nodes"]:
         start = node["wholeRef"].rsplit(" ", 1)[1].split("-")[0]
         if start not in lines_of:
@@ -430,6 +446,17 @@ def shemirat_halashon_book(data):
 
 
 NOTICES = {
+    "bavli": """Talmud Bavli: the William Davidson Edition, vocalized Aramaic (Sefaria, sefaria.org), licensed
+CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/ . The מתני׳ / גמ׳ markers it leaves out, and the
+perek names, from the Wikisource Talmud Bavli (Hebrew Wikisource contributors, CC BY-SA 4.0) and Sefaria's index.
+Reformatted for JewishDay: markup removed, one segment per line.
+""",
+    "rambam": """Mishneh Torah: the Torat Emet edition (Torat Emet 363 and 370), vocalized, as published by Sefaria
+(sefaria.org); Torat Emet's terms are CC BY-NC-SA 2.5, https://creativecommons.org/licenses/by-nc-sa/2.5/ .
+The four introductory books, Hilchot Chametz uMatzah 9 and a few halachot Torat Emet leaves empty: the
+Wikisource Mishneh Torah (Hebrew Wikisource contributors, CC BY-SA 4.0), some chapters from he.wikisource's
+own pages. Reformatted for JewishDay: markup removed, one halacha per line.
+""",
     "kitzur": """Kitzur Shulchan Aruch (R. Shlomo Ganzfried), vocalized: the Torat Emet edition (Torat Emet 357),
 as published by Sefaria (sefaria.org), which marks it public domain. Siman titles from Sefaria's index of
 the book. Reformatted for JewishDay: markup removed, one se'if per line.
@@ -442,6 +469,42 @@ Attribution: Torat Emet (toratemetfreeware.com). Non-commercial use only; adapta
 Reformatted for JewishDay: markup removed, one paragraph per line, each footnote on a line of its own.
 """,
 }
+
+
+def book_chapters(book):
+    """A chapters book's lines, chapter by chapter: {chapter: [lines]}."""
+    starts = [(int(entry[1]), int(entry[2])) for entry in book.index if entry[0] == "S"]
+    ends = [start for _, start in starts[1:]] + [len(book.lines)]
+    return {chapter: book.lines[start:end] for (chapter, start), end in zip(starts, ends)}
+
+
+def rambam_pointed_book(torat_emet, wikisource):
+    """
+    Torat Emet's vocalized chapters wherever it has them, its own halacha numbering kept; a chapter it
+    lacks (Leavened Bread's ninth, the Haggadah) or a halacha it leaves empty comes from the Wikisource text.
+    """
+    pointed = json.loads(torat_emet)["text"]
+    plain = book_chapters(wikisource)
+    book = Book()
+    from_wikisource = 0
+    for chapter in sorted(set(plain) | set(range(1, len(pointed) + 1))):
+        segments = pointed[chapter - 1] if chapter <= len(pointed) else []
+        if not any(segment.strip() for segment in segments):
+            book.section(str(chapter))
+            for line in plain[chapter]:
+                book.line(line)
+            from_wikisource += 1
+            continue
+        book.section(str(chapter))
+        for number, segment in enumerate(segments, start=1):
+            text = clean_rambam(re.sub(r"<img\b[^>]*>", "", segment))
+            if not text:
+                fallback = plain.get(chapter, [])
+                if number > len(fallback) or not fallback[number - 1]:
+                    raise SystemExit(f"Rambam chapter {chapter}: halacha {number} is empty in both editions")
+                text = fallback[number - 1]
+            book.line(text)
+    return book, from_wikisource
 
 
 # ---- The app's own names (from its schedule tables) ----
@@ -482,7 +545,7 @@ def build():
         shutil.rmtree(OUT)
     for (collection, name), data in files.items():
         if collection == "bavli":
-            bavli_book(data, files[("bavli-index", name)]).write(os.path.join(OUT, "bavli"), name)
+            bavli_book(data, files[("bavli-index", name)], files[("bavli-vocalized", name)]).write(os.path.join(OUT, "bavli"), name)
         elif collection == "yerushalmi":
             yerushalmi_book(name, data, files[("yerushalmi-index", name)]).write(os.path.join(OUT, "yerushalmi"), name)
         elif collection == "tanakh":
@@ -506,8 +569,24 @@ def build():
         if collection == "rambam-fill":
             book, chapter = key.split("|")
             fills.setdefault(book, {})[int(chapter)] = rambam_fill(data.decode("utf-8"))
+    pointed = {}
+    for (collection, key), data in files.items():
+        book, version = key.split("|") if "|" in key else (key, "")
+        # The "censorship omissions reinserted" version is only a fragment of Kings and Wars 11.
+        if collection == "rambam-pointed" and "censorship" not in version:
+            pointed[normalized(book)] = data
+    wikisource_chapters = 0
     for name, data in rambam.items():
-        chapters_book(data, clean_rambam, fills.pop(name, None)).write(os.path.join(OUT, "rambam"), name)
+        wikisource = chapters_book(data, clean_rambam, fills.pop(name, None))
+        torat_emet = pointed.get(normalized(name))
+        if torat_emet is None:
+            wikisource.write(os.path.join(OUT, "rambam"), name)
+            wikisource_chapters += sum(1 for entry in wikisource.index if entry[0] == "S")
+            continue
+        book, from_wikisource = rambam_pointed_book(torat_emet, wikisource)
+        wikisource_chapters += from_wikisource
+        book.write(os.path.join(OUT, "rambam"), name)
+    print(f"Rambam chapters still from Wikisource: {wikisource_chapters}")
     if fills:
         raise SystemExit(f"Fills for unknown books: {list(fills)}")
     kitzur_book(files[("kitzur", "text")], files[("kitzur", "index")]).write(os.path.join(OUT, "kitzur"), "Kitzur Shulchan Arukh")
