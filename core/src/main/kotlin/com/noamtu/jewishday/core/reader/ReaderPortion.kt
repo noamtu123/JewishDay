@@ -72,12 +72,12 @@ public class TextLibrary(private val store: TextStore) {
             val loaded = book(part.book) ?: return null
             val lines = loaded.index.lines(part.span) ?: return null
             if (crossesBooks) blocks += ReaderBlock.Heading(TextHeading.Book(part.book))
-            blocks += partBlocks(part.book, loaded, lines)
+            blocks += partBlocks(part.book, loaded, lines, part.showPages)
         }
         return ReaderPortion(plan, blocks).takeIf { portion -> portion.blocks.any { it is ReaderBlock.Segment } }
     }
 
-    private fun partBlocks(book: TextBook, loaded: LoadedBook, lines: IntRange): List<ReaderBlock> = buildList {
+    private fun partBlocks(book: TextBook, loaded: LoadedBook, lines: IntRange, showPages: Boolean): List<ReaderBlock> = buildList {
         val index = loaded.index
         for (line in lines) {
             // The first line names where the reading starts, even mid-section; later ones only what starts there.
@@ -86,7 +86,7 @@ public class TextLibrary(private val store: TextStore) {
                 add(ReaderBlock.Heading(TextHeading.Section(book.collection, section.key, section.title)))
             }
             val page = if (line == lines.first) index.pageAt(line) else index.pageStartingAt(line)
-            if (page != null) add(ReaderBlock.Heading(TextHeading.Page(page.page)))
+            if (page != null && showPages) add(ReaderBlock.Heading(TextHeading.Page(page.page)))
             val text = loaded.lines[line]
             if (text.isNotBlank()) add(ReaderBlock.Segment(book, index.address(line), text))
         }

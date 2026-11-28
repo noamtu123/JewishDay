@@ -41,7 +41,7 @@ public data class TextBook(val collection: TextCollection, val name: String) {
 }
 
 // The Bavli by KosherJava's masechta number. Shekalim (the Yerushalmi's, paged as the Vilna Shas prints
-// it), Kinnim and Middot (Mishnah alone) have no amud-by-amud text in this edition: null.
+// it), Kinnim and Middot (Mishnah alone) are not in this edition: null, read from other books (ReadingPlans.kt).
 internal val BavliBooks: List<String?> = listOf(
     "Berakhot", "Shabbat", "Eruvin", "Pesachim", null, "Yoma", "Sukkah", "Beitzah", "Rosh Hashanah", "Taanit",
     "Megillah", "Moed Katan", "Chagigah", "Yevamot", "Ketubot", "Nedarim", "Nazir", "Sotah", "Gittin", "Kiddushin",
@@ -49,9 +49,6 @@ internal val BavliBooks: List<String?> = listOf(
     "Zevachim", "Menachot", "Chullin", "Bekhorot", "Arakhin", "Temurah", "Keritot", "Meilah", null, "Tamid", null,
     "Niddah",
 )
-
-// KosherJava's masechta number for Tamid, whose daf yomi starts at 26 though the text starts on 25b.
-internal const val BavliTamid = 37
 
 /** The Yerushalmi by KosherJava's masechta number. */
 internal val YerushalmiBooks: List<String> = listOf(

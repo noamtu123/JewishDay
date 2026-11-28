@@ -24,11 +24,11 @@ public data class SegmentRef(val section: String, val segment: Int? = null)
 /** A stretch of one book. */
 @Immutable
 public sealed interface TextSpan {
-    /**
-     * A whole daf: both amudim in the Bavli, from the start of its Vilna page to the next daf's in the
-     * Yerushalmi. [fromBookStart] takes in what the book prints before it (Tamid opens on 25b, read with 26).
-     */
-    public data class Daf(val daf: Int, val fromBookStart: Boolean = false) : TextSpan
+    /** A whole daf: both amudim in the Bavli, from the start of its Vilna page to the next daf's in the Yerushalmi. */
+    public data class Daf(val daf: Int) : TextSpan
+
+    /** From the book's last marked Vilna page to its end. */
+    public data object FromLastPage : TextSpan
 
     /**
      * From [from] (its first segment when [SegmentRef.segment] is null) through [to] (its last), or to the
@@ -39,11 +39,25 @@ public sealed interface TextSpan {
 
 /** One book's share of a day's reading. */
 @Immutable
-public data class ReadingPart(val book: TextBook, val span: TextSpan)
+public data class ReadingPart(val book: TextBook, val span: TextSpan, val showPages: Boolean = true)
+
+/** Where the text shown is not exactly the day's reading, what it is instead. */
+public enum class ReadingNote {
+    /** The Bavli's Shekalim: the edition does not mark the Bavli's pages, so the whole perek (or two) the daf is in. */
+    WholeChapters,
+
+    /** Yerushalmi Niddah 13: the edition does not mark it, so the text from the last page it marks (12b) to its end. */
+    FromLastMarkedPage,
+}
 
 /** A day's reading on one track, in order: usually one part, more when it crosses books. */
 @Immutable
-public data class ReadingPlan(val track: OfflineLearningTrack, val date: LocalDate, val parts: List<ReadingPart>)
+public data class ReadingPlan(
+    val track: OfflineLearningTrack,
+    val date: LocalDate,
+    val parts: List<ReadingPart>,
+    val note: ReadingNote? = null,
+)
 
 /**
  * The text [track] reads on [date], or null when the reader has none for it: a day the track rests,
@@ -51,8 +65,8 @@ public data class ReadingPlan(val track: OfflineLearningTrack, val date: LocalDa
  */
 public fun readingPlan(track: OfflineLearningTrack, date: LocalDate): ReadingPlan? {
     val parts = when (track) {
-        OfflineLearningTrack.DafYomiBavli -> bavliParts(date)
-        OfflineLearningTrack.DafYomiYerushalmi -> yerushalmiParts(date)
+        OfflineLearningTrack.DafYomiBavli -> return bavliPlan(date)
+        OfflineLearningTrack.DafYomiYerushalmi -> return yerushalmiPlan(date)
         OfflineLearningTrack.MishnahYomi -> mishnahParts(date)
         OfflineLearningTrack.RambamYomi -> rambamParts(date, 1)
         OfflineLearningTrack.RambamYomiThreeChapters -> rambamParts(date, 3)
@@ -64,25 +78,88 @@ public fun readingPlan(track: OfflineLearningTrack, date: LocalDate): ReadingPla
     return parts?.takeIf { it.isNotEmpty() }?.let { ReadingPlan(track, date, it) }
 }
 
+private fun plan(track: OfflineLearningTrack, date: LocalDate, vararg parts: ReadingPart, note: ReadingNote? = null) =
+    ReadingPlan(track, date, parts.toList(), note)
+
 /** Whether [track]'s row opens the reader at all (some tracks still do not on some days). */
 public fun OfflineLearningTrack.hasReader(): Boolean = this != OfflineLearningTrack.ShemiratHaLashon
 
-private fun bavliParts(date: LocalDate): List<ReadingPart>? {
+private fun bavliPlan(date: LocalDate): ReadingPlan? {
     val daf = runCatching { YomiCalculator.getDafYomiBavli(JewishCalendar(date)) }.getOrNull() ?: return null
-    val name = BavliBooks.getOrNull(daf.masechtaNumber) ?: return null
-    val span = TextSpan.Daf(daf.daf, fromBookStart = daf.masechtaNumber == BavliTamid && daf.daf == 26)
-    return listOf(ReadingPart(TextBook(TextCollection.Bavli, name), span))
+    val track = OfflineLearningTrack.DafYomiBavli
+    fun bavli(name: String, daf: Int) = ReadingPart(TextBook(TextCollection.Bavli, name), TextSpan.Daf(daf))
+    fun mishnah(name: String, from: String, to: String) =
+        ReadingPart(TextBook(TextCollection.Mishnah, name), TextSpan.Segments(mishnahRef(from), mishnahRef(to)))
+    return when (daf.masechtaNumber) {
+        BavliShekalim -> shekalimPlan(date, daf.daf)
+        // Meilah ends on 22a; the rest of the daf is Kinnim's first perek.
+        BavliMeilah -> if (daf.daf == KinnimFirstDaf) {
+            plan(track, date, bavli("Meilah", daf.daf), mishnah("Kinnim", "1:1", "1:4"))
+        } else {
+            plan(track, date, bavli("Meilah", daf.daf))
+        }
+        BavliKinnim -> {
+            val (from, to) = KinnimDafim[daf.daf] ?: return null
+            // Kinnim ends on 25a, and Tamid begins on 25b.
+            val tamid = listOfNotNull(bavli("Tamid", daf.daf).takeIf { daf.daf == TamidFirstDaf })
+            plan(track, date, mishnah("Kinnim", from, to), *tamid.toTypedArray())
+        }
+        BavliMiddot -> MiddotDafim[daf.daf]?.let { (from, to) -> plan(track, date, mishnah("Middot", from, to)) }
+        else -> BavliBooks.getOrNull(daf.masechtaNumber)?.let { plan(track, date, bavli(it, daf.daf)) }
+    }
 }
+
+private fun mishnahRef(place: String): SegmentRef = chapterAndNumber(place)
+
+// KosherJava's masechta numbers for the tractates the Vilna Shas prints without a Bavli of their own.
+private const val BavliShekalim = 4
+private const val BavliMeilah = 35
+private const val BavliKinnim = 36
+private const val BavliMiddot = 38
+private const val KinnimFirstDaf = 22
+private const val TamidFirstDaf = 25
+
+// The mishnayot of Kinnim and Middot (Kaufmann's numbering) on each Vilna daf, each given to the daf it ends
+// on. From the Kollel Iyun Hadaf outlines of each amud (dafyomi.co.il, "Point by Point" and "Background").
+private val KinnimDafim = mapOf(23 to ("2:1" to "2:5"), 24 to ("3:1" to "3:5"), 25 to ("3:6" to "3:6"))
+private val MiddotDafim = mapOf(
+    34 to ("1:1" to "2:2"),
+    35 to ("2:3" to "3:1"),
+    36 to ("3:2" to "4:2"),
+    37 to ("4:3" to "5:4"),
+)
+
+// Where each perek of Shekalim starts in the Vilna Shas (daf, and whether at its top): the same outlines.
+// The Guggenheimer text does not mark these pages, so a daf shows the whole perek it is in, or both where
+// one ends and the next begins on it.
+private val ShekalimPerekStarts = listOf(2 to true, 5 to false, 7 to false, 9 to false, 13 to false, 15 to false, 19 to true, 21 to false)
+
+private fun shekalimPlan(date: LocalDate, daf: Int): ReadingPlan? {
+    val last = ShekalimPerekStarts.indexOfLast { it.first <= daf }.takeIf { it >= 0 } ?: return null
+    val (start, atTop) = ShekalimPerekStarts[last]
+    val first = if (start == daf && !atTop) last - 1 else last
+    val book = TextBook(TextCollection.Yerushalmi, "Shekalim")
+    val span = TextSpan.Segments(SegmentRef("${first + 1}:1"), ShekalimChapterEnds[last])
+    return plan(OfflineLearningTrack.DafYomiBavli, date, ReadingPart(book, span, showPages = false), note = ReadingNote.WholeChapters)
+}
+
+// The last halacha of each of Shekalim's eight chapters in the edition.
+private val ShekalimChapterEnds = listOf("1:4", "2:5", "3:3", "4:5", "5:4", "6:4", "7:3", "8:4").map { SegmentRef(it) }
 
 // The edition breaks off in Niddah's fourth chapter without marking its last page, 13a.
 private const val YerushalmiNiddah = 38
 private const val YerushalmiNiddahUnmarked = 13
 
-private fun yerushalmiParts(date: LocalDate): List<ReadingPart>? {
+private fun yerushalmiPlan(date: LocalDate): ReadingPlan? {
     val daf = runCatching { YerushalmiYomiCalculator.getDafYomiYerushalmi(JewishCalendar(date)) }.getOrNull() ?: return null
-    if (daf.masechtaNumber == YerushalmiNiddah && daf.daf == YerushalmiNiddahUnmarked) return null
     val name = YerushalmiBooks.getOrNull(daf.masechtaNumber) ?: return null
-    return listOf(ReadingPart(TextBook(TextCollection.Yerushalmi, name), TextSpan.Daf(daf.daf)))
+    val book = TextBook(TextCollection.Yerushalmi, name)
+    val track = OfflineLearningTrack.DafYomiYerushalmi
+    return if (daf.masechtaNumber == YerushalmiNiddah && daf.daf == YerushalmiNiddahUnmarked) {
+        plan(track, date, ReadingPart(book, TextSpan.FromLastPage), note = ReadingNote.FromLastMarkedPage)
+    } else {
+        plan(track, date, ReadingPart(book, TextSpan.Daf(daf.daf)))
+    }
 }
 
 private fun mishnahParts(date: LocalDate): List<ReadingPart>? {

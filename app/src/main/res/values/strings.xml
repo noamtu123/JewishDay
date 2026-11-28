@@ -706,4 +706,8 @@
     <string name="reader_text_smaller">Smaller text</string>
     <!-- The reader's button that makes the text larger. -->
     <string name="reader_text_larger">Larger text</string>
+    <!-- Reader note on the Bavli's Shekalim days: the edition has no Vilna Bavli page breaks for this tractate. -->
+    <string name="reader_note_whole_chapters">This edition does not mark the Bavli\'s pages in Shekalim, so the whole perek the daf is in is shown (both perakim, where one ends on it).</string>
+    <!-- Reader note on Yerushalmi Niddah 13: the edition stops without marking that page. -->
+    <string name="reader_note_from_last_page">This edition does not mark daf 13, so the text is shown from the last page it marks, 12b, to its end.</string>
 </resources>

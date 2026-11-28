@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.ReaderBlock
+import com.noamtu.jewishday.core.reader.ReadingNote
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
 import com.noamtu.jewishday.i18n.DateStyle
@@ -303,6 +304,20 @@ private fun PortionHeader(state: ReaderUiState) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Said plainly where the text shown is not exactly the day's daf.
+        val note = when (state.portion?.plan?.note) {
+            ReadingNote.WholeChapters -> R.string.reader_note_whole_chapters
+            ReadingNote.FromLastMarkedPage -> R.string.reader_note_from_last_page
+            null -> null
+        }
+        if (note != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
     }
 }
 

@@ -31,6 +31,8 @@ markup) and `<name>.idx` (tab-separated: `S key line [title]` a section starts, 
 page starts, `C line` a line continues the segment above it). See `build.py` for the details, and
 `core/.../reader/TextIndex.kt` for the reader's side.
 
-What the edition does not have, the reader does not open: the Bavli cycle's Shekalim, Kinnim and Middot
-(no amud-by-amud text in this edition), Yerushalmi Niddah 13 (the edition breaks off without marking
-it), the Kitzur's "Klalim" day and Adar II's Hilchot Shmita (the review offered beside it is shown).
+The Bavli cycle's tractates without a Bavli of their own are read from the other books: Kinnim and Middot
+from the Mishnah (each Vilna daf's mishnayot are listed in `core/.../reader/ReadingPlans.kt`), and Shekalim
+from the Yerushalmi, shown as the whole perek the daf is in, since no free edition marks the Bavli's pages
+there. Yerushalmi Niddah 13 (unmarked: the edition breaks off) is shown from its last marked page, 12b.
+Not opened: the Kitzur's "Klalim" day; in Adar II the review offered beside Hilchot Shmita is shown.

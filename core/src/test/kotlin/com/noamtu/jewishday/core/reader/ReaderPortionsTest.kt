@@ -58,25 +58,53 @@ class ReaderPortionsTest {
     @Test
     fun everyBavliDafOfACycleResolves() {
         // The 12th cycle: 5 January 2020 to 7 June 2027.
-        var unavailable = 0
+        val special = mutableMapOf<String, MutableList<String>>()
         for (date in days(LocalDate.of(2020, 1, 5), LocalDate.of(2027, 6, 7))) {
             val daf = YomiCalculator.getDafYomiBavli(JewishCalendar(date))
-            if (BavliBooks[daf.masechtaNumber] == null) {
-                assertNull(readingPlan(OfflineLearningTrack.DafYomiBavli, date))
-                unavailable++
+            val portion = portion(OfflineLearningTrack.DafYomiBavli, date)
+            if (BavliBooks[daf.masechtaNumber] == null || daf.masechtaNumber == 35 && daf.daf == 22) {
+                // Shekalim, Kinnim, Middot, and Meilah 22 (which goes on into Kinnim): see the next test.
+                val parts = portion.plan.parts.joinToString(" + ") { "${it.book.name} ${portion.firstAddressIn(it.book)}-${portion.lastAddressIn(it.book)}" }
+                special.getOrPut("${daf.masechtaNumber}") { mutableListOf() } += "${daf.daf}: $parts"
                 continue
             }
-            val portion = portion(OfflineLearningTrack.DafYomiBavli, date)
             val first = portion.firstAddress().substringBefore(':')
             val last = portion.lastAddress().substringBefore(':')
-            val expectedFirst = if (daf.masechtaNumber == BavliTamid && daf.daf == 26) "25b" else null
-            assertTrue("$date $daf starts at $first", first == expectedFirst || dafNumber(first) == daf.daf)
+            assertEquals("$date $daf starts at $first", daf.daf, dafNumber(first))
             assertEquals("$date ${portion.plan}", daf.daf, dafNumber(last))
             assertEndsAtBoundary(portion.plan.parts.single(), "$date")
         }
-        // Shekalim 2-22, Kinnim 23-25, Middot 34-37.
-        assertEquals(21 + 3 + 4, unavailable)
+        assertEquals(
+            listOf(
+                "22: Meilah 22a:1-22a:4 + Kinnim 1:1-1:4",
+                "23: Kinnim 2:1-2:5", "24: Kinnim 3:1-3:5", "25: Kinnim 3:6-3:6 + Tamid 25b:1-25b:${tamid25bEnd()}",
+            ),
+            special.getValue("35") + special.getValue("36"),
+        )
+        assertEquals(
+            listOf("34: Middot 1:1-2:2", "35: Middot 2:3-3:1", "36: Middot 3:2-4:2", "37: Middot 4:3-5:4"),
+            special.getValue("38"),
+        )
+        // Shekalim: whole perakim, from the perek the daf starts in to the one it ends in.
+        assertEquals(
+            listOf(
+                "1:1-1:4", "1:1-1:4", "1:1-1:4", "1:1-2:5", "2:1-2:5", "2:1-3:3", "3:1-3:3", "3:1-4:5", "4:1-4:5",
+                "4:1-4:5", "4:1-4:5", "4:1-5:4", "5:1-5:4", "5:1-6:4", "6:1-6:4", "6:1-6:4", "6:1-6:4", "7:1-7:3",
+                "7:1-7:3", "7:1-8:4", "8:1-8:4",
+            ),
+            special.getValue("4").map { it.substringAfter("Shekalim ").replace(Regex(":\\d+(?=-|$)"), "") },
+        )
     }
+
+    private fun tamid25bEnd(): Int =
+        library.book(TextBook(TextCollection.Bavli, "Tamid"))!!.let { book ->
+            val lines = book.index.lines(TextSpan.Daf(25))!!
+            book.index.address(lines.last).substringAfter(':').toInt()
+        }
+
+    private fun ReaderPortion.firstAddressIn(book: TextBook) = segments().first { it.book == book }.address
+
+    private fun ReaderPortion.lastAddressIn(book: TextBook) = segments().last { it.book == book }.address
 
     @Test
     fun everyYerushalmiDafOfACycleResolves() {
@@ -85,7 +113,10 @@ class ReaderPortionsTest {
         for (date in days(LocalDate.of(2022, 1, 16), LocalDate.of(2026, 6, 12))) {
             val daf = YerushalmiYomiCalculator.getDafYomiYerushalmi(JewishCalendar(date)) ?: continue
             if (daf.masechtaNumber == 38 && daf.daf == 13) {
-                assertNull(readingPlan(OfflineLearningTrack.DafYomiYerushalmi, date))
+                // Unmarked in the edition: from its last marked page, 12b, to the end, with a note saying so.
+                val portion = portion(OfflineLearningTrack.DafYomiYerushalmi, date)
+                assertEquals(ReadingNote.FromLastMarkedPage, portion.plan.note)
+                assertEquals(TextHeading.Page("12b"), portion.blocks.filterIsInstance<ReaderBlock.Heading>().map { it.heading }.last { it is TextHeading.Page })
                 continue
             }
             dafim++

@@ -46,13 +46,14 @@ public class TextIndex private constructor(
     public fun lines(span: TextSpan): IntRange? = when (span) {
         is TextSpan.Daf -> dafLines(span)
         is TextSpan.Segments -> segmentLines(span)
+        TextSpan.FromLastPage -> pages.lastOrNull()?.let { it.start until lineCount }
     }
 
     private fun dafLines(span: TextSpan.Daf): IntRange? {
         val starts = if (pages.isEmpty()) sections.map { dafNumber(it.key) to it.start } else pages.map { it.daf to it.start }
         val first = starts.firstOrNull { it.first == span.daf } ?: return null
         val end = starts.firstOrNull { it.first > span.daf }?.second ?: lineCount
-        return (if (span.fromBookStart) 0 else first.second) until end
+        return first.second until end
     }
 
     private fun segmentLines(span: TextSpan.Segments): IntRange? {
