@@ -4,6 +4,7 @@ package com.noamtu.jewishday.core.i18n
 
 import androidx.compose.runtime.Immutable
 import com.kosherjava.zmanim.hebrewcalendar.JewishCalendar
+import com.noamtu.jewishday.core.reader.TextHeading
 import java.time.LocalDate
 
 /**
@@ -61,6 +62,9 @@ public sealed interface CalendarText {
 
     /** The day's Kitzur Shulchan Aruch; only asked for on days the calendar has one. */
     public data class KitzurShulchanAruch(val date: LocalDate) : CalendarText
+
+    /** A heading in the learning reader: a book, an amud, a chapter, a siman, a Vilna page. */
+    public data class ReaderHeading(val heading: TextHeading) : CalendarText
 }
 
 /** The calendar of the month a Rosh Chodesh on [date] begins: the 30th belongs to the next month. */

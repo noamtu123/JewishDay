@@ -1,0 +1,488 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Builds the reader's bundled base texts into app/src/main/assets/texts. See README.md beside this file.
+
+    python3 -I tools/learning-texts/build.py          # download what sources.lock.tsv pins, write the assets
+    python3 -I tools/learning-texts/build.py lock     # re-pin to the editions' current files (then rebuild)
+
+Every book becomes two files:
+  <name>.txt  one segment per line, UTF-8; nikud and teamim kept; the only markup is <b>…</b>
+  <name>.idx  tab-separated, one entry per line:
+                S <key> <line> [<title>]   a section (amud, chapter, chapter:halacha, siman) starts at <line>
+                P <page> <line>            a Vilna page starts at <line> (Yerushalmi only)
+                C <line>                   <line> continues the segment above it (a segment cut at a page)
+A segment's address is its section's key, a colon and its number in the section ("2a:5", "3:12"; just "84"
+in a book with a single unnamed section), the way Sefaria numbers it, so commentary can be attached later.
+Lines are 0-based. An empty line is a segment the edition leaves empty, kept so the numbering holds.
+"""
+
+import html
+import json
+import os
+import re
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import sources  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+LOCK = os.path.join(HERE, "sources.lock.tsv")
+CACHE = os.path.join(ROOT, "build", "learning-texts-cache")
+OUT = os.path.join(ROOT, "app", "src", "main", "assets", "texts")
+SCHEDULE_DATA = os.path.join(ROOT, "core", "src", "main", "kotlin", "com", "noamtu", "jewishday", "core", "model",
+                             "LearningScheduleData.kt")
+
+# Dafim per Yerushalmi tractate in the Vilna edition, as KosherJava's YerushalmiYomiCalculator counts them.
+YERUSHALMI_DAFIM = {
+    "Berakhot": 68, "Peah": 37, "Demai": 34, "Kilayim": 44, "Sheviit": 31, "Terumot": 59, "Maasrot": 26,
+    "Maaser Sheni": 33, "Challah": 28, "Orlah": 20, "Bikkurim": 13, "Shabbat": 92, "Eruvin": 65, "Pesachim": 71,
+    "Beitzah": 22, "Rosh Hashanah": 22, "Yoma": 42, "Sukkah": 26, "Taanit": 26, "Shekalim": 33, "Megillah": 34,
+    "Chagigah": 22, "Moed Katan": 19, "Yevamot": 85, "Ketubot": 72, "Sotah": 47, "Nedarim": 40, "Nazir": 47,
+    "Gittin": 54, "Kiddushin": 48, "Bava Kamma": 44, "Bava Metzia": 37, "Bava Batra": 34, "Shevuot": 44,
+    "Makkot": 9, "Sanhedrin": 57, "Avodah Zarah": 37, "Horayot": 19, "Niddah": 13,
+}
+
+# Dafim the edition never marks: Niddah breaks off in chapter 4, and its last page (13a) is not marked, so
+# daf 12 runs to the end of the text and daf 13 has no text of its own.
+YERUSHALMI_UNMARKED = {("Niddah", 13)}
+
+
+def asset_name(name):
+    return name.replace(" ", "_").replace("'", "")
+
+
+# ---- Cleaning ----
+
+BOLD_OPEN, BOLD_CLOSE = "\x01", "\x02"
+
+
+def finish(text):
+    """Entities decoded, whitespace collapsed, and bold back as <b>…</b> with empty or split runs merged."""
+    text = re.sub(r"<[^>]*>", "", text)
+    text = html.unescape(text)
+    text = re.sub("[\\s\u00a0\u2009]+", " ", text).strip()
+    # Nested bold (<big><strong>…) is one run; an unclosed run ends with the segment.
+    flat, depth = [], 0
+    for char in text:
+        if char == BOLD_OPEN:
+            depth += 1
+            if depth > 1:
+                continue
+        elif char == BOLD_CLOSE:
+            if depth == 0:
+                continue
+            depth -= 1
+            if depth > 0:
+                continue
+        flat.append(char)
+    text = "".join(flat) + (BOLD_CLOSE if depth else "")
+    text = text.replace(BOLD_CLOSE + BOLD_OPEN, "").replace(BOLD_CLOSE + " " + BOLD_OPEN, " ")
+    text = re.sub(BOLD_OPEN + r"(\s*)" + BOLD_CLOSE, r"\1", text)
+    text = text.replace(BOLD_OPEN, "<b>").replace(BOLD_CLOSE, "</b>")
+    return text.strip()
+
+
+def bold_marks(text, tags):
+    for tag in tags:
+        text = re.sub(rf"<{tag}\b[^>]*>", BOLD_OPEN, text)
+        text = text.replace(f"</{tag}>", BOLD_CLOSE)
+    return text
+
+
+def clean_talmud(text):
+    text = re.sub(r"<img\b[^>]*>", "", text)
+    text = re.sub(r"<i data-commentator=[^>]*>.*?</i>", "", text)
+    text = re.sub(r"<sup class=\"footnote-marker\">.*?</sup><i class=\"footnote\">.*?</i>", "", text)
+    text = re.sub(r"<br\s*/?>", " ", text)
+    # <big><strong>מאימתי</strong></big>: the opening word, or the "משנה:"/"הלכה:" label.
+    return finish(bold_marks(text, ("strong", "b", "big")))
+
+
+def clean_mishnah(text):
+    text = re.sub(r"<small>[^<]*</small>", "", text)  # the mishnah's own number
+    text = text.replace("&lt;", "\x03").replace("&gt;", "\x04")
+    return finish(text).replace("\x03", "<").replace("\x04", ">")
+
+
+def clean_rambam(text):
+    text = re.sub(r"<br\s*/?>", " ", text)
+    return finish(bold_marks(text, ("b", "strong")))
+
+
+def clean_tanakh(text):
+    text = re.sub(r"<span class=\"mam-spi-(pe|samekh)\">[^<]*</span>", "", text)  # {פ} {ס}
+    text = re.sub(r"<sup class=\"footnote-marker\">.*?</sup><i class=\"footnote\">.*?</i>", "", text)
+    text = re.sub(r"<br\s*/?>", " ", text)
+    # The only bold here is the paseq (׀); every other tag (ketiv/qere, large and small letters) just goes.
+    return finish(text)
+
+
+# ---- Wikisource (Kitzur) ----
+
+def template_spans(text):
+    """(start, end) of each top-level {{…}}."""
+    spans, depth, start = [], 0, 0
+    i = 0
+    while i < len(text) - 1:
+        pair = text[i:i + 2]
+        if pair == "{{":
+            if depth == 0:
+                start = i
+            depth += 1
+            i += 2
+            continue
+        if pair == "}}" and depth:
+            depth -= 1
+            i += 2
+            if depth == 0:
+                spans.append((start, i))
+            continue
+        i += 1
+    return spans
+
+
+def split_params(body):
+    params, depth, square, current = [], 0, 0, ""
+    i = 0
+    while i < len(body):
+        pair = body[i:i + 2]
+        if pair in ("{{", "}}", "[[", "]]"):
+            if pair == "{{":
+                depth += 1
+            elif pair == "}}":
+                depth -= 1
+            elif pair == "[[":
+                square += 1
+            else:
+                square -= 1
+            current += pair
+            i += 2
+            continue
+        if body[i] == "|" and depth == 0 and square == 0:
+            params.append(current)
+            current = ""
+        else:
+            current += body[i]
+        i += 1
+    params.append(current)
+    return params
+
+
+KITZUR_DROPPED = {'מ"מ', "ממ", "הפניה לפסוקים", "תוכן עניינים שטוח", "סרגל ניווט", "טקסט מנוקד", "סוף", "ש", "שם"}
+
+
+def expand_templates(text, header):
+    out, last = "", 0
+    for start, end in template_spans(text):
+        out += text[last:start]
+        params = split_params(text[start + 2:end - 2])
+        name = html.unescape(params[0]).strip()
+        if name == 'קיצשו"ע מנוקד':
+            header.append(params)
+        elif name == "עם-ניקוד":
+            out += expand_templates("|".join(params[1:]), header)
+        elif name in ("קטן", "מר"):
+            out += expand_templates(params[-1].lstrip("="), header)
+        elif name == "מקור":
+            out += expand_templates(params[-1], header)
+        elif name in KITZUR_DROPPED:
+            pass
+        else:
+            raise SystemExit(f"Unknown Wikisource template: {name}")
+        last = end
+    return out + text[last:]
+
+
+def expand_links(text):
+    text = re.sub(r"\[\[(קטגוריה|תמונה|קובץ):(?:[^\[\]]|\[\[[^\]]*\]\])*\]\]", "", text)
+    text = re.sub(r"\[\[([^\]|]*)\|([^\]]*)\]\]", r"\2", text)
+    return re.sub(r"\[\[([^\]]*)\]\]", r"\1", text)
+
+
+def clean_wikitext(text):
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(r"<br\s*/?>", " ", text)
+    text = re.sub(r"'''(.*?)'''", BOLD_OPEN + r"\1" + BOLD_CLOSE, text)
+    text = text.replace("''", "")
+    return finish(text)
+
+
+SEIF_HEADING = re.compile(r"^\s*=+\s*(?:ס[֑-ׇ]*ע[֑-ׇ]*י[֑-ׇ]*ף\s+)?([א-ת\"'׳״]+)\s*=+\s*$")
+
+
+def kitzur_siman(wikitext, siman):
+    header = []
+    # A few pages open the {{עם-ניקוד| wrapper and never close it.
+    body = expand_links(expand_templates(wikitext, header)).replace("{{עם-ניקוד|", "")
+    # Siman 196's page has a navigation bar in place of the header, and so no title.
+    title = clean_wikitext(header[0][4]) if header and len(header[0]) > 4 else ""
+    seifim, current, preamble = [], None, []
+    for line in body.split("\n"):
+        heading = SEIF_HEADING.match(line)
+        if heading:
+            number = hebrew_value(heading.group(1))
+            if number != len(seifim) + 1:
+                raise SystemExit(f"Kitzur siman {siman}: se'if {heading.group(1)} out of order")
+            current = []
+            seifim.append(current)
+        elif current is None:
+            preamble.append(line)
+        else:
+            current.append(line)
+    # A line before the first se'if is the siman's title, where the header leaves it out.
+    preamble = clean_wikitext(" ".join(preamble))
+    if len(preamble) > 120 or (preamble and title and preamble != title):
+        raise SystemExit(f"Kitzur siman {siman}: text before the first se'if: {preamble[:60]}")
+    title = title or preamble
+    texts = [clean_wikitext(" ".join(lines)) for lines in seifim]
+    if not all(texts):
+        raise SystemExit(f"Kitzur siman {siman}: an empty se'if")
+    return title, texts
+
+
+def hebrew_value(letters):
+    values = {"א": 1, "ב": 2, "ג": 3, "ד": 4, "ה": 5, "ו": 6, "ז": 7, "ח": 8, "ט": 9, "י": 10, "כ": 20, "ל": 30,
+              "מ": 40, "נ": 50, "ס": 60, "ע": 70, "פ": 80, "צ": 90, "ק": 100, "ר": 200, "ש": 300, "ת": 400}
+    return sum(values.get(letter, 0) for letter in letters)
+
+
+# ---- Books ----
+
+class Book:
+    def __init__(self):
+        self.lines = []
+        self.index = []
+
+    def section(self, key, title=None):
+        entry = ["S", key, str(len(self.lines))]
+        if title:
+            entry.append(title)
+        self.index.append(entry)
+
+    def page(self, page):
+        self.index.append(["P", page, str(len(self.lines))])
+
+    def line(self, text, continues=False):
+        if "\n" in text or "\t" in text:
+            raise SystemExit("A segment holds a line break")
+        if continues:
+            self.index.append(["C", str(len(self.lines))])
+        self.lines.append(text)
+
+    def write(self, directory, name):
+        os.makedirs(directory, exist_ok=True)
+        with open(os.path.join(directory, asset_name(name) + ".txt"), "w", encoding="utf-8", newline="\n") as out:
+            out.write("\n".join(self.lines) + "\n")
+        with open(os.path.join(directory, asset_name(name) + ".idx"), "w", encoding="utf-8", newline="\n") as out:
+            out.write("".join("\t".join(entry) + "\n" for entry in self.index))
+
+
+def amud(index):
+    return f"{index // 2 + 1}{'ab'[index % 2]}"
+
+
+def bavli_book(data):
+    book = Book()
+    for index, segments in enumerate(json.loads(data)["text"]):
+        if not segments:
+            continue
+        book.section(amud(index))
+        for segment in segments:
+            book.line(clean_talmud(segment))
+    return book
+
+
+VILNA_PAGE = re.compile(r"<i data-overlay=\"Vilna Pages\" data-value=\"(\d+[ab])\"></i>")
+
+
+def visible_letters(text):
+    return len(re.findall(r"[א-ת]", re.sub(r"<[^>]*>", "", text)))
+
+
+def yerushalmi_book(name, data):
+    """Chapter:halacha sections, each segment cut where a Vilna page begins inside it."""
+    book = Book()
+    pages = []
+
+    def start_page(page, line):
+        # Peah marks 15a twice; the second mark is dropped. (An unmarked amud, like Demai 6b, is simply absent.)
+        if page in pages:
+            return
+        pages.append(page)
+        book.index.append(["P", page, str(line)])
+
+    for chapter, halachot in enumerate(json.loads(data)["text"], start=1):
+        for halacha, segments in enumerate(halachot, start=1):
+            book.section(f"{chapter}:{halacha}")
+            for segment in segments:
+                pieces = VILNA_PAGE.split(segment)  # text, page, text, page, text…
+                text, first, next_line_pages = pieces[0], True, []
+                for page, after in zip(pieces[1::2], pieces[2::2]):
+                    if first and visible_letters(text) < 10:
+                        # The page begins with the segment (perhaps after its "משנה:" label).
+                        start_page(page, len(book.lines))
+                        text += after
+                    elif visible_letters(after) < 10:
+                        # The page begins just after the segment: on the next line.
+                        next_line_pages.append(page)
+                        text += after
+                    else:
+                        book.line(clean_talmud(text), continues=not first)
+                        first = False
+                        start_page(page, len(book.lines))
+                        text = after
+                book.line(clean_talmud(text), continues=not first)
+                for page in next_line_pages:
+                    start_page(page, len(book.lines))
+    # Whatever comes before the tractate's first page mark belongs to its first page.
+    first_page = next(entry for entry in book.index if entry[0] == "P")
+    if first_page[1] != "1a":
+        raise SystemExit(f"Yerushalmi {name}: starts on page {first_page[1]}")
+    first_page[2] = "0"
+    expected = [daf for daf in range(1, YERUSHALMI_DAFIM[name] + 1) if (name, daf) not in YERUSHALMI_UNMARKED]
+    dafim = sorted({int(page[:-1]) for page in pages})
+    if dafim != expected:
+        missing = sorted(set(expected) - set(dafim))
+        raise SystemExit(f"Yerushalmi {name}: Vilna dafim {dafim[:3]}…{dafim[-3:]}, missing {missing}")
+    if [int(page[:-1]) for page in pages] != sorted(int(page[:-1]) for page in pages):
+        raise SystemExit(f"Yerushalmi {name}: Vilna dafim out of order")
+    return book
+
+
+def rambam_fill(wikitext):
+    """A Wikisource Rambam chapter page's printed ("דפוס") halachot, in order."""
+    printed = re.search(r"^==\s*דפוס\s*==\s*$(.*?)(?=^==[^=]|\Z)", wikitext, re.M | re.S).group(1)
+    halachot = re.split(r"^===.*?הלכה ([א-ת\"']+)\]*===\s*$", printed, flags=re.M)
+    texts = []
+    for number, body in zip(halachot[1::2], halachot[2::2]):
+        if hebrew_value(number) != len(texts) + 1:
+            raise SystemExit(f"Rambam fill: halacha {number} out of order")
+        body = re.sub(r"<קטע (התחלה|סוף)=[^>]*/>", "", body)
+        texts.append(clean_wikitext(expand_links(body)))
+    if not texts or not all(texts):
+        raise SystemExit("Rambam fill: no halachot")
+    return texts
+
+
+def filled(chapter, segments, printed):
+    """
+    [segments] with each empty one taken from the printed text (cleaned already, so marked with a tuple);
+    empty ones at the end that the print does not have either are not halachot at all, and go.
+    """
+    segments = list(segments) + [""] * (len(printed) - len(segments))
+    while segments and not segments[-1].strip() and len(segments) > len(printed):
+        segments.pop()
+    result = []
+    for number, segment in enumerate(segments, start=1):
+        if segment.strip():
+            result.append(segment)
+        elif number <= len(printed):
+            result.append(("printed", printed[number - 1]))
+        else:
+            raise SystemExit(f"Rambam chapter {chapter}: halacha {number} is empty in both editions")
+    if all(isinstance(segment, str) for segment in result):
+        raise SystemExit(f"Rambam chapter {chapter}: a fill that fills nothing")
+    return result
+
+
+def chapters_book(data, clean, fills=None):
+    """
+    Chapter sections ("3"), or a single unnamed section for a book that is one list. [fills] gives the
+    segments of chapters the edition leaves empty.
+    """
+    text = json.loads(data)["text"]
+    fills = fills or {}
+    book = Book()
+    if text and isinstance(text[0], str):
+        book.section("")
+        for segment in text:
+            book.line(clean(segment))
+        return book
+    text = text + [[]] * (max(fills, default=0) - len(text))
+    for chapter, segments in enumerate(text, start=1):
+        if chapter in fills:
+            segments = filled(chapter, segments, fills[chapter])
+        if not segments:
+            continue
+        book.section(str(chapter))
+        for segment in segments:
+            book.line(segment[1] if isinstance(segment, tuple) else clean(segment))
+    return book
+
+
+# ---- The app's own names (from its schedule tables) ----
+
+def schedule_table(name):
+    with open(SCHEDULE_DATA, encoding="utf-8") as kotlin:
+        source = kotlin.read()
+    table = re.search(rf"internal val {name}: String = \"\"\"\n(.*?)\"\"\"", source, re.S).group(1)
+    return [line.split("|") for line in table.strip().split("\n")]
+
+
+def normalized(name):
+    return re.sub(r"[^a-z]", "", name.lower())
+
+
+def by_app_name(collection, files, app_names, aliases=None):
+    """The app's table name for each Sefaria book; every table name must be found exactly once."""
+    aliases = aliases or {}
+    wanted = {normalized(name): name for name in app_names}
+    found = {}
+    for (file_collection, sefaria_name), data in files.items():
+        if file_collection != collection:
+            continue
+        key = aliases.get(normalized(sefaria_name), normalized(sefaria_name))
+        if key in wanted:
+            if wanted[key] in found:
+                raise SystemExit(f"{collection}: two files for {wanted[key]}")
+            found[wanted[key]] = data
+    missing = [name for name in app_names if name not in found]
+    if missing:
+        raise SystemExit(f"{collection}: no file for {missing}")
+    return found
+
+
+def build():
+    files = sources.download(sources.read_lock(LOCK), CACHE)
+    if os.path.exists(OUT):
+        shutil.rmtree(OUT)
+    for (collection, name), data in files.items():
+        if collection == "bavli":
+            bavli_book(data).write(os.path.join(OUT, "bavli"), name)
+        elif collection == "yerushalmi":
+            yerushalmi_book(name, data).write(os.path.join(OUT, "yerushalmi"), name)
+        elif collection == "tanakh":
+            chapters_book(data, clean_tanakh).write(os.path.join(OUT, "tanakh"), name)
+    mishnah = by_app_name("mishnah", files, [row[0] for row in schedule_table("MishnahTractateTable")],
+                          {"pirkeiavot": "avot"})
+    for name, data in mishnah.items():
+        chapters_book(data, clean_mishnah).write(os.path.join(OUT, "mishnah"), name)
+    rambam = by_app_name("rambam", files, [row[0] for row in schedule_table("MishnehTorahTable")])
+    fills = {}
+    for (collection, key), data in files.items():
+        if collection == "rambam-fill":
+            book, chapter = key.split("|")
+            fills.setdefault(book, {})[int(chapter)] = rambam_fill(data.decode("utf-8"))
+    for name, data in rambam.items():
+        chapters_book(data, clean_rambam, fills.pop(name, None)).write(os.path.join(OUT, "rambam"), name)
+    if fills:
+        raise SystemExit(f"Fills for unknown books: {list(fills)}")
+    kitzur = Book()
+    simanim = sorted((int(name), data) for (collection, name), data in files.items() if collection == "kitzur")
+    for siman, data in simanim:
+        title, seifim = kitzur_siman(data.decode("utf-8"), siman)
+        kitzur.section(str(siman), title)
+        for seif in seifim:
+            kitzur.line(seif)
+    kitzur.write(os.path.join(OUT, "kitzur"), "Kitzur Shulchan Arukh")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["lock"]:
+        sources.lock(LOCK)
+    elif not sys.argv[1:]:
+        build()
+    else:
+        raise SystemExit(__doc__)

@@ -48,5 +48,6 @@ public class EnglishLanguageFormatter : LanguageFormatter {
         is CalendarText.TanakhYomi -> tanakhYomi(text.date)?.english().orEmpty()
         is CalendarText.ShemiratHaLashon -> shemiratHaLashon(text.date)?.english().orEmpty()
         is CalendarText.KitzurShulchanAruch -> kitzurShulchanAruch(text.date)?.english().orEmpty()
+        is CalendarText.ReaderHeading -> englishReaderHeading(text.heading)
     }
 }

@@ -37,3 +37,10 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// The reader's tests read the bundled texts where the app keeps them.
+tasks.test {
+    val texts = layout.projectDirectory.dir("../app/src/main/assets/texts")
+    inputs.dir(texts).withPropertyName("learningTexts").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("learningTexts", texts.asFile.parentFile.absolutePath)
+}
