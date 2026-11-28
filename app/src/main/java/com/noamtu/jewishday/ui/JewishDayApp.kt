@@ -45,6 +45,8 @@ import com.noamtu.jewishday.R
 import com.noamtu.jewishday.feature.about.AboutScreen
 import com.noamtu.jewishday.feature.developer.DeveloperScreen
 import com.noamtu.jewishday.feature.mizrach.MizrachScreen
+import com.noamtu.jewishday.feature.reader.ReaderRoute
+import com.noamtu.jewishday.feature.reader.ReaderScreen
 import com.noamtu.jewishday.feature.settings.SettingsScreen
 import com.noamtu.jewishday.feature.zmanim.ZmanimScreen
 import com.noamtu.jewishday.i18n.ProvideTextResolver
@@ -91,6 +93,8 @@ private fun JewishDayNavHost(
     val context = LocalContext.current
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    // The reader is full screen: no app bar, no navigation.
+    val reading = currentDestination?.route == ReaderRoute.Pattern
     val currentAppDestination = remember(currentDestination) {
         AppDestination.entries.firstOrNull { destination ->
             currentDestination?.hierarchy?.any { it.route == destination.route } == true
@@ -111,7 +115,7 @@ private fun JewishDayNavHost(
         val useNavigationRail = maxWidth >= 840.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (useNavigationRail) {
+            if (useNavigationRail && !reading) {
                 AppNavigationRail(
                     currentDestination = currentDestination,
                     onDestinationClick = navController::navigateTopLevelTo,
@@ -121,7 +125,7 @@ private fun JewishDayNavHost(
             Scaffold(
                 containerColor = chromeColor,
                 topBar = {
-                    CenterAlignedTopAppBar(
+                    if (!reading) CenterAlignedTopAppBar(
                         // The screen's name: a heading, so TalkBack's heading navigation starts here.
                         title = {
                             Text(
@@ -154,7 +158,7 @@ private fun JewishDayNavHost(
                     )
                 },
                 bottomBar = {
-                    if (!useNavigationRail) {
+                    if (!useNavigationRail && !reading) {
                         AppNavigationBar(
                             currentDestination = currentDestination,
                             onDestinationClick = navController::navigateTopLevelTo,
@@ -172,7 +176,7 @@ private fun JewishDayNavHost(
                 ) {
                     // Only while the dialog is closed — otherwise it is saying the same thing twice.
                     UpdateBanner(
-                        visible = pendingUpdate != null && updateState is UpdateState.Idle,
+                        visible = pendingUpdate != null && updateState is UpdateState.Idle && !reading,
                         onClick = updateViewModel::showPendingRelease,
                     )
                     NavHost(
@@ -181,7 +185,13 @@ private fun JewishDayNavHost(
                         modifier = Modifier.weight(1f),
                     ) {
                         composable(AppDestination.Zmanim.route) {
-                            ZmanimScreen(showDayRequest = showDayRequest)
+                            ZmanimScreen(
+                                showDayRequest = showDayRequest,
+                                onOpenReader = { link -> navController.navigateSecondaryTo(ReaderRoute.of(link.track, link.date)) },
+                            )
+                        }
+                        composable(ReaderRoute.Pattern) {
+                            ReaderScreen(onBack = { navController.popBackStack() })
                         }
                         composable(AppDestination.Mizrach.route) { MizrachScreen() }
                         composable(AppDestination.Settings.route) { SettingsScreen() }

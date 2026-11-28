@@ -44,6 +44,7 @@ import com.noamtu.jewishday.ui.theme.LocalGlassTheme
 fun ZmanimScreen(
     modifier: Modifier = Modifier,
     showDayRequest: ShowDayRequest? = null,
+    onOpenReader: (ReaderLink) -> Unit = {},
     viewModel: ZmanimViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,6 +63,7 @@ fun ZmanimScreen(
         onCandleLightingMinutesEntered = viewModel::selectCandleLightingMinutes,
         onStepDay = viewModel::stepDay,
         onShowToday = viewModel::showToday,
+        onOpenReader = onOpenReader,
         modifier = modifier,
     )
 }
@@ -78,6 +80,7 @@ private fun ZmanimContent(
     onCandleLightingMinutesEntered: (Int) -> Unit,
     onStepDay: (Int) -> Unit,
     onShowToday: () -> Unit,
+    onOpenReader: (ReaderLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (header == null) {
@@ -227,7 +230,7 @@ private fun ZmanimContent(
                         key = ZmanimRowUi::key,
                         contentType = { "zman-row" },
                     ) { row ->
-                        ZmanimRow(row = row)
+                        ZmanimRow(row = row, onOpenReader = onOpenReader)
                         if (row !== group.rows.last()) {
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant,

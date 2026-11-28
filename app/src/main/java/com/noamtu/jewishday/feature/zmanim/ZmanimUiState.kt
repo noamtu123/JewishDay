@@ -5,7 +5,10 @@ package com.noamtu.jewishday.feature.zmanim
 import androidx.compose.runtime.Immutable
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.model.DailyLearningType
+import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import com.noamtu.jewishday.core.model.ZmanimTimeOption
+import com.noamtu.jewishday.core.reader.readingPlan
+import com.noamtu.jewishday.day.ZmanItem
 import com.noamtu.jewishday.day.ZmanimDay
 import com.noamtu.jewishday.day.ZmanimGroupKind
 import com.noamtu.jewishday.i18n.DateStyle
@@ -19,6 +22,7 @@ import com.noamtu.jewishday.i18n.starts
 import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.i18n.verbatim
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 
 @Immutable
@@ -82,7 +86,13 @@ data class ZmanimRowUi(
     val value: UiText,
     // A Rambam Yomi row, whose value the screen trims to fit (see [rambamRowText]).
     val isRambam: Boolean = false,
+    // Where tapping the row leads: none, one reading, or a choice (the merged Rambam row's two tracks).
+    val readers: List<ReaderLink> = emptyList(),
 )
+
+/** One day's reading on one track, for the reader to open; [label] tells it apart when a row offers two. */
+@Immutable
+data class ReaderLink(val track: OfflineLearningTrack, val date: LocalDate, val label: UiText? = null)
 
 /**
  * Drops the Zmanim rows and Daily-Learning rows the user has hidden, then removes any group
@@ -119,6 +129,7 @@ internal fun ZmanimDay.mergeRambamRows(): ZmanimDay {
         val three = group.items.firstOrNull { it.id == DailyLearningType.RambamYomiThreeChapters.storageValue }
         if (one == null || three == null) return@map group
         val mergedRow = one.copy(
+            opens = one.opens + three.opens,
             description = uiText(R.string.learning_rambam_merged_description),
             value = uiText(
                 R.string.learning_rambam_merged,
@@ -159,6 +170,7 @@ internal fun ZmanimDay.toUiState(
                     description = item.description,
                     value = item.value ?: item.time?.let(::time) ?: verbatim("--"),
                     isRambam = item.id.isRambamId(),
+                    readers = item.readerLinks(date),
                 )
             },
             emptyNote = uiText(R.string.zmanim_none_selected).takeIf { group.kind == ZmanimGroupKind.Zmanim && group.items.isEmpty() },
@@ -200,6 +212,19 @@ internal fun ZmanimDay.toUiState(
         developerTimeOverrideActive = developerTimeOverrideActive,
         dayOffset = dayOffset,
     )
+}
+
+/** The row's tracks that have a text for [date]; told apart by their chapter count when there are two. */
+private fun ZmanItem.readerLinks(date: LocalDate): List<ReaderLink> {
+    val tracks = opens.filter { readingPlan(it, date) != null }
+    return tracks.map { track ->
+        val label = when {
+            tracks.size < 2 -> null
+            track == OfflineLearningTrack.RambamYomiThreeChapters -> pluralText(R.plurals.learning_rambam_chapters, 3)
+            else -> pluralText(R.plurals.learning_rambam_chapters, 1)
+        }
+        ReaderLink(track, date, label)
+    }
 }
 
 private fun String?.isRambamId(): Boolean =

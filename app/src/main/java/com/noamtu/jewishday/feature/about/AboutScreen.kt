@@ -35,6 +35,8 @@ import com.noamtu.jewishday.ui.components.readableWidth
 private const val GithubUrl = "https://github.com/noamtu123/JewishDay"
 private const val ContactEmail = "jewishdayapp@gmail.com"
 private const val TapsToUnlockDeveloperMode = 7
+private const val CcBySaUrl = "https://creativecommons.org/licenses/by-sa/4.0/"
+private const val CcByUrl = "https://creativecommons.org/licenses/by/4.0/"
 
 @Composable
 fun AboutScreen(
@@ -96,6 +98,9 @@ fun AboutScreen(
                         onClick = { uriHandler.openUri("mailto:$ContactEmail") },
                     )
                 }
+            }
+            item {
+                TextCreditsCard(onOpen = uriHandler::openUri)
             }
             if (developerModeUnlocked) {
                 item {
@@ -176,6 +181,47 @@ private fun AboutLinkRow(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/**
+ * Who the learning reader's texts are by and under which licence: CC BY-SA asks for the authors, the
+ * licence with a link, and a word that the text was changed; CC BY the same less the share-alike.
+ */
+@Composable
+private fun TextCreditsCard(onOpen: (String) -> Unit) {
+    InfoCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.about_texts_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        listOf(
+            R.string.about_texts_bavli,
+            R.string.about_texts_yerushalmi,
+            R.string.about_texts_tanakh,
+            R.string.about_texts_mishnah,
+            R.string.about_texts_note,
+        ).forEach { line ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(line),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+        AboutLinkRow(
+            label = stringResource(R.string.about_texts_license_by_sa),
+            value = "creativecommons.org/licenses/by-sa/4.0",
+            onClick = { onOpen(CcBySaUrl) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+        AboutLinkRow(
+            label = stringResource(R.string.about_texts_license_by),
+            value = "creativecommons.org/licenses/by/4.0",
+            onClick = { onOpen(CcByUrl) },
         )
     }
 }

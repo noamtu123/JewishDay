@@ -671,4 +671,39 @@
     <string name="a11y_action_collapse">collapse</string>
     <!-- Name of a number field that takes a count of minutes (candle lighting, tosefet). -->
     <string name="a11y_minutes_field">Minutes</string>
+    <!-- ==== Learning reader ==== -->
+    <!-- What tapping a daily-learning row does. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_open">open the text</string>
+    <!-- The reader's back button: return to the zmanim screen. -->
+    <string name="reader_back">Back</string>
+    <!-- The reader's switch that shows or hides the vowel points (nikud) and cantillation marks (teamim). -->
+    <string name="reader_points">Nikud and teamim</string>
+    <!-- The reader's control for how large the text is. -->
+    <string name="reader_text_size">Text size</string>
+    <!-- The reader's button for the reading of the day before. -->
+    <string name="reader_previous_day">Previous day</string>
+    <!-- The reader's button for the reading of the day after. -->
+    <string name="reader_next_day">Next day</string>
+    <!-- Shown in the reader when the day's text is not in the app. -->
+    <string name="reader_missing">This day\'s text isn\'t in the app.</string>
+    <!-- About: heading of the credits for the texts the learning reader shows. -->
+    <string name="about_texts_title">Texts in the learning reader</string>
+    <!-- About: credit line. Keep "Hebrew Wikisource contributors" and the licence name exact. -->
+    <string name="about_texts_bavli">Talmud Bavli, Mishneh Torah, and the vocalized Kitzur Shulchan Aruch: Hebrew Wikisource contributors, licensed CC BY-SA.</string>
+    <!-- About: credit line. Keep the editor's name, publisher and licence name exact. -->
+    <string name="about_texts_yerushalmi">Talmud Yerushalmi: edition by Heinrich W. Guggenheimer (Berlin: De Gruyter, 1999–2015), licensed CC BY.</string>
+    <!-- About: credit line. Keep the names and the licence name exact. -->
+    <string name="about_texts_tanakh">Tanakh: Miqra al pi ha-Masorah, licensed CC BY-SA.</string>
+    <!-- About: credit line. Keep the names exact. -->
+    <string name="about_texts_mishnah">Mishnah: the Kaufmann manuscript, edited by Dan Be\'eri, public domain.</string>
+    <!-- About: where the texts came from and what was done to them. -->
+    <string name="about_texts_note">The texts were taken from Sefaria (sefaria.org) and Hebrew Wikisource (he.wikisource.org), and reformatted for this app: markup removed and the text divided into its segments.</string>
+    <!-- About row: open the CC BY-SA licence. -->
+    <string name="about_texts_license_by_sa">CC BY-SA 4.0 licence</string>
+    <!-- About row: open the CC BY licence. -->
+    <string name="about_texts_license_by">CC BY 4.0 licence</string>
+    <!-- The reader's button that makes the text smaller. -->
+    <string name="reader_text_smaller">Smaller text</string>
+    <!-- The reader's button that makes the text larger. -->
+    <string name="reader_text_larger">Larger text</string>
 </resources>

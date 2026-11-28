@@ -358,4 +358,21 @@
     <string name="a11y_action_expand">להרחיב</string>
     <string name="a11y_action_collapse">לכווץ</string>
     <string name="a11y_minutes_field">דקות</string>
+    <string name="reader_open">לפתוח את הטקסט</string>
+    <string name="reader_back">חזרה</string>
+    <string name="reader_points">ניקוד וטעמים</string>
+    <string name="reader_text_size">גודל הטקסט</string>
+    <string name="reader_previous_day">היום הקודם</string>
+    <string name="reader_next_day">היום הבא</string>
+    <string name="reader_missing">הטקסט של היום הזה אינו כלול באפליקציה.</string>
+    <string name="about_texts_title">הטקסטים בקורא הלימוד</string>
+    <string name="about_texts_bavli">תלמוד בבלי, משנה תורה וקיצור שולחן ערוך מנוקד: תורמי ויקיטקסט העברית (Hebrew Wikisource contributors), ברישיון CC BY-SA.</string>
+    <string name="about_texts_yerushalmi">תלמוד ירושלמי: מהדורת היינריך גוגנהיימר (Heinrich W. Guggenheimer; ברלין: De Gruyter, 1999–2015), ברישיון CC BY.</string>
+    <string name="about_texts_tanakh">תנ״ך: מקרא על פי המסורה, ברישיון CC BY-SA.</string>
+    <string name="about_texts_mishnah">משנה: כתב יד קאופמן, בעריכת דן בארי, נחלת הכלל.</string>
+    <string name="about_texts_note">הטקסטים נלקחו מספריא (sefaria.org) ומוויקיטקסט העברית (he.wikisource.org), ועוצבו מחדש לאפליקציה: הוסר הסימון והטקסט חולק לקטעיו.</string>
+    <string name="about_texts_license_by_sa">רישיון CC BY-SA 4.0</string>
+    <string name="about_texts_license_by">רישיון CC BY 4.0</string>
+    <string name="reader_text_smaller">הקטנת הטקסט</string>
+    <string name="reader_text_larger">הגדלת הטקסט</string>
 </resources>

@@ -14,6 +14,7 @@ import com.noamtu.jewishday.core.model.ZmanimDayFacts
 import com.noamtu.jewishday.core.model.ZmanimTimeOption
 import com.noamtu.jewishday.core.model.defaultJerusalemLocation
 import com.noamtu.jewishday.core.model.zmanimDayFacts
+import com.noamtu.jewishday.core.reader.hasReader
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.caption
@@ -178,4 +179,5 @@ private fun OfflineLearning.row(): ZmanItem = ZmanItem(
     description = track.description,
     value = reading.asUiText(),
     id = track.type.storageValue,
+    opens = listOf(track).filter { it.hasReader() },
 )
