@@ -2,6 +2,10 @@
 
 package com.noamtu.jewishday.feature.reader
 
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -21,7 +25,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -36,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,17 +58,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,26 +86,42 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.i18n.HebrewLanguageFormatter
+import com.noamtu.jewishday.core.reader.Completion
 import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReadingNote
+import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
 import com.noamtu.jewishday.i18n.DateStyle
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.resolve
+import com.noamtu.jewishday.i18n.title
+import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.ui.components.readableWidth
-import com.noamtu.jewishday.ui.theme.LocalGlassTheme
 import com.noamtu.jewishday.ui.theme.glassBorder
-import com.noamtu.jewishday.ui.theme.glassOr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
-// The reader's body size at scale 1; pinching or the slider scales it.
+// The reader's body size at scale 1; pinching or the size buttons scale it.
 private val BaseTextSize = 21.sp
 
 // One press of the smaller or larger button.
 private const val TextScaleStep = 0.1f
+
+// A comfortable measure for Hebrew: about 60 characters at the base size, wherever the screen is wider.
+private val ReadingMeasure = 640.dp
+
+// The list's first item is the portion's own header; the blocks follow it.
+private const val HeaderItems = 1
+
+// A serif drawn for Hebrew, whose nikud and teamim sit where they belong (Noto Serif Hebrew, OFL).
+private val ReaderFont = FontFamily(
+    Font(R.font.noto_serif_hebrew, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.noto_serif_hebrew, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+)
 
 @Composable
 fun ReaderScreen(
@@ -103,46 +139,44 @@ fun ReaderScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        ReaderTopBar(
-            title = state.title,
-            hasPoints = state.portion?.hasPoints == true,
-            showPoints = state.showPoints,
-            sizeControlShown = sizeControlShown,
-            onBack = onBack,
-            onShowPoints = viewModel::setShowPoints,
-            onToggleSizeControl = { sizeControlShown = !sizeControlShown },
-        )
-        if (sizeControlShown) {
-            TextSizeControl(
-                scale = state.textScale,
-                onScale = viewModel::setTextScale,
-                onDone = viewModel::commitTextScale,
-            )
+    key(state.date, state.load) {
+        val listState = rememberLazyListState(state.scroll?.item ?: 0, state.scroll?.offset ?: 0)
+        if (state.load == ReaderLoad.Ready) {
+            RememberScroll(listState) { item, offset -> viewModel.saveScroll(state.date, item, offset) }
         }
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = glassOr(MaterialTheme.colorScheme.background),
-            border = glassBorder(),
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                when (state.load) {
-                    ReaderLoad.Loading -> CircularProgressIndicator(modifier = Modifier.padding(top = 48.dp))
-                    ReaderLoad.Missing -> Text(
-                        text = stringResource(R.string.reader_missing),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(32.dp),
-                    )
-                    ReaderLoad.Ready -> key(state.date) {
-                        val listState = rememberLazyListState(state.scroll?.item ?: 0, state.scroll?.offset ?: 0)
-                        RememberScroll(listState) { item, offset -> viewModel.saveScroll(state.date, item, offset) }
-                        ReaderText(
+        Column(modifier = modifier.fillMaxSize()) {
+            ReaderTopBar(
+                state = state,
+                listState = listState,
+                sizeControlShown = sizeControlShown,
+                onBack = onBack,
+                onShowPoints = viewModel::setShowPoints,
+                onToggleSizeControl = { sizeControlShown = !sizeControlShown },
+            )
+            if (sizeControlShown) {
+                TextSizeControl(scale = state.textScale, onScale = viewModel::setTextScale, onDone = viewModel::commitTextScale)
+            }
+            // The text sits on a calm, solid page; the sky (under the Glass theme) shows only around it.
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = glassBorder(),
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    when (state.load) {
+                        ReaderLoad.Loading -> CircularProgressIndicator(modifier = Modifier.padding(top = 48.dp))
+                        ReaderLoad.Missing -> Text(
+                            text = stringResource(R.string.reader_missing),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(32.dp),
+                        )
+                        ReaderLoad.Ready -> ReaderText(
                             state = state,
                             listState = listState,
                             onScale = { zoom -> viewModel.setTextScale(state.textScale * zoom) },
@@ -151,25 +185,29 @@ fun ReaderScreen(
                     }
                 }
             }
+            DayBar(state = state, onPrevious = viewModel::showPreviousDay, onNext = viewModel::showNextDay)
         }
-        DayBar(
-            state = state,
-            onPrevious = viewModel::showPreviousDay,
-            onNext = viewModel::showNextDay,
-        )
     }
 }
 
+/** The headings a reader can jump to: every perek, section, page and book in the portion, by list position. */
+private fun ReaderUiState.contents(): List<Pair<Int, TextHeading>> =
+    portion?.blocks.orEmpty().mapIndexedNotNull { index, block ->
+        (block as? ReaderBlock.Heading)?.let { index + HeaderItems to it.heading }
+    }
+
 @Composable
 private fun ReaderTopBar(
-    title: UiText,
-    hasPoints: Boolean,
-    showPoints: Boolean,
+    state: ReaderUiState,
+    listState: LazyListState,
     sizeControlShown: Boolean,
     onBack: () -> Unit,
     onShowPoints: (Boolean) -> Unit,
     onToggleSizeControl: () -> Unit,
 ) {
+    val contents = remember(state.portion) { state.contents() }
+    var contentsShown by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,26 +217,42 @@ private fun ReaderTopBar(
         IconButton(onClick = onBack) {
             Icon(ImageVector.vectorResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.reader_back))
         }
-        Text(
-            text = title.resolve(),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            // With more than one place in the portion, the title opens a short list of them.
+            val canJump = contents.size > 1
+            val jumpLabel = stringResource(R.string.reader_contents)
+            Text(
+                text = state.title.resolve(),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .then(if (canJump) Modifier.clickable(onClickLabel = jumpLabel, role = Role.Button) { contentsShown = true } else Modifier)
+                    .semantics { heading() },
+            )
+            DropdownMenu(expanded = contentsShown, onDismissRequest = { contentsShown = false }) {
+                contents.forEach { (index, heading) ->
+                    DropdownMenuItem(
+                        text = { Text(CalendarText.ReaderHeading(heading).asUiText().resolve()) },
+                        onClick = {
+                            contentsShown = false
+                            scope.launch { listState.scrollToItem(index) }
+                        },
+                    )
+                }
+            }
+        }
         // Only where the text is pointed: on an unpointed daf the switch would do nothing.
-        if (hasPoints) {
+        if (state.portion?.hasPoints == true) {
             val pointsLabel = stringResource(R.string.reader_points)
             IconToggleButton(
-                checked = showPoints,
+                checked = state.showPoints,
                 onCheckedChange = onShowPoints,
                 modifier = Modifier.semantics { contentDescription = pointsLabel },
             ) {
                 Text(
-                    text = if (showPoints) "אָ" else "א",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (showPoints) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = if (state.showPoints) "אָ" else "א",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReaderFont),
+                    color = if (state.showPoints) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -235,7 +289,7 @@ private fun TextSizeControl(scale: Float, onScale: (Float) -> Unit, onDone: () -
             enabled = scale > MinTextScale,
             modifier = Modifier.semantics { contentDescription = smaller },
         ) {
-            Text(text = "א", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = "א", fontSize = 15.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.width(32.dp))
         IconButton(
@@ -243,11 +297,12 @@ private fun TextSizeControl(scale: Float, onScale: (Float) -> Unit, onDone: () -
             enabled = scale < MaxTextScale,
             modifier = Modifier.semantics { contentDescription = larger },
         ) {
-            Text(text = "א", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = "א", fontSize = 26.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReaderText(
     state: ReaderUiState,
@@ -259,38 +314,76 @@ private fun ReaderText(
     // The pinch handler outlives this composition; it must call the latest lambdas, not the first.
     val scale by rememberUpdatedState(onScale)
     val scaleDone by rememberUpdatedState(onScaleDone)
+    val context = LocalContext.current
+    val shareLabel = stringResource(R.string.reader_share)
+    val reference = "${state.title.resolve()} · ${state.reading.resolve()}"
+    val selection = rememberSelectionState()
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = ReaderFont,
         fontSize = BaseTextSize * state.textScale,
-        lineHeight = 1.75.em,
+        lineHeight = 1.8.em,
         textDirection = TextDirection.Rtl,
+        // Read aloud as Hebrew, whatever language the app is in.
+        localeList = LocaleList("he"),
         color = MaterialTheme.colorScheme.onSurface,
     )
     val noteStyle = bodyStyle.copy(fontSize = bodyStyle.fontSize * 0.85f, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // The text is Hebrew whatever language the app is in, so it is laid out right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .readableWidth()
-                .fillMaxSize()
-                .pinchToScale({ scale(it) }, { scaleDone() }),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+        // The whole portion selects like any text: Copy as usual, and Share with where the text is from.
+        SelectionContainer(
+            selection,
+            Modifier.appendTextContextMenuComponents {
+                item(key = ShareKey, label = shareLabel) {
+                    shareSelection(context, selection, reference)
+                    close()
+                }
+            },
         ) {
-            item(key = "header") { PortionHeader(state) }
-            itemsIndexed(portion.blocks, key = { index, _ -> index }) { _, block ->
-                when (block) {
-                    is ReaderBlock.Heading -> BlockHeading(block.heading)
-                    is ReaderBlock.Segment -> {
-                        val text = remember(block.text, state.showPoints) { segmentText(block.text, state.showPoints) }
-                        // A footnote reads smaller, set in under the paragraph it belongs to.
-                        val style = if (block.note) noteStyle else bodyStyle
-                        val padding = if (block.note) Modifier.padding(start = 16.dp, bottom = 14.dp) else Modifier.padding(bottom = 14.dp)
-                        Text(text = text, style = style, modifier = padding)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .readableWidth(ReadingMeasure)
+                    .fillMaxSize()
+                    .pinchToScale({ scale(it) }, { scaleDone() }),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+            ) {
+                item(key = "header") { PortionHeader(state) }
+                // Keyed by position: stage 2 hangs commentary on a segment's address, tapped from here.
+                itemsIndexed(portion.blocks, key = { index, _ -> index }) { _, block ->
+                    when (block) {
+                        is ReaderBlock.Heading -> BlockHeading(block.heading)
+                        is ReaderBlock.Segment -> {
+                            val text = remember(block.text, state.showPoints) { segmentText(block.text, state.showPoints) }
+                            // A footnote reads smaller, set in under the paragraph it belongs to.
+                            Text(
+                                text = text,
+                                style = if (block.note) noteStyle else bodyStyle,
+                                modifier = if (block.note) {
+                                    Modifier.padding(start = 16.dp, bottom = 16.dp)
+                                } else {
+                                    Modifier.padding(bottom = 16.dp)
+                                },
+                            )
+                        }
+                        is ReaderBlock.Finished -> FinishedNote(block.completion, bodyStyle)
                     }
                 }
             }
         }
     }
+}
+
+private val ShareKey = Any()
+
+private fun shareSelection(context: Context, selection: SelectionState, reference: String) {
+    val text = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+    if (text.isEmpty()) return
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, "$text\n\n— $reference")
+    }
+    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 @Composable
@@ -309,14 +402,10 @@ private fun PortionHeader(state: ReaderUiState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Said plainly where the text shown is not exactly the day's daf.
-        val note = when (state.portion?.plan?.note) {
-            ReadingNote.WholeChapters -> R.string.reader_note_whole_chapters
-            null -> null
-        }
-        if (note != null) {
+        if (state.portion?.plan?.note == ReadingNote.WholeChapters) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(note),
+                text = stringResource(R.string.reader_note_whole_chapters),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )
@@ -328,19 +417,48 @@ private fun PortionHeader(state: ReaderUiState) {
 private fun BlockHeading(heading: TextHeading) {
     val text = CalendarText.ReaderHeading(heading).asUiText().resolve()
     val (style, top) = when (heading) {
-        is TextHeading.Book -> MaterialTheme.typography.titleLarge to 20.dp
+        is TextHeading.Book -> MaterialTheme.typography.titleLarge to 24.dp
+        is TextHeading.Perek -> MaterialTheme.typography.titleLarge to 20.dp
         is TextHeading.Section -> MaterialTheme.typography.titleMedium to 14.dp
         is TextHeading.Page -> MaterialTheme.typography.labelLarge to 6.dp
     }
     Text(
         text = text,
-        style = style,
+        style = style.copy(fontFamily = ReaderFont),
         color = if (heading is TextHeading.Page) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .padding(top = top, bottom = 8.dp)
             .semantics { heading() },
     )
 }
+
+/**
+ * Where the reading finishes a tractate (the Hadran, in its traditional short form), a book, or a whole
+ * cycle: a quiet line set apart from the text, nothing more.
+ */
+@Composable
+private fun FinishedNote(completion: Completion, bodyStyle: TextStyle) {
+    val text = when (completion) {
+        // The Hadran is said in Aramaic, naming the tractate in Hebrew, whatever language the app is in.
+        is Completion.Tractate -> uiText(R.string.reader_hadran, hebrewName(completion.book))
+        is Completion.Book -> uiText(R.string.reader_finished_book, CalendarText.ReaderHeading(TextHeading.Book(completion.book)).asUiText())
+        is Completion.Cycle -> uiText(R.string.reader_finished_cycle, uiText(completion.track.title))
+    }.resolve()
+    Column(modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = text,
+            style = if (completion is Completion.Tractate) bodyStyle.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun hebrewName(book: TextBook): UiText =
+    UiText.Verbatim(HebrewLanguageFormatter().format(CalendarText.ReaderHeading(TextHeading.Book(book))))
 
 private fun segmentText(line: String, points: Boolean): AnnotatedString {
     val styled = styledSegment(line, points)
@@ -387,8 +505,8 @@ private fun RememberScroll(listState: LazyListState, onSave: (Int, Int) -> Unit)
 }
 
 /**
- * Two fingers scale the text; one finger is left to the list to scroll. The pinch is read before the
- * list sees it, so the list does not scroll while the text is being sized.
+ * Two fingers scale the text; one finger is left to the list to scroll (and a long press to selection).
+ * The pinch is read before the list sees it, so the list does not scroll while the text is being sized.
  */
 private fun Modifier.pinchToScale(onScale: (Float) -> Unit, onDone: () -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {

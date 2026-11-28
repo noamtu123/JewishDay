@@ -716,4 +716,16 @@
     <string name="about_texts_torat_emet_terms">Torat Emet\'s terms of use</string>
     <!-- About row: open the CC BY-NC-SA 2.5 licence. -->
     <string name="about_texts_license_by_nc_sa">CC BY-NC-SA 2.5 licence</string>
+    <!-- What tapping the reader's title does: opens a list of the places in the day's portion. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_contents">jump to a place in the text</string>
+    <!-- Selection menu item in the reader: share the selected text, with where it is from. -->
+    <string name="reader_share">Share</string>
+    <!-- The Hadran said on finishing a tractate: traditional Aramaic, not translated. %1$s: the tractate's Hebrew name, e.g. "ברכות". -->
+    <string name="reader_hadran" translatable="false">הדרן עלך מסכת %1$s והדרך עלן, דעתן עלך מסכת %1$s ודעתך עלן, לא נתנשי מינך מסכת %1$s ולא תתנשי מינן, לא בעלמא הדין ולא בעלמא דאתי.</string>
+    <!-- Shown at the end of the reading that finishes a book. %1$s: the book, e.g. "Hilchot Shabbat" or "Joshua". -->
+    <string name="reader_finished_book">The end of %1$s.</string>
+    <!-- Shown at the end of the reading that finishes a whole learning cycle. %1$s: the track, e.g. "Rambam Yomi". -->
+    <string name="reader_finished_cycle">This completes the cycle of %1$s.</string>
+    <!-- About: credit line for the reader's Hebrew font. Keep the font's name and licence exact. -->
+    <string name="about_texts_font">Hebrew font: Noto Serif Hebrew, by the Noto Project Authors, licensed under the SIL Open Font License 1.1.</string>
 </resources>

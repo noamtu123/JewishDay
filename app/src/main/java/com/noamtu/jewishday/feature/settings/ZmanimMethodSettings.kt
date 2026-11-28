@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -445,23 +446,26 @@ internal fun AdvancedZmanimChoices(
             onDismissRequest = { activePicker = null },
             title = { Text(pickerConfig.title, modifier = Modifier.semantics { heading() }) },
             text = {
-                LazyColumn(
-                    // Sized to its options (most zmanim have two or three), scrolling only past the cap.
-                    modifier = Modifier.heightIn(max = 420.dp).selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(pickerConfig.options.size) { index ->
-                        val option = pickerConfig.options[index]
-                        ThemeOptionRow(
-                            label = option.label,
-                            selected = option.selected,
-                            onClick = {
-                                // A custom option opens its own entry field rather than selecting
-                                // outright; either way the picker has done its job.
-                                option.onSelect()
-                                activePicker = null
-                            },
-                        )
+                // Selectable, like every text in the app.
+                SelectionContainer {
+                    LazyColumn(
+                        // Sized to its options (most zmanim have two or three), scrolling only past the cap.
+                        modifier = Modifier.heightIn(max = 420.dp).selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(pickerConfig.options.size) { index ->
+                            val option = pickerConfig.options[index]
+                            ThemeOptionRow(
+                                label = option.label,
+                                selected = option.selected,
+                                onClick = {
+                                    // A custom option opens its own entry field rather than selecting
+                                    // outright; either way the picker has done its job.
+                                    option.onSelect()
+                                    activePicker = null
+                                },
+                            )
+                        }
                     }
                 }
             },

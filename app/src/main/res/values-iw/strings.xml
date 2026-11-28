@@ -380,4 +380,9 @@
     <string name="about_texts_shemirat_halashon">שמירת הלשון: מהדורת תורת אמת, ברישיון CC BY-NC-SA 2.5 (ייחוס, שימוש לא מסחרי, שיתוף זהה).</string>
     <string name="about_texts_torat_emet_terms">תנאי השימוש של תורת אמת</string>
     <string name="about_texts_license_by_nc_sa">רישיון CC BY-NC-SA 2.5</string>
+    <string name="reader_contents">לקפוץ למקום בטקסט</string>
+    <string name="reader_share">שיתוף</string>
+    <string name="reader_finished_book">סיום %1$s.</string>
+    <string name="reader_finished_cycle">בזה נשלם מחזור %1$s.</string>
+    <string name="about_texts_font">גופן עברי: Noto Serif Hebrew, מאת Noto Project Authors, ברישיון SIL Open Font License 1.1.</string>
 </resources>

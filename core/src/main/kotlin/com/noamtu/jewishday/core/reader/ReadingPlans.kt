@@ -47,6 +47,8 @@ public data class ReadingPart(
     val showPages: Boolean = true,
     // Whether the footnotes within the span are shown; not where one is read on a day of its own.
     val withNotes: Boolean = true,
+    // Whether reaching the book's end here finishes it (not for a Shekalim perek shown on its first daf too).
+    val canFinish: Boolean = true,
 )
 
 /** Where the text shown is not exactly the day's reading, what it is instead. */
@@ -142,8 +144,11 @@ private fun shekalimPlan(date: LocalDate, daf: Int): ReadingPlan? {
     val first = if (start == daf && !atTop) last - 1 else last
     val book = TextBook(TextCollection.Yerushalmi, "Shekalim")
     val span = TextSpan.Segments(SegmentRef("${first + 1}:1"), ShekalimChapterEnds[last])
-    return plan(OfflineLearningTrack.DafYomiBavli, date, ReadingPart(book, span, showPages = false), note = ReadingNote.WholeChapters)
+    val part = ReadingPart(book, span, showPages = false, canFinish = daf == ShekalimLastDaf)
+    return plan(OfflineLearningTrack.DafYomiBavli, date, part, note = ReadingNote.WholeChapters)
 }
+
+private const val ShekalimLastDaf = 22
 
 // The last halacha of each of Shekalim's eight chapters in the edition.
 private val ShekalimChapterEnds = listOf("1:4", "2:5", "3:3", "4:5", "5:4", "6:4", "7:3", "8:4").map { SegmentRef(it) }

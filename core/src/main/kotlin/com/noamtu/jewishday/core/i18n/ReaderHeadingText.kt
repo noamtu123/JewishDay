@@ -19,6 +19,7 @@ private val Amud = Regex("^(\\d+)([ab])$")
 internal fun hebrewReaderHeading(heading: TextHeading): String = when (heading) {
     is TextHeading.Book -> hebrewBookName(heading.book)
     is TextHeading.Page -> hebrewAmud(heading.page)
+    is TextHeading.Perek -> "פרק ${heading.name}"
     is TextHeading.Section -> when (heading.collection) {
         TextCollection.Bavli -> hebrewAmud(heading.key)
         TextCollection.Yerushalmi -> heading.key.split(':').let { (chapter, halacha) ->
@@ -33,6 +34,7 @@ internal fun hebrewReaderHeading(heading: TextHeading): String = when (heading) 
 internal fun englishReaderHeading(heading: TextHeading): String = when (heading) {
     is TextHeading.Book -> heading.book.name
     is TextHeading.Page -> "Daf ${heading.page}"
+    is TextHeading.Perek -> "Perek ${heading.name}"
     is TextHeading.Section -> when (heading.collection) {
         TextCollection.Bavli -> "Daf ${heading.key}"
         TextCollection.Yerushalmi -> heading.key.split(':').let { (chapter, halacha) -> "Chapter $chapter, Halacha $halacha" }

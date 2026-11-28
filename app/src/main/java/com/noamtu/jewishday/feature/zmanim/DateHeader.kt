@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,29 +64,32 @@ internal fun DayStepper(
     } else {
         stringResource(R.string.zmanim_day_back_to_today)
     }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        IconButton(onClick = { onStepDay(-1) }) {
-            Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
-                contentDescription = stringResource(R.string.zmanim_day_previous),
-            )
-        }
-        TextButton(onClick = onShowToday, enabled = !isToday) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (isToday) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            )
-        }
-        IconButton(onClick = { onStepDay(1) }) {
-            Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_forward),
-                contentDescription = stringResource(R.string.zmanim_day_next),
-            )
+    // Pure controls: long-pressing them should not start selecting their words.
+    DisableSelection {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(onClick = { onStepDay(-1) }) {
+                Icon(
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.zmanim_day_previous),
+                )
+            }
+            TextButton(onClick = onShowToday, enabled = !isToday) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isToday) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                )
+            }
+            IconButton(onClick = { onStepDay(1) }) {
+                Icon(
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_forward),
+                    contentDescription = stringResource(R.string.zmanim_day_next),
+                )
+            }
         }
     }
 }

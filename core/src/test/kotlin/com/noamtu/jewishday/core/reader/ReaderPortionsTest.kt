@@ -264,6 +264,78 @@ class ReaderPortionsTest {
         ShemiratHaLashonSection.Chapters -> "C"
     }
 
+    // ---- Moments, headings, speed ----
+
+    private fun ReaderPortion.finished() = blocks.filterIsInstance<ReaderBlock.Finished>().map { it.completion }
+
+    @Test
+    fun theHadranAndSiyumimComeWhereTheReadingFinishes() {
+        val finishedTractates = mutableListOf<String>()
+        for (date in days(LocalDate.of(2020, 1, 5), LocalDate.of(2027, 6, 7))) {
+            val portion = portion(OfflineLearningTrack.DafYomiBavli, date)
+            portion.finished().forEach { completion ->
+                when (completion) {
+                    is Completion.Tractate -> finishedTractates += completion.book.name
+                    is Completion.Cycle -> assertEquals(LocalDate.of(2027, 6, 7), date)
+                    is Completion.Book -> fail("$date: a Bavli tractate is not a book")
+                }
+            }
+        }
+        // Every tractate of the cycle, once each, Shekalim, Kinnim and Middot included.
+        assertEquals(40, finishedTractates.size)
+        assertEquals(finishedTractates.size, finishedTractates.toSet().size)
+        assertTrue(finishedTractates.containsAll(listOf("Shekalim", "Kinnim", "Middot", "Tamid", "Niddah")))
+
+        var books = 0
+        var cycles = 0
+        for (date in days(start, end)) {
+            portion(OfflineLearningTrack.RambamYomiThreeChapters, date).finished().forEach {
+                if (it is Completion.Book) books++
+                if (it is Completion.Cycle) cycles++
+            }
+        }
+        assertTrue("$books", books > 150)
+        assertTrue("$cycles", cycles >= 3)
+        // Tehillim finishes every month.
+        val tehillim = days(start, start.plusDays(59)).count { date ->
+            portion(OfflineLearningTrack.TehillimYomi, date).finished() == listOf(Completion.Cycle(OfflineLearningTrack.TehillimYomi))
+        }
+        assertEquals(2, tehillim)
+    }
+
+    @Test
+    fun perakimAreNamedAtTheirStart() {
+        val berakhot = library.portion(
+            ReadingPlan(OfflineLearningTrack.DafYomiBavli, start, listOf(ReadingPart(TextBook(TextCollection.Bavli, "Berakhot"), TextSpan.Daf(2)))),
+        )!!
+        assertEquals(TextHeading.Perek("מאימתי"), (berakhot.blocks.first() as ReaderBlock.Heading).heading)
+        val mishnah = library.portion(
+            ReadingPlan(
+                OfflineLearningTrack.MishnahYomi,
+                start,
+                listOf(ReadingPart(TextBook(TextCollection.Mishnah, "Berakhot"), TextSpan.Segments(SegmentRef("2", 1), SegmentRef("2", 1)))),
+            ),
+        )!!
+        assertEquals(TextHeading.Perek("היה קורא"), (mishnah.blocks.first() as ReaderBlock.Heading).heading)
+    }
+
+    @Test
+    fun theLargestPortionsLayOutQuickly() {
+        // The heaviest days over the years tested, each from a cold library (nothing read yet).
+        val heaviest = listOf(OfflineLearningTrack.RambamYomiThreeChapters, OfflineLearningTrack.DafYomiBavli, OfflineLearningTrack.DafYomiYerushalmi)
+            .map { track ->
+                track to days(start, end).filter { readingPlan(track, it) != null }.maxBy { date -> portion(track, date).segments().sumOf { it.text.length } }
+            }
+        for ((track, date) in heaviest) {
+            val cold = TextLibrary { path -> File(System.getProperty("learningTexts"), path).takeIf(File::exists)?.readText() }
+            val began = System.nanoTime()
+            val portion = cold.portion(readingPlan(track, date)!!)!!
+            val millis = (System.nanoTime() - began) / 1_000_000
+            println("$track $date: ${portion.segments().sumOf { it.text.length }} characters in $millis ms")
+            assertTrue("$track took $millis ms", millis < 2_000)
+        }
+    }
+
     // ---- The text itself, at a few known places ----
 
     private fun text(book: TextBook, span: TextSpan): List<String> =
@@ -273,7 +345,7 @@ class ReaderPortionsTest {
     @Test
     fun bavliBerakhotOpensAndNiddahCloses() {
         val berakhot = text(TextBook(TextCollection.Bavli, "Berakhot"), TextSpan.Daf(2))
-        assertTrue(berakhot.first().startsWith("מתני׳ <b>מאימתי</b> קורין את שמע בערבין"))
+        assertTrue(berakhot.first(), berakhot.first().startsWith("<b>מתני׳</b> <b>מאימתי</b> קורין את שמע בערבין"))
         val niddah = text(TextBook(TextCollection.Bavli, "Niddah"), TextSpan.Daf(73))
         assertTrue(niddah.takeLast(3).toString(), niddah.takeLast(3).any { it.contains("הליכות עולם לו") })
     }

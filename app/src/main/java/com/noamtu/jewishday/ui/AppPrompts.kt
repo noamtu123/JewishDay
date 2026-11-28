@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
@@ -164,12 +165,14 @@ internal fun GlassThemeNotice(
             tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 8.dp, bottom = 4.dp)) {
-                Text(
-                    stringResource(R.string.glass_theme_notice_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
+                SelectionContainer {
+                    Text(
+                        stringResource(R.string.glass_theme_notice_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                }
                 TextButton(
                     onClick = viewModel::dismiss,
                     modifier = Modifier.align(Alignment.End),
@@ -344,14 +347,17 @@ private fun LocationPromptDialog(
             )
         },
         text = {
-            Text(
-                text = if (isPermission) {
-                    stringResource(R.string.location_prompt_permission_body)
-                } else {
-                    stringResource(R.string.location_prompt_services_body)
-                },
-                textAlign = TextAlign.Center,
-            )
+            // Selectable, like every text in the app.
+            SelectionContainer {
+                Text(
+                    text = if (isPermission) {
+                        stringResource(R.string.location_prompt_permission_body)
+                    } else {
+                        stringResource(R.string.location_prompt_services_body)
+                    },
+                    textAlign = TextAlign.Center,
+                )
+            }
         },
         confirmButton = {
             Column(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -179,32 +180,35 @@ private fun JewishDayNavHost(
                         visible = pendingUpdate != null && updateState is UpdateState.Idle && !reading,
                         onClick = updateViewModel::showPendingRelease,
                     )
-                    NavHost(
-                        navController = navController,
-                        startDestination = AppDestination.Zmanim.route,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        composable(AppDestination.Zmanim.route) {
-                            ZmanimScreen(
-                                showDayRequest = showDayRequest,
-                                onOpenReader = { link -> navController.navigateSecondaryTo(ReaderRoute.of(link.track, link.date)) },
-                            )
-                        }
-                        composable(ReaderRoute.Pattern) {
-                            ReaderScreen(onBack = { navController.popBackStack() })
-                        }
-                        composable(AppDestination.Mizrach.route) { MizrachScreen() }
-                        composable(AppDestination.Settings.route) { SettingsScreen() }
-                        composable(AppDestination.About.route) {
-                            AboutScreen(
-                                onOpenDeveloperTools = { navController.navigateSecondaryTo(AppDestination.Developer.route) },
-                            )
-                        }
-                        composable(AppDestination.Developer.route) {
-                            DeveloperScreen(
-                                onExit = { navController.popBackStack() },
-                                onShowZmanim = { navController.navigateTopLevelTo(AppDestination.Zmanim.route) },
-                            )
+                    // Every text on every screen can be selected and copied; controls inside still take their taps.
+                    SelectionContainer(modifier = Modifier.weight(1f)) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = AppDestination.Zmanim.route,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            composable(AppDestination.Zmanim.route) {
+                                ZmanimScreen(
+                                    showDayRequest = showDayRequest,
+                                    onOpenReader = { link -> navController.navigateSecondaryTo(ReaderRoute.of(link.track, link.date)) },
+                                )
+                            }
+                            composable(ReaderRoute.Pattern) {
+                                ReaderScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable(AppDestination.Mizrach.route) { MizrachScreen() }
+                            composable(AppDestination.Settings.route) { SettingsScreen() }
+                            composable(AppDestination.About.route) {
+                                AboutScreen(
+                                    onOpenDeveloperTools = { navController.navigateSecondaryTo(AppDestination.Developer.route) },
+                                )
+                            }
+                            composable(AppDestination.Developer.route) {
+                                DeveloperScreen(
+                                    onExit = { navController.popBackStack() },
+                                    onShowZmanim = { navController.navigateTopLevelTo(AppDestination.Zmanim.route) },
+                                )
+                            }
                         }
                     }
                 }

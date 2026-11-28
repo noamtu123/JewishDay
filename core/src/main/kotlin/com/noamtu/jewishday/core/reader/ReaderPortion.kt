@@ -3,6 +3,8 @@
 package com.noamtu.jewishday.core.reader
 
 import androidx.compose.runtime.Immutable
+import com.noamtu.jewishday.core.model.MishnahTractates
+import com.noamtu.jewishday.core.model.OfflineLearningTrack
 
 /** What a heading in the reader names; worded by each language (`CalendarText.ReaderHeading`). */
 @Immutable
@@ -15,6 +17,22 @@ public sealed interface TextHeading {
 
     /** A Vilna page of the Yerushalmi ("2b"). */
     public data class Page(val page: String) : TextHeading
+
+    /** A perek, by the name it is known by (its opening words): "מאימתי". */
+    public data class Perek(val name: String) : TextHeading
+}
+
+/** What finishing the day's reading also finishes. */
+@Immutable
+public sealed interface Completion {
+    /** A tractate of Talmud or Mishnah: the Hadran is said. */
+    public data class Tractate(val book: TextBook) : Completion
+
+    /** A book (a Rambam hilchot, a book of Nach). */
+    public data class Book(val book: TextBook) : Completion
+
+    /** The whole cycle of [track]. */
+    public data class Cycle(val track: OfflineLearningTrack) : Completion
 }
 
 /** One thing the reader shows, in order. */
@@ -27,6 +45,9 @@ public sealed interface ReaderBlock {
      * in [book] — what commentary will hang on.
      */
     public data class Segment(val book: TextBook, val address: String, val text: String, val note: Boolean = false) : ReaderBlock
+
+    /** The reading finishes a tractate, a book or a whole cycle, here. */
+    public data class Finished(val completion: Completion) : ReaderBlock
 }
 
 /** A day's reading laid out for the reader. */
@@ -68,14 +89,29 @@ public class TextLibrary(private val store: TextStore) {
     public fun portion(plan: ReadingPlan): ReaderPortion? {
         val blocks = mutableListOf<ReaderBlock>()
         val crossesBooks = plan.parts.map { it.book }.distinct().size > 1
-        for (part in plan.parts) {
+        for ((position, part) in plan.parts.withIndex()) {
             val loaded = book(part.book) ?: return null
             val lines = loaded.index.lines(part.span) ?: return null
             if (crossesBooks) blocks += ReaderBlock.Heading(TextHeading.Book(part.book))
             val notesOnly = part.span is TextSpan.Note
             blocks += partBlocks(part.book, loaded, lines, part.showPages, withNotes = part.withNotes || notesOnly)
+            // The book ends here, unless the reading goes on into more of the same tractate (Yerushalmi
+            // Niddah's last mishnayot, read from the Mishnah).
+            val continues = plan.parts.getOrNull(position + 1)?.book?.name == part.book.name
+            if (lines.last == loaded.index.lineCount - 1 && !continues && !notesOnly && part.canFinish) {
+                blocks += completions(plan.track, part.book).map(ReaderBlock::Finished)
+            }
         }
         return ReaderPortion(plan, blocks).takeIf { portion -> portion.blocks.any { it is ReaderBlock.Segment } }
+    }
+
+    private fun completions(track: OfflineLearningTrack, book: TextBook): List<Completion> = buildList {
+        val cycle = book.name == CycleEnds[track] || book.collection in SingleBookCollections
+        when {
+            book.collection in TractateCollections -> add(Completion.Tractate(book))
+            !cycle -> add(Completion.Book(book))
+        }
+        if (cycle) add(Completion.Cycle(track))
     }
 
     private fun partBlocks(
@@ -88,6 +124,8 @@ public class TextLibrary(private val store: TextStore) {
         val index = loaded.index
         for (line in lines) {
             // The first line names where the reading starts, even mid-section; later ones only what starts there.
+            val perek = if (line == lines.first) index.perekAt(line) else index.perekStartingAt(line)
+            if (perek != null) add(ReaderBlock.Heading(TextHeading.Perek(perek)))
             val section = if (line == lines.first) index.sectionAt(line) else index.sectionStartingAt(line)
             if (section != null && section.key.isNotEmpty()) {
                 add(ReaderBlock.Heading(TextHeading.Section(book.collection, section.key, section.title)))
@@ -99,4 +137,22 @@ public class TextLibrary(private val store: TextStore) {
             if (text.isNotBlank() && (withNotes || !note)) add(ReaderBlock.Segment(book, index.address(line), text, note))
         }
     }
+}
+
+private val TractateCollections = setOf(TextCollection.Bavli, TextCollection.Yerushalmi, TextCollection.Mishnah)
+
+// Books that are a whole cycle by themselves.
+private val SingleBookCollections = setOf(TextCollection.Kitzur, TextCollection.ShemiratHaLashon)
+
+// The book each track's cycle ends with. Tehillim's is Psalms, finished each month.
+private val CycleEnds: Map<OfflineLearningTrack, String> by lazy {
+    mapOf(
+        OfflineLearningTrack.DafYomiBavli to "Niddah",
+        OfflineLearningTrack.DafYomiYerushalmi to "Niddah",
+        OfflineLearningTrack.MishnahYomi to MishnahTractates.last().english,
+        OfflineLearningTrack.RambamYomi to "Kings and Wars",
+        OfflineLearningTrack.RambamYomiThreeChapters to "Kings and Wars",
+        OfflineLearningTrack.TehillimYomi to "Psalms",
+        OfflineLearningTrack.TanakhYomi to "II Chronicles",
+    )
 }

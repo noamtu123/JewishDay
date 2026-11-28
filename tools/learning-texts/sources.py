@@ -112,6 +112,12 @@ def sefaria_entries():
             parts = path.split("/")
             if len(parts) == 6 and parts[4] == "Hebrew" and parts[5] == TANAKH_VERSION:
                 entries.append(("tanakh", parts[3], path))
+    # Perek names: each tractate's index (its "Chapters" or "Vilna" table of contents).
+    for collection, name, _ in list(entries):
+        if collection == "bavli":
+            entries.append(("bavli-index", name, f"schemas/{name.replace(' ', '_')}.json"))
+        elif collection == "yerushalmi":
+            entries.append(("yerushalmi-index", name, f"schemas/Jerusalem_Talmud_{name.replace(' ', '_')}.json"))
     entries.append(("kitzur", "text", KITZUR_TEXT))
     entries.append(("kitzur", "index", KITZUR_INDEX))
     entries.append(("shemirat-halashon", "text", SHEMIRAT_HALASHON_TEXT))

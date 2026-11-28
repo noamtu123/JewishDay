@@ -11,6 +11,7 @@ Every book becomes two files:
                 P <page> <line>            a Vilna page starts at <line> (Yerushalmi only)
                 C <line>                   <line> continues the segment above it (a segment cut at a page)
                 N <line>                   <line> is a footnote to the segment above it (Shemirat HaLashon)
+                H <line> <name>            the perek named <name> starts at <line>
 A segment's address is its section's key, a colon and its number in the section ("2a:5", "3:12"; just "84"
 in a book with a single unnamed section), the way Sefaria numbers it, so commentary can be attached later.
 Lines are 0-based. An empty line is a segment the edition leaves empty, kept so the numbering holds.
@@ -155,6 +156,9 @@ class Book:
             entry.append(title)
         self.index.append(entry)
 
+    def perek(self, line, name):
+        self.index.append(["H", str(line), name])
+
     def page(self, page):
         self.index.append(["P", page, str(len(self.lines))])
 
@@ -179,15 +183,35 @@ def amud(index):
     return f"{index // 2 + 1}{'ab'[index % 2]}"
 
 
-def bavli_book(data):
+# The Gemara's own markers, bold wherever the edition leaves them plain.
+GEMARA_MARKER = re.compile(r"(?<![^\s>])(מתני['׳]|גמ['׳])(?=[\s:.]|$)")
+
+
+def bold_markers(line):
+    return GEMARA_MARKER.sub(lambda m: m.group(1) if line[max(0, m.start() - 3):m.start()] == "<b>" else f"<b>{m.group(1)}</b>", line)
+
+
+def bavli_book(data, index):
     book = Book()
-    for index, segments in enumerate(json.loads(data)["text"]):
+    lines_of = {}
+    for position, segments in enumerate(json.loads(data)["text"]):
         if not segments:
             continue
-        book.section(amud(index))
-        for segment in segments:
-            book.line(clean_talmud(segment))
+        book.section(amud(position))
+        for number, segment in enumerate(segments, start=1):
+            lines_of[f"{amud(position)}:{number}"] = len(book.lines)
+            book.line(bold_markers(clean_talmud(segment)))
+    for node in json.loads(index)["alts"]["Chapters"]["nodes"]:
+        start = node["wholeRef"].rsplit(" ", 1)[1].split("-")[0]
+        if start not in lines_of:
+            raise SystemExit(f"Bavli perek {node['heTitle']} starts at {start}, not in the text")
+        book.perek(lines_of[start], node["heTitle"].strip())
     return book
+
+
+def perek_names(index, table):
+    """The tractate's perek names in order, from its index's [table] of contents."""
+    return [node["heTitle"].strip() for node in json.loads(index)["alts"][table]["nodes"]]
 
 
 VILNA_PAGE = re.compile(r"<i data-overlay=\"Vilna Pages\" data-value=\"(\d+[ab])\"></i>")
@@ -197,7 +221,7 @@ def visible_letters(text):
     return len(re.findall(r"[א-ת]", re.sub(r"<[^>]*>", "", text)))
 
 
-def yerushalmi_book(name, data):
+def yerushalmi_book(name, data, index):
     """Chapter:halacha sections, each segment cut where a Vilna page begins inside it."""
     book = Book()
     pages = []
@@ -209,7 +233,10 @@ def yerushalmi_book(name, data):
         pages.append(page)
         book.index.append(["P", page, str(line)])
 
+    names = perek_names(index, "Vilna")
     for chapter, halachot in enumerate(json.loads(data)["text"], start=1):
+        if chapter <= len(names):
+            book.perek(len(book.lines), names[chapter - 1])
         for halacha, segments in enumerate(halachot, start=1):
             book.section(f"{chapter}:{halacha}")
             for segment in segments:
@@ -306,6 +333,29 @@ def chapters_book(data, clean, fills=None):
         for segment in segments:
             book.line(segment[1] if isinstance(segment, tuple) else clean(segment))
     return book
+
+
+def skeleton(text):
+    """Letters only, without the vowel letters ו and י, so plene and defective spellings compare equal."""
+    return re.sub(r"[^א-ת]|[וי]", "", re.sub(r"<[^>]*>", "", text))
+
+
+def add_mishnah_perek_names(book, candidates):
+    """
+    Names each chapter after its opening words, as the perakim are named, taking the Yerushalmi's or
+    the Bavli's name for that chapter only where it really is how the chapter opens here.
+    """
+    named = 0
+    for entry in [entry for entry in book.index if entry[0] == "S"]:
+        chapter, first_line = int(entry[1]), int(entry[2])
+        opening = skeleton(book.lines[first_line])
+        for names in candidates:
+            name = names[chapter - 1] if chapter <= len(names) else None
+            if name and opening.startswith(skeleton(name)):
+                book.perek(first_line, name)
+                named += 1
+                break
+    return named
 
 
 def clean_torat_emet(text):
@@ -432,15 +482,24 @@ def build():
         shutil.rmtree(OUT)
     for (collection, name), data in files.items():
         if collection == "bavli":
-            bavli_book(data).write(os.path.join(OUT, "bavli"), name)
+            bavli_book(data, files[("bavli-index", name)]).write(os.path.join(OUT, "bavli"), name)
         elif collection == "yerushalmi":
-            yerushalmi_book(name, data).write(os.path.join(OUT, "yerushalmi"), name)
+            yerushalmi_book(name, data, files[("yerushalmi-index", name)]).write(os.path.join(OUT, "yerushalmi"), name)
         elif collection == "tanakh":
             chapters_book(data, clean_tanakh).write(os.path.join(OUT, "tanakh"), name)
     mishnah = by_app_name("mishnah", files, [row[0] for row in schedule_table("MishnahTractateTable")],
                           {"pirkeiavot": "avot"})
+    named = 0
     for name, data in mishnah.items():
-        chapters_book(data, clean_mishnah).write(os.path.join(OUT, "mishnah"), name)
+        book = chapters_book(data, clean_mishnah)
+        candidates = []
+        for collection, table in (("yerushalmi-index", "Vilna"), ("bavli-index", "Chapters")):
+            match = next((key for key in files if key[0] == collection and normalized(key[1]) == normalized(name)), None)
+            if match:
+                candidates.append(perek_names(files[match], table))
+        named += add_mishnah_perek_names(book, candidates)
+        book.write(os.path.join(OUT, "mishnah"), name)
+    print(f"Mishnah chapters named: {named}")
     rambam = by_app_name("rambam", files, [row[0] for row in schedule_table("MishnehTorahTable")])
     fills = {}
     for (collection, key), data in files.items():

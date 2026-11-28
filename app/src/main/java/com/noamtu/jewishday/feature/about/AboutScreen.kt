@@ -207,6 +207,7 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             R.string.about_texts_kitzur,
             R.string.about_texts_shemirat_halashon,
             R.string.about_texts_note,
+            R.string.about_texts_font,
         ).forEach { line ->
             Spacer(Modifier.height(8.dp))
             Text(
