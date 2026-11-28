@@ -35,6 +35,15 @@ class TextIndexTest {
     }
 
     @Test
+    fun aFootnoteKeepsItsParagraphsAddressAndCanBeReadAlone() {
+        val book = TextIndex.parse("S\t2.C.19\t0\nN\t2\n", 4)
+        assertEquals(listOf("2.C.19:1", "2.C.19:2", "2.C.19:2", "2.C.19:3"), (0 until 4).map(book::address))
+        assertEquals(2..2, book.lines(TextSpan.Note(SegmentRef("2.C.19", 2))))
+        assertEquals(1..2, book.lines(TextSpan.Segments(SegmentRef("2.C.19", 2), SegmentRef("2.C.19", 2))))
+        assertEquals(null, book.lines(TextSpan.Note(SegmentRef("2.C.19", 1))))
+    }
+
+    @Test
     fun boldAndPoints() {
         val line = "מתני׳ <b>מֵאֵימָתַי</b> קוֹרִין"
         assertEquals(StyledSegment("מתני׳ מֵאֵימָתַי קוֹרִין", listOf(6 until 16)), styledSegment(line, points = true))
@@ -55,5 +64,10 @@ class TextIndexTest {
         assertEquals("סימן י״ב — דין" to "Siman 12 — דין", both(TextHeading.Section(TextCollection.Kitzur, "12", "דין")))
         assertEquals("ברכות" to "Berakhot", both(TextHeading.Book(TextBook(TextCollection.Mishnah, "Berakhot"))))
         assertEquals("יואל" to "Joel", both(TextHeading.Book(TextBook(TextCollection.Tanakh, "Joel"))))
+        assertEquals(
+            "שער הזכירה, פרק ג׳" to "The Gate of Remembering, Chapter 3",
+            both(TextHeading.Section(TextCollection.ShemiratHaLashon, "1.Z.3", null)),
+        )
+        assertEquals("פרק י״ט" to "Chapter 19", both(TextHeading.Section(TextCollection.ShemiratHaLashon, "2.C.19", null)))
     }
 }

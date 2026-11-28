@@ -26,8 +26,10 @@ YERUSHALMI_VERSION = "The Jerusalem Talmud, edition by Heinrich W. Guggenheimer.
 MISHNAH_VERSION = "Mishnah based on the Kaufmann manuscript, edited by Dan Be'eri.json"
 RAMBAM_VERSION = "Wikisource Mishneh Torah.json"
 TANAKH_VERSION = "Miqra according to the Masorah.json"
-KITZUR_PAGE = "קיצור שולחן ערוך מנוקד - {siman}"
-KITZUR_SIMANIM = 221
+# Torat Emet's texts, by way of Sefaria. The Kitzur's siman titles come from Sefaria's index of the book.
+KITZUR_TEXT = "json/Halakhah/Kitzur Shulchan Arukh/Hebrew/Torat Emet 357.json"
+KITZUR_INDEX = "schemas/Kitzur_Shulchan_Arukh.json"
+SHEMIRAT_HALASHON_TEXT = "json/Musar/Acharonim/Shemirat HaLashon/Hebrew/Shemirat HaLashon -- Torat Emet 370.json"
 
 # Chapters where the Wikisource Mishneh Torah export lost halachot (or the whole chapter), taken from the
 # same Wikisource edition's own chapter pages (their printed "דפוס" text, without nikud): (book, chapter) -> page.
@@ -110,6 +112,9 @@ def sefaria_entries():
             parts = path.split("/")
             if len(parts) == 6 and parts[4] == "Hebrew" and parts[5] == TANAKH_VERSION:
                 entries.append(("tanakh", parts[3], path))
+    entries.append(("kitzur", "text", KITZUR_TEXT))
+    entries.append(("kitzur", "index", KITZUR_INDEX))
+    entries.append(("shemirat-halashon", "text", SHEMIRAT_HALASHON_TEXT))
     return entries
 
 
@@ -151,14 +156,6 @@ def lock(path):
         data = fetch(url)
         rows.append((collection, name, url, len(data), sha256(data)))
         print(collection, name, len(data))
-    titles = [KITZUR_PAGE.format(siman=hebrew_number(n)) for n in range(1, KITZUR_SIMANIM + 1)]
-    revisions = wikisource_revisions(titles)
-    for n, title in enumerate(titles, start=1):
-        url = WIKISOURCE_RAW.format(rev=revisions[title])
-        data = fetch(url)
-        rows.append(("kitzur", str(n), url, len(data), sha256(data)))
-        print("kitzur", n, len(data))
-        time.sleep(0.3)
     rows += rambam_fill_rows()
     with open(path, "w", encoding="utf-8", newline="\n") as out:
         out.write("# collection\tname\turl\tbytes\tsha256\n")

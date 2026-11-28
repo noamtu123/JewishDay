@@ -20,19 +20,22 @@ a file whose size or SHA-256 differs from the lock stops the build.
 | `mishnah` | Mishnah after the Kaufmann manuscript, ed. Dan Be'eri | Sefaria export | Public domain |
 | `rambam` | Wikisource Mishneh Torah (a few lost halachot from he.wikisource's own chapter pages) | Sefaria export, he.wikisource | CC-BY-SA |
 | `tanakh` | Miqra al pi ha-Masorah | Sefaria export | CC-BY-SA |
-| `kitzur` | קיצור שולחן ערוך מנוקד | he.wikisource | CC-BY-SA |
+| `kitzur` | Kitzur Shulchan Aruch, Torat Emet 357 (vocalized); siman titles from Sefaria's index of the book | Sefaria export (`json/` and `schemas/`) | Public domain (as Sefaria marks it) |
+| `shemirat-halashon` | Shemirat HaLashon, Torat Emet 370 (vocalized), footnotes kept on lines of their own | Sefaria export | CC BY-NC-SA 2.5 (Torat Emet's terms) |
 
-Shemirat HaLashon is not bundled: its only digital edition (Torat Emet) is non-commercial.
+Each of the last two collections carries its own `NOTICE.txt` with its source and licence.
 
 ## Format
 
 Each book is `<name>.txt` (one segment per line, UTF-8, nikud and teamim kept, `<b>…</b>` the only
 markup) and `<name>.idx` (tab-separated: `S key line [title]` a section starts, `P page line` a Vilna
-page starts, `C line` a line continues the segment above it). See `build.py` for the details, and
+page starts, `C line` a line continues the segment above it, `N line` a line is a footnote to it). See `build.py` for the details, and
 `core/.../reader/TextIndex.kt` for the reader's side.
 
 The Bavli cycle's tractates without a Bavli of their own are read from the other books: Kinnim and Middot
 from the Mishnah (each Vilna daf's mishnayot are listed in `core/.../reader/ReadingPlans.kt`), and Shekalim
 from the Yerushalmi, shown as the whole perek the daf is in, since no free edition marks the Bavli's pages
-there. Yerushalmi Niddah 13 (unmarked: the edition breaks off) is shown from its last marked page, 12b.
-Not opened: the Kitzur's "Klalim" day; in Adar II the review offered beside Hilchot Shmita is shown.
+there. Yerushalmi Niddah ends with mishnayot the edition leaves out (4:2-4:7, no gemara); they are read from
+the Kaufmann Mishnah, 13a starting at 4:6 as Sefaria's Mechon-Mamre Yerushalmi marks it.
+Not opened: the Kitzur's "Klalim" day; in Adar II the review offered beside Hilchot Shmita is shown (no free
+text of either exists).

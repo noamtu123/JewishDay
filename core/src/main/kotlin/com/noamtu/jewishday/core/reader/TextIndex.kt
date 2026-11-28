@@ -12,12 +12,16 @@ public class TextIndex private constructor(
     internal val pages: List<Page>,
     private val sectionOfLine: IntArray,
     private val segmentOfLine: IntArray,
+    private val noteLines: BooleanArray,
 ) {
     internal data class Section(val key: String, val start: Int, val title: String?)
 
     internal data class Page(val page: String, val start: Int) {
         val daf: Int get() = dafNumber(page)
     }
+
+    /** Whether [line] is a footnote to the segment above it rather than the segment itself. */
+    public fun isNote(line: Int): Boolean = noteLines[line]
 
     /** The section [line] belongs to. */
     internal fun sectionAt(line: Int): Section = sections[sectionOfLine[line]]
@@ -46,7 +50,14 @@ public class TextIndex private constructor(
     public fun lines(span: TextSpan): IntRange? = when (span) {
         is TextSpan.Daf -> dafLines(span)
         is TextSpan.Segments -> segmentLines(span)
-        TextSpan.FromLastPage -> pages.lastOrNull()?.let { it.start until lineCount }
+        is TextSpan.Note -> noteLines(span)
+    }
+
+    private fun noteLines(span: TextSpan.Note): IntRange? {
+        val section = sectionIndex(span.of.section) ?: return null
+        val notes = (sections[section].start until sectionEnd(section))
+            .filter { segmentOfLine[it] == span.of.segment && noteLines[it] }
+        return notes.takeIf { it.isNotEmpty() }?.let { it.first()..it.last() }
     }
 
     private fun dafLines(span: TextSpan.Daf): IntRange? {
@@ -74,7 +85,7 @@ public class TextIndex private constructor(
     private fun sectionEnd(section: Int): Int = sections.getOrNull(section + 1)?.start ?: lineCount
 
     private fun firstLineOf(section: Int, segment: Int): Int? =
-        (sections[section].start until sectionEnd(section)).firstOrNull { segmentOfLine[it] == segment }
+        (sections[section].start until sectionEnd(section)).firstOrNull { segmentOfLine[it] == segment && !noteLines[it] }
 
     private fun lastLineOf(section: Int, segment: Int): Int? =
         (sections[section].start until sectionEnd(section)).lastOrNull { segmentOfLine[it] == segment }
@@ -85,12 +96,14 @@ public class TextIndex private constructor(
             val sections = mutableListOf<Section>()
             val pages = mutableListOf<Page>()
             val continues = BooleanArray(lineCount)
+            val notes = BooleanArray(lineCount)
             index.lineSequence().filter(String::isNotEmpty).forEach { entry ->
                 val fields = entry.split('\t')
                 when (fields[0]) {
                     "S" -> sections += Section(fields[1], fields[2].toInt(), fields.getOrNull(3)?.takeIf(String::isNotBlank))
                     "P" -> pages += Page(fields[1], fields[2].toInt())
                     "C" -> continues[fields[1].toInt()] = true
+                    "N" -> notes[fields[1].toInt()] = true
                     else -> error("Unknown index entry: $entry")
                 }
             }
@@ -105,11 +118,11 @@ public class TextIndex private constructor(
                     segment = 0
                 }
                 if (line == sections[section].start) segment = 0
-                if (!continues[line] || segment == 0) segment++
+                if (!(continues[line] || notes[line]) || segment == 0) segment++
                 sectionOfLine[line] = section
                 segmentOfLine[line] = segment
             }
-            return TextIndex(lineCount, sections, pages.sortedBy { it.start }, sectionOfLine, segmentOfLine)
+            return TextIndex(lineCount, sections, pages.sortedBy { it.start }, sectionOfLine, segmentOfLine, notes)
         }
     }
 }

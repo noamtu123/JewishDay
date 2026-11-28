@@ -265,6 +265,7 @@ private fun ReaderText(
         textDirection = TextDirection.Rtl,
         color = MaterialTheme.colorScheme.onSurface,
     )
+    val noteStyle = bodyStyle.copy(fontSize = bodyStyle.fontSize * 0.85f, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // The text is Hebrew whatever language the app is in, so it is laid out right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         LazyColumn(
@@ -281,7 +282,10 @@ private fun ReaderText(
                     is ReaderBlock.Heading -> BlockHeading(block.heading)
                     is ReaderBlock.Segment -> {
                         val text = remember(block.text, state.showPoints) { segmentText(block.text, state.showPoints) }
-                        Text(text = text, style = bodyStyle, modifier = Modifier.padding(bottom = 14.dp))
+                        // A footnote reads smaller, set in under the paragraph it belongs to.
+                        val style = if (block.note) noteStyle else bodyStyle
+                        val padding = if (block.note) Modifier.padding(start = 16.dp, bottom = 14.dp) else Modifier.padding(bottom = 14.dp)
+                        Text(text = text, style = style, modifier = padding)
                     }
                 }
             }
@@ -307,7 +311,6 @@ private fun PortionHeader(state: ReaderUiState) {
         // Said plainly where the text shown is not exactly the day's daf.
         val note = when (state.portion?.plan?.note) {
             ReadingNote.WholeChapters -> R.string.reader_note_whole_chapters
-            ReadingNote.FromLastMarkedPage -> R.string.reader_note_from_last_page
             null -> null
         }
         if (note != null) {

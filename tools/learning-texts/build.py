@@ -10,6 +10,7 @@ Every book becomes two files:
                 S <key> <line> [<title>]   a section (amud, chapter, chapter:halacha, siman) starts at <line>
                 P <page> <line>            a Vilna page starts at <line> (Yerushalmi only)
                 C <line>                   <line> continues the segment above it (a segment cut at a page)
+                N <line>                   <line> is a footnote to the segment above it (Shemirat HaLashon)
 A segment's address is its section's key, a colon and its number in the section ("2a:5", "3:12"; just "84"
 in a book with a single unnamed section), the way Sefaria numbers it, so commentary can be attached later.
 Lines are 0-based. An empty line is a segment the edition leaves empty, kept so the numbering holds.
@@ -119,81 +120,7 @@ def clean_tanakh(text):
     return finish(text)
 
 
-# ---- Wikisource (Kitzur) ----
-
-def template_spans(text):
-    """(start, end) of each top-level {{…}}."""
-    spans, depth, start = [], 0, 0
-    i = 0
-    while i < len(text) - 1:
-        pair = text[i:i + 2]
-        if pair == "{{":
-            if depth == 0:
-                start = i
-            depth += 1
-            i += 2
-            continue
-        if pair == "}}" and depth:
-            depth -= 1
-            i += 2
-            if depth == 0:
-                spans.append((start, i))
-            continue
-        i += 1
-    return spans
-
-
-def split_params(body):
-    params, depth, square, current = [], 0, 0, ""
-    i = 0
-    while i < len(body):
-        pair = body[i:i + 2]
-        if pair in ("{{", "}}", "[[", "]]"):
-            if pair == "{{":
-                depth += 1
-            elif pair == "}}":
-                depth -= 1
-            elif pair == "[[":
-                square += 1
-            else:
-                square -= 1
-            current += pair
-            i += 2
-            continue
-        if body[i] == "|" and depth == 0 and square == 0:
-            params.append(current)
-            current = ""
-        else:
-            current += body[i]
-        i += 1
-    params.append(current)
-    return params
-
-
-KITZUR_DROPPED = {'מ"מ', "ממ", "הפניה לפסוקים", "תוכן עניינים שטוח", "סרגל ניווט", "טקסט מנוקד", "סוף", "ש", "שם"}
-
-
-def expand_templates(text, header):
-    out, last = "", 0
-    for start, end in template_spans(text):
-        out += text[last:start]
-        params = split_params(text[start + 2:end - 2])
-        name = html.unescape(params[0]).strip()
-        if name == 'קיצשו"ע מנוקד':
-            header.append(params)
-        elif name == "עם-ניקוד":
-            out += expand_templates("|".join(params[1:]), header)
-        elif name in ("קטן", "מר"):
-            out += expand_templates(params[-1].lstrip("="), header)
-        elif name == "מקור":
-            out += expand_templates(params[-1], header)
-        elif name in KITZUR_DROPPED:
-            pass
-        else:
-            raise SystemExit(f"Unknown Wikisource template: {name}")
-        last = end
-    return out + text[last:]
-
+# ---- Wikisource (the Rambam fill-ins) ----
 
 def expand_links(text):
     text = re.sub(r"\[\[(קטגוריה|תמונה|קובץ):(?:[^\[\]]|\[\[[^\]]*\]\])*\]\]", "", text)
@@ -207,39 +134,6 @@ def clean_wikitext(text):
     text = re.sub(r"'''(.*?)'''", BOLD_OPEN + r"\1" + BOLD_CLOSE, text)
     text = text.replace("''", "")
     return finish(text)
-
-
-SEIF_HEADING = re.compile(r"^\s*=+\s*(?:ס[֑-ׇ]*ע[֑-ׇ]*י[֑-ׇ]*ף\s+)?([א-ת\"'׳״]+)\s*=+\s*$")
-
-
-def kitzur_siman(wikitext, siman):
-    header = []
-    # A few pages open the {{עם-ניקוד| wrapper and never close it.
-    body = expand_links(expand_templates(wikitext, header)).replace("{{עם-ניקוד|", "")
-    # Siman 196's page has a navigation bar in place of the header, and so no title.
-    title = clean_wikitext(header[0][4]) if header and len(header[0]) > 4 else ""
-    seifim, current, preamble = [], None, []
-    for line in body.split("\n"):
-        heading = SEIF_HEADING.match(line)
-        if heading:
-            number = hebrew_value(heading.group(1))
-            if number != len(seifim) + 1:
-                raise SystemExit(f"Kitzur siman {siman}: se'if {heading.group(1)} out of order")
-            current = []
-            seifim.append(current)
-        elif current is None:
-            preamble.append(line)
-        else:
-            current.append(line)
-    # A line before the first se'if is the siman's title, where the header leaves it out.
-    preamble = clean_wikitext(" ".join(preamble))
-    if len(preamble) > 120 or (preamble and title and preamble != title):
-        raise SystemExit(f"Kitzur siman {siman}: text before the first se'if: {preamble[:60]}")
-    title = title or preamble
-    texts = [clean_wikitext(" ".join(lines)) for lines in seifim]
-    if not all(texts):
-        raise SystemExit(f"Kitzur siman {siman}: an empty se'if")
-    return title, texts
 
 
 def hebrew_value(letters):
@@ -264,11 +158,13 @@ class Book:
     def page(self, page):
         self.index.append(["P", page, str(len(self.lines))])
 
-    def line(self, text, continues=False):
+    def line(self, text, continues=False, note=False):
         if "\n" in text or "\t" in text:
             raise SystemExit("A segment holds a line break")
         if continues:
             self.index.append(["C", str(len(self.lines))])
+        if note:
+            self.index.append(["N", str(len(self.lines))])
         self.lines.append(text)
 
     def write(self, directory, name):
@@ -412,6 +308,92 @@ def chapters_book(data, clean, fills=None):
     return book
 
 
+def clean_torat_emet(text):
+    text = re.sub(r"<br\s*/?>", " ", text)
+    return finish(bold_marks(text, ("b", "strong", "big")))
+
+
+def kitzur_book(data, index):
+    """Torat Emet's 221 simanim by se'if, each titled as Sefaria's index of the book names it."""
+    simanim = json.loads(data)["text"]
+    titles = {}
+    for node in json.loads(index)["alts"]["Topic"]["nodes"]:
+        siman = int(node["wholeRef"].rsplit(" ", 1)[1])
+        # "[סימן א] דיני השכמת הבקר"
+        titles[siman] = re.sub(r"^\[[^\]]*\]\s*", "", node["heTitle"]).strip()
+    if len(simanim) != 221 or sorted(titles) != list(range(1, 222)) or not all(titles.values()):
+        raise SystemExit("Kitzur: expected 221 simanim, each with a title")
+    book = Book()
+    for siman, seifim in enumerate(simanim, start=1):
+        book.section(str(siman), titles[siman])
+        for seif in seifim:
+            text = clean_torat_emet(seif)
+            if not text:
+                raise SystemExit(f"Kitzur {siman}: an empty se'if")
+            book.line(text)
+    return book
+
+
+FOOTNOTE = re.compile(r"<sup class=\"footnote-marker\">(.*?)</sup><i class=\"footnote\">(.*?)</i>", re.S)
+
+# Shemirat HaLashon's parts, keyed as the schedule names them: book, then H(akdamah), Z(echirah),
+# V (Tevunah), T(orah), E(pilogue), C (chelek bet's chapters).
+SHEMIRAT_PARTS = [
+    ("1.H", "Book I", "Introduction"),
+    ("1.Z", "Book I", "The Gate of Remembering"),
+    ("1.V", "Book I", "The Gate of Discerning"),
+    ("1.T", "Book I", "The Gate of Torah"),
+    ("1.E", "Book I", "Epilogue"),
+    ("2.C", "Book II", ""),
+    ("2.E", "Book II", "Epilogue"),
+]
+
+
+def shemirat_halashon_book(data):
+    """
+    Sections "1.H" (the introduction, one list), "1.Z.3", "2.C.19"…; a footnote is its own line (an N entry)
+    right after its paragraph, which keeps the marker (*) where the note was.
+    """
+    text = json.loads(data)["text"]
+    book = Book()
+
+    def add(segment):
+        notes = FOOTNOTE.findall(segment)
+        book.line(clean_torat_emet(FOOTNOTE.sub(lambda m: m.group(1), segment)))
+        for marker, note in notes:
+            book.line(clean_torat_emet(f"{marker} {note}"), note=True)
+
+    for key, part, node in SHEMIRAT_PARTS:
+        content = text[part][node]
+        if key == "1.H":
+            book.section(key)
+            for segment in content:
+                add(segment)
+            continue
+        for chapter, segments in enumerate(content, start=1):
+            book.section(f"{key}.{chapter}")
+            for segment in segments:
+                add(segment)
+    if sum(1 for entry in book.index if entry[0] == "N") != 18:
+        raise SystemExit("Shemirat HaLashon: expected its 18 footnotes")
+    return book
+
+
+NOTICES = {
+    "kitzur": """Kitzur Shulchan Aruch (R. Shlomo Ganzfried), vocalized: the Torat Emet edition (Torat Emet 357),
+as published by Sefaria (sefaria.org), which marks it public domain. Siman titles from Sefaria's index of
+the book. Reformatted for JewishDay: markup removed, one se'if per line.
+""",
+    "shemirat-halashon": """Shemirat HaLashon (the Chafetz Chaim): the Torat Emet edition (Torat Emet 370), as published by
+Sefaria (sefaria.org).
+Torat Emet's terms: Creative Commons Attribution-NonCommercial-ShareAlike 2.5,
+https://creativecommons.org/licenses/by-nc-sa/2.5/ — see https://www.toratemetfreeware.com/online/a_rights.html
+Attribution: Torat Emet (toratemetfreeware.com). Non-commercial use only; adaptations under the same terms.
+Reformatted for JewishDay: markup removed, one paragraph per line, each footnote on a line of its own.
+""",
+}
+
+
 # ---- The app's own names (from its schedule tables) ----
 
 def schedule_table(name):
@@ -469,14 +451,11 @@ def build():
         chapters_book(data, clean_rambam, fills.pop(name, None)).write(os.path.join(OUT, "rambam"), name)
     if fills:
         raise SystemExit(f"Fills for unknown books: {list(fills)}")
-    kitzur = Book()
-    simanim = sorted((int(name), data) for (collection, name), data in files.items() if collection == "kitzur")
-    for siman, data in simanim:
-        title, seifim = kitzur_siman(data.decode("utf-8"), siman)
-        kitzur.section(str(siman), title)
-        for seif in seifim:
-            kitzur.line(seif)
-    kitzur.write(os.path.join(OUT, "kitzur"), "Kitzur Shulchan Arukh")
+    kitzur_book(files[("kitzur", "text")], files[("kitzur", "index")]).write(os.path.join(OUT, "kitzur"), "Kitzur Shulchan Arukh")
+    shemirat_halashon_book(files[("shemirat-halashon", "text")]).write(os.path.join(OUT, "shemirat-halashon"), "Shemirat HaLashon")
+    for collection, notice in NOTICES.items():
+        with open(os.path.join(OUT, collection, "NOTICE.txt"), "w", encoding="utf-8", newline="\n") as out:
+            out.write(notice)
 
 
 if __name__ == "__main__":

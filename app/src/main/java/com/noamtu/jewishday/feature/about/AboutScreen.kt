@@ -37,6 +37,8 @@ private const val ContactEmail = "jewishdayapp@gmail.com"
 private const val TapsToUnlockDeveloperMode = 7
 private const val CcBySaUrl = "https://creativecommons.org/licenses/by-sa/4.0/"
 private const val CcByUrl = "https://creativecommons.org/licenses/by/4.0/"
+private const val CcByNcSaUrl = "https://creativecommons.org/licenses/by-nc-sa/2.5/"
+private const val ToratEmetTermsUrl = "https://www.toratemetfreeware.com/online/a_rights.html"
 
 @Composable
 fun AboutScreen(
@@ -202,6 +204,8 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             R.string.about_texts_yerushalmi,
             R.string.about_texts_tanakh,
             R.string.about_texts_mishnah,
+            R.string.about_texts_kitzur,
+            R.string.about_texts_shemirat_halashon,
             R.string.about_texts_note,
         ).forEach { line ->
             Spacer(Modifier.height(8.dp))
@@ -222,6 +226,18 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             label = stringResource(R.string.about_texts_license_by),
             value = "creativecommons.org/licenses/by/4.0",
             onClick = { onOpen(CcByUrl) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+        AboutLinkRow(
+            label = stringResource(R.string.about_texts_license_by_nc_sa),
+            value = "creativecommons.org/licenses/by-nc-sa/2.5",
+            onClick = { onOpen(CcByNcSaUrl) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+        AboutLinkRow(
+            label = stringResource(R.string.about_texts_torat_emet_terms),
+            value = "toratemetfreeware.com",
+            onClick = { onOpen(ToratEmetTermsUrl) },
         )
     }
 }

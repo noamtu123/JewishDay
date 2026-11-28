@@ -24,8 +24,14 @@ public enum class TextCollection(internal val directory: String) {
     /** Miqra al pi ha-Masorah; sections are chapters. */
     Tanakh("tanakh"),
 
-    /** he.wikisource's Kitzur Shulchan Aruch menukad; sections are simanim. */
+    /** Torat Emet's Kitzur Shulchan Aruch (by way of Sefaria); sections are simanim. */
     Kitzur("kitzur"),
+
+    /**
+     * Torat Emet's Shemirat HaLashon (by way of Sefaria; CC BY-NC-SA 2.5); sections are the introduction
+     * ("1.H") and the chapters of each gate or part ("1.Z.3", "2.C.19"), with footnotes on lines of their own.
+     */
+    ShemiratHaLashon("shemirat-halashon"),
 }
 
 /** One book of a [collection]: [name] is the app's own name for it (a tractate, a sefer, a book of Nach). */
@@ -60,3 +66,6 @@ internal val YerushalmiBooks: List<String> = listOf(
 
 /** The one Kitzur book. */
 internal val KitzurBook: TextBook = TextBook(TextCollection.Kitzur, "Kitzur Shulchan Arukh")
+
+/** The one Shemirat HaLashon book. */
+internal val ShemiratHaLashonBook: TextBook = TextBook(TextCollection.ShemiratHaLashon, "Shemirat HaLashon")

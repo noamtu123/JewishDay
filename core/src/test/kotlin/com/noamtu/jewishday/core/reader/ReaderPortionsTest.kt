@@ -6,9 +6,11 @@ import com.kosherjava.zmanim.hebrewcalendar.JewishCalendar
 import com.kosherjava.zmanim.hebrewcalendar.YerushalmiYomiCalculator
 import com.kosherjava.zmanim.hebrewcalendar.YomiCalculator
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
+import com.noamtu.jewishday.core.model.ShemiratHaLashonSection
 import com.noamtu.jewishday.core.model.kitzurShulchanAruch
 import com.noamtu.jewishday.core.model.mishnahYomi
 import com.noamtu.jewishday.core.model.rambamYomi
+import com.noamtu.jewishday.core.model.shemiratHaLashon
 import com.noamtu.jewishday.core.model.tanakhYomi
 import java.io.File
 import java.time.LocalDate
@@ -112,11 +114,11 @@ class ReaderPortionsTest {
         var dafim = 0
         for (date in days(LocalDate.of(2022, 1, 16), LocalDate.of(2026, 6, 12))) {
             val daf = YerushalmiYomiCalculator.getDafYomiYerushalmi(JewishCalendar(date)) ?: continue
-            if (daf.masechtaNumber == 38 && daf.daf == 13) {
-                // Unmarked in the edition: from its last marked page, 12b, to the end, with a note saying so.
+            if (daf.masechtaNumber == 38 && daf.daf >= 12) {
+                // Niddah's end: the edition's text to its end, then the mishnayot it leaves out (13a = 4:6).
                 val portion = portion(OfflineLearningTrack.DafYomiYerushalmi, date)
-                assertEquals(ReadingNote.FromLastMarkedPage, portion.plan.note)
-                assertEquals(TextHeading.Page("12b"), portion.blocks.filterIsInstance<ReaderBlock.Heading>().map { it.heading }.last { it is TextHeading.Page })
+                val mishnah = portion.segments().filter { it.book.collection == TextCollection.Mishnah }.map { it.address }
+                assertEquals(if (daf.daf == 12) listOf("4:2", "4:3", "4:4", "4:5") else listOf("4:6", "4:7"), mishnah)
                 continue
             }
             dafim++
@@ -228,8 +230,38 @@ class ReaderPortionsTest {
     }
 
     @Test
-    fun shemiratHaLashonHasNoReader() {
-        assertNull(readingPlan(OfflineLearningTrack.ShemiratHaLashon, start))
+    fun shemiratHaLashonReadsItsParagraphs() {
+        var footnoteDays = 0
+        for (date in days(start, end)) {
+            val reading = shemiratHaLashon(date) ?: continue
+            val portion = portion(OfflineLearningTrack.ShemiratHaLashon, date)
+            val segments = portion.segments()
+            if (reading.first == "19.Footnote_in_11") {
+                footnoteDays++
+                assertTrue("$date", segments.isNotEmpty() && segments.all { it.note && it.address == "2.C.19:11" })
+                continue
+            }
+            val part = "${reading.book}.${reading.section.code()}"
+            fun address(place: String) = if (reading.section == ShemiratHaLashonSection.Introduction) {
+                "$part:$place"
+            } else {
+                place.split('.').let { (chapter, paragraph) -> "$part.$chapter:$paragraph" }
+            }
+            assertEquals("$date $reading", address(reading.first), segments.first { !it.note }.address)
+            assertEquals("$date $reading", address(reading.last), segments.last { !it.note }.address)
+            // The day that reads 19:11 leaves its footnote to the day after.
+            if (part == "2.C" && reading.first.startsWith("19.")) assertTrue("$date", segments.none { it.note })
+        }
+        assertTrue("$footnoteDays", footnoteDays >= 3)
+    }
+
+    private fun ShemiratHaLashonSection.code() = when (this) {
+        ShemiratHaLashonSection.Introduction -> "H"
+        ShemiratHaLashonSection.Remembering -> "Z"
+        ShemiratHaLashonSection.Discerning -> "V"
+        ShemiratHaLashonSection.Torah -> "T"
+        ShemiratHaLashonSection.Epilogue -> "E"
+        ShemiratHaLashonSection.Chapters -> "C"
     }
 
     // ---- The text itself, at a few known places ----
@@ -259,7 +291,7 @@ class ReaderPortionsTest {
         val psalm = text(TextBook(TextCollection.Tanakh, "Psalms"), TextSpan.Segments(SegmentRef("150"), null))
         assertTrue(psalm.last(), psalm.last().startsWith("כל הנשמה תהלל יה"))
         val kitzur = text(KitzurBook, TextSpan.Segments(SegmentRef("1", 1), SegmentRef("1", 1)))
-        assertTrue(kitzur.single(), kitzur.single().startsWith("\"שויתי יי לנגדי תמיד\""))
+        assertTrue(kitzur.single(), kitzur.single().startsWith("שויתי ה' לנגדי תמיד, הוא כלל גדול בתורה"))
         val kings = text(TextBook(TextCollection.Rambam, "Kings and Wars"), TextSpan.Segments(SegmentRef("12"), SegmentRef("12")))
         assertTrue(kings.last(), kings.last().contains("כמים לים מכסים"))
     }

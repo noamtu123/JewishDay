@@ -26,7 +26,7 @@ public sealed interface ReaderBlock {
      * One segment's text (a line of the book, with <b>…</b> where the edition bolds), and its [address]
      * in [book] — what commentary will hang on.
      */
-    public data class Segment(val book: TextBook, val address: String, val text: String) : ReaderBlock
+    public data class Segment(val book: TextBook, val address: String, val text: String, val note: Boolean = false) : ReaderBlock
 }
 
 /** A day's reading laid out for the reader. */
@@ -72,12 +72,19 @@ public class TextLibrary(private val store: TextStore) {
             val loaded = book(part.book) ?: return null
             val lines = loaded.index.lines(part.span) ?: return null
             if (crossesBooks) blocks += ReaderBlock.Heading(TextHeading.Book(part.book))
-            blocks += partBlocks(part.book, loaded, lines, part.showPages)
+            val notesOnly = part.span is TextSpan.Note
+            blocks += partBlocks(part.book, loaded, lines, part.showPages, withNotes = part.withNotes || notesOnly)
         }
         return ReaderPortion(plan, blocks).takeIf { portion -> portion.blocks.any { it is ReaderBlock.Segment } }
     }
 
-    private fun partBlocks(book: TextBook, loaded: LoadedBook, lines: IntRange, showPages: Boolean): List<ReaderBlock> = buildList {
+    private fun partBlocks(
+        book: TextBook,
+        loaded: LoadedBook,
+        lines: IntRange,
+        showPages: Boolean,
+        withNotes: Boolean,
+    ): List<ReaderBlock> = buildList {
         val index = loaded.index
         for (line in lines) {
             // The first line names where the reading starts, even mid-section; later ones only what starts there.
@@ -88,7 +95,8 @@ public class TextLibrary(private val store: TextStore) {
             val page = if (line == lines.first) index.pageAt(line) else index.pageStartingAt(line)
             if (page != null && showPages) add(ReaderBlock.Heading(TextHeading.Page(page.page)))
             val text = loaded.lines[line]
-            if (text.isNotBlank()) add(ReaderBlock.Segment(book, index.address(line), text))
+            val note = index.isNote(line)
+            if (text.isNotBlank() && (withNotes || !note)) add(ReaderBlock.Segment(book, index.address(line), text, note))
         }
     }
 }

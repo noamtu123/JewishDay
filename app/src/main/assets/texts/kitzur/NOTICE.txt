@@ -1,0 +1,3 @@
+Kitzur Shulchan Aruch (R. Shlomo Ganzfried), vocalized: the Torat Emet edition (Torat Emet 357),
+as published by Sefaria (sefaria.org), which marks it public domain. Siman titles from Sefaria's index of
+the book. Reformatted for JewishDay: markup removed, one se'if per line.
