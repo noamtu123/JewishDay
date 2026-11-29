@@ -84,13 +84,14 @@ class LearningTextsViewModelTest {
         }
     }
 
-    private fun TestScope.store(downloader: PackDownloader) = CommentaryPackStore(
+    private fun TestScope.store(downloader: PackDownloader, bundled: BundledPacks = BundledPacks.None) = CommentaryPackStore(
         manifest = manifest,
         root = root,
         downloader = downloader,
         scope = this,
         io = StandardTestDispatcher(testScheduler),
         baseUrl = { manifest.baseUrl },
+        bundled = bundled,
     )
 
     @Test
@@ -191,6 +192,26 @@ class LearningTextsViewModelTest {
         val again = store(FakeDownloader({ rashi }))
         advanceUntilIdle()
         assertEquals(PackState.Installed, again.states.value["bavli-rashi"])
+        assertEquals(listOf("bavli-rashi"), root.list()!!.toList())
+    }
+
+    @Test
+    fun aPackBuiltIntoATestBuildIsInstalledAtStartAndStays() = runTest {
+        val bundled = object : BundledPacks {
+            override val files = setOf("bavli-rashi.zip")
+
+            override fun open(file: String) = rashi.inputStream()
+        }
+        val downloader = FakeDownloader({ rashi })
+        val viewModel = LearningTextsViewModel(store(downloader, bundled))
+        advanceUntilIdle()
+        val row = viewModel.uiState.value.rows.single()
+        assertEquals(PackState.Installed, row.state)
+        assertTrue(row.bundled)
+        assertTrue(downloader.requested.isEmpty())
+        viewModel.remove("bavli-rashi")
+        advanceUntilIdle()
+        assertEquals(PackState.Installed, viewModel.uiState.value.rows.single().state)
         assertEquals(listOf("bavli-rashi"), root.list()!!.toList())
     }
 
