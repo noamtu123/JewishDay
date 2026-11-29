@@ -427,6 +427,7 @@
     <string name="commentary_pack_mishnah_mishnat_eretz_yisrael">משנת ארץ ישראל</string>
     <string name="commentary_pack_mishnah_mishnat_eretz_yisrael_avot">משנת ארץ ישראל על אבות</string>
     <string name="commentary_pack_mishnah_shinan_avot">פירוש ישראלי חדש לאבות</string>
+    <string name="commentary_pack_mishnah_wikisource_biur">ביאור ויקיטקסט</string>
     <string name="commentary_pack_rambam_kessef_mishneh">כסף משנה</string>
     <string name="commentary_pack_rambam_maggid_mishneh">מגיד משנה</string>
     <string name="commentary_pack_rambam_lechem_mishneh">לחם משנה</string>
@@ -437,5 +438,6 @@
     <string name="commentary_pack_tanakh_metzudat_david">מצודת דוד</string>
     <string name="commentary_pack_tanakh_metzudat_zion">מצודת ציון</string>
     <string name="commentary_pack_tanakh_miqra_mevoar">מקרא מבואר</string>
+    <string name="commentary_pack_tanakh_wikisource_biur">ביאור ויקיטקסט</string>
     <string name="commentary_pack_tanakh_gordon">ביאור גורדון</string>
 </resources>

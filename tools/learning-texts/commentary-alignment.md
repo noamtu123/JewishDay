@@ -29,11 +29,22 @@ segment the bundled base text has. Written by commentary.py; do not edit.
 | tanakh-metzudat-david | 31 | 28834 | 14765 | 100.00% | 1.2 MB |
 | tanakh-metzudat-zion | 31 | 17996 | 9211 | 100.00% | 0.4 MB |
 | tanakh-miqra-mevoar | 5 | 745 | 745 | 100.00% | 0.0 MB |
+| tanakh-wikisource-biur | 34 | 30720 | 13037 | 100.00% | 0.9 MB |
+| mishnah-wikisource-biur | 63 | 10595 | 4085 | 100.00% | 0.9 MB |
 | tanakh-gordon | 2 | 267 | 267 | 100.00% | 0.0 MB |
 
 Left out for their licence field:
 
 - mishnah-mishnat-eretz-yisrael: Eruvin (unknown); Pesachim (unknown); Pirkei Avot (CC-BY-NC; in mishnah-mishnat-eretz-yisrael-avot); Shabbat (unknown); Shekalim (unknown); Sheviit (unknown)
+
+Glosses whose words are in the segment they are filed under (Wikisource packs; see count_headwords):
+
+- mishnah-wikisource-biur: 96.99% of 6487
+- tanakh-wikisource-biur: 99.02% of 29274
+
+Verses a Wikisource page numbers otherwise, filed under the bundled text's number (by their text):
+
+- tanakh-wikisource-biur (50): I_Samuel 23:29 → 24:1; I_Samuel 24:2 → 24:3; I_Samuel 24:3 → 24:4; I_Samuel 24:4 → 24:5; I_Samuel 24:5 → 24:6; I_Samuel 24:6 → 24:7; I_Samuel 24:7 → 24:8; I_Samuel 24:8 → 24:9; I_Samuel 24:9 → 24:10; I_Samuel 24:10 → 24:11; I_Samuel 24:11 → 24:12; I_Samuel 24:12 → 24:13; I_Samuel 24:13 → 24:14; I_Samuel 24:18 → 24:19; I_Samuel 24:19 → 24:20; I_Samuel 24:21 → 24:22; I_Samuel 24:22 → 24:23; Jeremiah 30:25 → 31:1; Jeremiah 31:1 → 31:2; Jeremiah 31:2 → 31:3; Jeremiah 31:3 → 31:4; Jeremiah 31:4 → 31:5; Jeremiah 31:5 → 31:6; Jeremiah 31:6 → 31:7; Jeremiah 31:7 → 31:8; Jeremiah 31:8 → 31:9; Jeremiah 31:9 → 31:10; Jeremiah 31:11 → 31:12; Jeremiah 31:13 → 31:14; Jeremiah 31:14 → 31:15; Jeremiah 31:15 → 31:16; Jeremiah 31:17 → 31:18; Jeremiah 31:18 → 31:19; Jeremiah 31:19 → 31:20; Jeremiah 31:20 → 31:21; Jeremiah 31:21 → 31:22; Jeremiah 31:22 → 31:23; Jeremiah 31:23 → 31:24; Jeremiah 31:24 → 31:25; Jeremiah 31:25 → 31:26; Jeremiah 31:26 → 31:27; Jeremiah 31:28 → 31:29; Jeremiah 31:30 → 31:31; Jeremiah 31:31 → 31:32; Jeremiah 31:34 → 31:35; Jeremiah 31:36 → 31:37; Jeremiah 31:37 → 31:38; Jeremiah 31:38 → 31:39; Jeremiah 31:39 → 31:40; Joshua 21:42 → 21:44
 
 First misses per pack:
 

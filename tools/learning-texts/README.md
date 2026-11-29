@@ -65,6 +65,15 @@ same lock gives byte-identical zips. It writes, and these are committed:
 - `tools/learning-texts/commentary-alignment.md`: how many of each pack's comments land on a segment of the
   bundled base text, the volumes left out for their licence field, and the first misses.
 
+Most packs come from the Sefaria export. Two, `tanakh-wikisource-biur` and `mishnah-wikisource-biur`, are Hebrew
+Wikisource's own ביאור of every chapter of Nach and of the Mishnah (CC BY-SA 4.0; `biur.py`): the word glosses
+(`{{ב|word|gloss}}`) and notes on each verse or mishnah, with a Hebrew translation beside the Aramaic verses of
+Daniel and Ezra. Each chapter page is pinned in the same lock by its revision id (`index.php?oldid=…&action=raw`,
+which always gives the same bytes), with its size and SHA-256, and fetched fifty at a time through the API, which
+gives those very bytes. Each zip carries `sources.txt`, every page and revision it was made from, for the licence's
+attribution. A few Nach chapters number their verses as other editions do (I Samuel 24, Jeremiah 31); those
+verses' glosses are filed by their text under the bundled text's number, and the alignment report lists them.
+
 ### Publishing (the owner runs this; nothing is uploaded by the build)
 
 The manifest points at the GitHub release `texts-1`. After building, from the repository root:

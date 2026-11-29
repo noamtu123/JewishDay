@@ -813,6 +813,8 @@
     <string name="commentary_pack_mishnah_mishnat_eretz_yisrael_avot">Mishnat Eretz Yisrael on Avot</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_mishnah_shinan_avot">A New Israeli Commentary on Avot</string>
+    <!-- Name of a downloadable commentary: Hebrew Wikisource's own explanation of the Mishnah ("ביאור"), written by its volunteers. -->
+    <string name="commentary_pack_mishnah_wikisource_biur">Wikisource explanation</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_rambam_kessef_mishneh">Kessef Mishneh</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
@@ -833,6 +835,8 @@
     <string name="commentary_pack_tanakh_metzudat_zion">Metzudat Zion</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_tanakh_miqra_mevoar">Miqra Mevoar</string>
+    <!-- Name of a downloadable commentary: Hebrew Wikisource's own explanation of Nach ("ביאור"), written by its volunteers. -->
+    <string name="commentary_pack_tanakh_wikisource_biur">Wikisource explanation</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_tanakh_gordon">Gordon\'s commentary</string>
 </resources>

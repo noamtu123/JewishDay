@@ -7,10 +7,11 @@
 
 Each pack is a zip of, per base book, <name>.txt (one comment per line, <b>…</b> kept) and <name>.idx (tab-separated
 "address first count": the base segment's address, as the reader numbers it, and its comments' lines), plus pack.txt
-naming the pack. The manifest (committed, app/src/main/assets/commentary-packs.tsv) lists every pack with its
+naming the pack (and, in a Wikisource pack, sources.txt naming its pages; see biur.py). The manifest (committed, app/src/main/assets/commentary-packs.tsv) lists every pack with its
 size and SHA-256; the packs themselves are published as release assets, never committed.
 """
 
+import difflib
 import hashlib
 import io
 import json
@@ -22,6 +23,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import biur  # noqa: E402
 import build  # noqa: E402
 import sources  # noqa: E402
 
@@ -122,6 +124,17 @@ PACKS = [
     ("tanakh-miqra-mevoar", "tanakh", "Miqra Mevoar", "מקרא מבואר", "json/Tanakh/", r"(.+)",
      [r"Miqra Mevoar, trans\. and edited by David Kokhav, Jerusalem 2020"], {"PD", "Public Domain"}, PUBLIC_DOMAIN,
      "David Kokhav, Jerusalem 2020. Via Sefaria.", "דוד כוכב, ירושלים תש״ף. דרך ספריא.", False),
+    # Hebrew Wikisource's own explanation, chapter by chapter (biur.py): no export prefix or versions, pages pinned instead.
+    ("tanakh-wikisource-biur", "tanakh", "Wikisource explanation", "ביאור ויקיטקסט", None, None, [], {"CC-BY-SA"}, CC_BY_SA,
+     "The ביאור project of Hebrew Wikisource, by its contributors (he.wikisource.org, each page's history lists them); "
+     "glosses on the words of every chapter of Nach.",
+     "מיזם הביאור של ויקיטקסט העברי, מאת תורמיו (he.wikisource.org; רשימתם בהיסטוריית כל דף): ביאור מילים לכל פרקי הנביאים "
+     "והכתובים.", False),
+    ("mishnah-wikisource-biur", "mishnah", "Wikisource explanation", "ביאור ויקיטקסט", None, None, [], {"CC-BY-SA"}, CC_BY_SA,
+     "The ביאור project of Hebrew Wikisource, by its contributors (he.wikisource.org, each page's history lists them); "
+     "glosses and notes on every chapter of the Mishnah.",
+     "מיזם הביאור של ויקיטקסט העברי, מאת תורמיו (he.wikisource.org; רשימתם בהיסטוריית כל דף): ביאור מילים והערות לכל פרקי "
+     "המשנה.", False),
     ("tanakh-gordon", "tanakh", "Gordon's Commentary", "ביאור גורדון", "json/Tanakh/", r"(.+)",
      [r"Tanakh im Beur Chadash, S\.L\. Gordon, 1933"], {"CC-BY-SA"}, CC_BY_SA,
      "S. L. Gordon, Tanakh im Beur Chadash (1933). Via Sefaria.", "ש״ל גורדון, תנ״ך עם ביאור חדש (תרצ״ג). דרך ספריא.", False),
@@ -181,7 +194,7 @@ def entries(only=()):
     found = []
     names_by_prefix = {}
     for pack in PACKS:
-        if only and pack[0] not in only:
+        if (only and pack[0] not in only) or pack[0] in biur.PAGES:
             continue
         pack_id, corpus, _, _, prefix, work_pattern, versions = pack[:7]
         if prefix not in names_by_prefix:
@@ -219,8 +232,12 @@ def lock(only=()):
         data = sources.fetch(url)
         rows.append((pack_id, book, url, len(data), sources.sha256(data)))
         print(pack_id, book, len(data))
+    for pack_id in biur.PAGES:
+        if not only or pack_id in only:
+            print(pack_id)
+            rows += biur.lock_rows(pack_id, build.CACHE)
     order = {pack[0]: i for i, pack in enumerate(PACKS)}
-    rows.sort(key=lambda row: (order[row[0]], row[1]))
+    rows.sort(key=lambda row: (order[row[0]], biur.row_order(row[1]) if row[0] in biur.PAGES else (row[1], 0)))
     with open(LOCK, "w", encoding="utf-8", newline="\n") as out:
         out.write("# pack\tbook\turl\tbytes\tsha256\n")
         for row in rows:
@@ -317,6 +334,111 @@ def comments_by_position(text, depth):
     return out
 
 
+def biur_versions(pack_id, pages, files):
+    """
+    A Wikisource pack's chapter pages as one Sefaria-like version per book ({"license", "text": [chapter][segment]
+    [comments]}), so they build like every other pack; and sources.txt in [files], naming every page and revision
+    the pack was made from, for the licence's attribution.
+    """
+    corpus = biur.PAGES[pack_id][0]
+    titles = biur.titles(pack_id)
+    books, listing, letters = {}, [], {}
+    for (_, name), raw in sorted(pages, key=lambda item: biur.row_order(item[0][1])):
+        book, chapter = name.split("|")
+        chapter = int(chapter)
+        texts = {}
+        comments = biur.page_comments(corpus, chapter, raw.decode("utf-8"), texts)
+        if book not in letters:
+            letters[book] = base_letters(corpus, book)
+        if corpus == "tanakh":
+            comments = renumbered(pack_id, book, chapter, comments, texts, letters[book])
+        for key, group in comments.items():
+            count_headwords(pack_id, corpus, group, letters[book].get(key if isinstance(key, tuple) else (chapter, key), ""))
+        text = books.setdefault(book, [])
+        for (in_chapter, number), group in sorted(
+                ((key if isinstance(key, tuple) else (chapter, key)), group) for key, group in comments.items()):
+            text += [[] for _ in range(in_chapter - len(text))]
+            text[in_chapter - 1] += [[] for _ in range(number - len(text[in_chapter - 1]))]
+            text[in_chapter - 1][number - 1] = text[in_chapter - 1][number - 1] + group
+        listing.append(f"{titles[name]}\t{revision_urls[(pack_id, name)].replace('&action=raw', '')}")
+    files["sources.txt"] = ("Hebrew Wikisource, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). "
+                            "Made from these pages, as of these revisions; each page's history names its authors.\n"
+                            + "\n".join(listing) + "\n").encode()
+    return [((pack_id, book.replace("_", " ")), {"license": "CC-BY-SA", "text": text}) for book, text in sorted(books.items())]
+
+
+def base_letters(corpus, name):
+    """{(chapter, segment): its letters} of a bundled book, to tell which segment a text is."""
+    directory = os.path.join(build.OUT, corpus)
+    with open(os.path.join(directory, name + ".txt"), encoding="utf-8") as text:
+        lines = text.read().split("\n")
+    sections, continues = {}, set()
+    with open(os.path.join(directory, name + ".idx"), encoding="utf-8") as index:
+        for entry in index:
+            fields = entry.rstrip("\n").split("\t")
+            if fields[0] == "S":
+                sections[int(fields[2])] = int(fields[1])
+            elif fields[0] in ("C", "N"):
+                continues.add(int(fields[1]))
+    found, chapter, number = {}, 0, 0
+    for line, content in enumerate(lines):
+        if line in sections:
+            chapter, number = sections[line], 0
+        if line not in continues:
+            number += 1
+        found[(chapter, number)] = found.get((chapter, number), "") + biur.letters_of(content)
+    return found
+
+
+# Per Wikisource pack: how many glosses have their words in the segment they are filed under, of how many.
+HEADWORDS = {}
+
+
+def count_headwords(pack_id, corpus, group, segment):
+    """
+    Counts [group]'s glosses ("<b>words</b> – …") whose words the segment has: all of them, in Nach; in the Mishnah,
+    whose Kaufmann text spells many words without the vowel letters the page has, half of them, without ו, י, א, ה.
+    A translation's glosses (after "תרגום:") are on the translation, and are not counted.
+    """
+    loose = lambda text: re.sub("[ויאה]", "", text)
+    counts = HEADWORDS.setdefault(pack_id, [0, 0])
+    for comment in group:
+        if comment.startswith("תרגום:"):
+            break
+        match = re.match(r"<b>(.*?)</b> – ", comment)
+        words = [biur.letters_of(word) for word in re.split(r"[\s־-]+", match.group(1))] if match else []
+        words = [word for word in words if word]
+        if not words:
+            continue
+        counts[1] += 1
+        if corpus == "tanakh":
+            counts[0] += "".join(words) in segment
+        else:
+            counts[0] += sum(loose(word) in loose(segment) for word in words) * 2 >= len(words)
+
+
+# A Nach page numbers a few verses as other editions do (its I Samuel 23:29 is the bundled text's 24:1, so all of
+# its chapter 24 is one verse behind). A verse whose text is plainly another verse's, in its chapter or the next
+# or the one before, has its glosses filed there.
+RENUMBERED = {}
+
+
+def renumbered(pack_id, book, chapter, comments, texts, base):
+    moved = {}
+    for verse, group in comments.items():
+        text = texts.get(verse, "")
+        same = difflib.SequenceMatcher(None, text, base.get((chapter, verse), ""), autojunk=False).ratio()
+        target = (chapter, verse)
+        if text and same < 0.8:
+            score, best = max((difflib.SequenceMatcher(None, text, letters, autojunk=False).ratio(), where)
+                              for where, letters in base.items() if abs(where[0] - chapter) <= 1)
+            if score >= 0.75 and score - same >= 0.15:
+                target = best
+                RENUMBERED.setdefault(pack_id, []).append(f"{book} {chapter}:{verse} → {best[0]}:{best[1]}")
+        moved[target] = moved.get(target, []) + group
+    return moved
+
+
 def deterministic_zip(files):
     """A zip of {name: bytes} whose bytes depend only on its contents."""
     buffer = io.BytesIO()
@@ -329,8 +451,13 @@ def deterministic_zip(files):
     return buffer.getvalue()
 
 
+revision_urls = {}
+
+
 def build_packs():
     rows = sources.read_lock(LOCK)
+    revision_urls.update({(row[0], row[1]): row[2] for row in rows if row[0] in biur.PAGES})
+    biur.prefetch(rows, build.CACHE)
     data = sources.download(rows, build.CACHE)
     os.makedirs(OUT, exist_ok=True)
     manifest, report = [], []
@@ -340,8 +467,11 @@ def build_packs():
         files = {"pack.txt": f"{pack_id}\n".encode()}
         totals = {"comments": 0, "groups": 0, "matched": 0, "books": 0, "unmatched": [], "excluded": []}
         licence_by_book = {}
-        for (row_pack, sefaria_book), raw in sorted(((key, value) for key, value in data.items() if key[0] == pack_id)):
-            version = json.loads(raw)
+        files_of_pack = sorted((key, value) for key, value in data.items() if key[0] == pack_id)
+        if pack_id in biur.PAGES:
+            files_of_pack = biur_versions(pack_id, files_of_pack, files)
+        for (row_pack, sefaria_book), raw in files_of_pack:
+            version = raw if isinstance(raw, dict) else json.loads(raw)
             if version.get("license") not in licences:
                 if pack_id in PARTLY_LICENSED:
                     # A volume of a work licensed volume by volume: only those whose own field allows it go in.
@@ -416,6 +546,12 @@ def build_packs():
         for pack_id, totals, share, size in report:
             if totals["excluded"]:
                 out.write(f"- {pack_id}: " + "; ".join(totals["excluded"]) + "\n")
+        out.write("\nGlosses whose words are in the segment they are filed under (Wikisource packs; see count_headwords):\n\n")
+        for pack_id, (found, total) in sorted(HEADWORDS.items()):
+            out.write(f"- {pack_id}: {found / total:.2%} of {total}\n")
+        out.write("\nVerses a Wikisource page numbers otherwise, filed under the bundled text's number (by their text):\n\n")
+        for pack_id, moves in sorted(RENUMBERED.items()):
+            out.write(f"- {pack_id} ({len(moves)}): " + "; ".join(moves) + "\n")
         out.write("\nFirst misses per pack:\n\n")
         for pack_id, totals, share, size in report:
             if totals["unmatched"]:
