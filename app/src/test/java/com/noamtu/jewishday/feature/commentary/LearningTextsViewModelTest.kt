@@ -62,7 +62,7 @@ class LearningTextsViewModelTest {
 
     private fun pack(id: String, bytes: ByteArray) = CommentaryPack(
         id = id, corpus = CommentaryCorpus.Bavli, nameEn = id, nameHe = id, licence = "Public domain", licenceUrl = "",
-        nonCommercial = false, file = "$id.zip", bytes = bytes.size.toLong(), unpackedBytes = 0, sha256 = sha256(bytes), books = 1, credit = "",
+        nonCommercial = false, file = "$id.zip", bytes = bytes.size.toLong(), unpackedBytes = 0, sha256 = sha256(bytes), books = 1, credit = "", creditHe = "",
     )
 
     private val manifest = CommentaryManifest("https://example.org/texts-1/", listOf(pack("bavli-rashi", rashi)))

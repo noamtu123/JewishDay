@@ -2,6 +2,9 @@
 
 package com.noamtu.jewishday.core.reader
 
+import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.i18n.EnglishLanguageFormatter
+import com.noamtu.jewishday.core.i18n.HebrewLanguageFormatter
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import java.io.File
 import java.time.LocalDate
@@ -77,13 +80,17 @@ class CommentaryTest {
     fun theManifestListsEveryPack() {
         val manifest = CommentaryManifest.parse(
             "# comment\n#base\thttps://example.org/texts-1/\n# id\tcorpus\n" +
-                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\n" +
-                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\n",
+                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\tדפוס וילנא.\n" +
+                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\tקורן.\n",
         )
         assertEquals("https://example.org/texts-1/", manifest.baseUrl)
         assertEquals(listOf("bavli-rashi", "bavli-steinsaltz"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
         assertTrue(manifest.pack("bavli-steinsaltz")!!.nonCommercial)
         assertEquals(5_300_000L, manifest.pack("bavli-rashi")!!.bytes)
+        // The credit in the app's language.
+        val credit = CalendarText.CommentaryCredit(manifest.pack("bavli-rashi")!!)
+        assertEquals("דפוס וילנא.", HebrewLanguageFormatter().format(credit))
+        assertEquals("Vilna edition.", EnglishLanguageFormatter().format(credit))
     }
 
     @Test
@@ -92,6 +99,6 @@ class CommentaryTest {
         val manifest = CommentaryManifest.parse(text)
         assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/"))
         assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
-        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 })
+        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 && it.creditHe.isNotBlank() })
     }
 }

@@ -41,7 +41,10 @@ public data class CommentaryPack(
     val unpackedBytes: Long,
     val sha256: String,
     val books: Int,
+    // Who it is by and which edition, for the credits: as the English and the Hebrew page word it (see
+    // CalendarText.CommentaryCredit, which picks by language).
     val credit: String,
+    val creditHe: String,
 )
 
 /** Every pack, and where they are published. */
@@ -52,7 +55,7 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
     public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> = packs.filter { it.corpus == corpus }
 
     public companion object {
-        private const val Columns = 13
+        private const val Columns = 14
 
         /** Reads commentary-packs.tsv. */
         public fun parse(text: String): CommentaryManifest {
@@ -79,6 +82,7 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
                             sha256 = fields[10],
                             books = fields[11].toInt(),
                             credit = fields[12],
+                            creditHe = fields[13],
                         )
                     }
                 }

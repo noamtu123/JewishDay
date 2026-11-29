@@ -26,9 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.feature.commentary.LearningTextsViewModel
 import com.noamtu.jewishday.feature.commentary.nameText
 import com.noamtu.jewishday.i18n.ProvideLanguage
+import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.resolve
 import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.i18n.verbatim
@@ -271,7 +273,7 @@ private fun CommentaryCreditsCard(viewModel: LearningTextsViewModel = hiltViewMo
         state.rows.forEach { row ->
             Spacer(Modifier.height(8.dp))
             Text(
-                text = uiText(R.string.about_commentary_credit, row.pack.nameText, verbatim(row.pack.credit), verbatim(row.pack.licence)).resolve(),
+                text = uiText(R.string.about_commentary_credit, row.pack.nameText, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(row.pack.licence)).resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

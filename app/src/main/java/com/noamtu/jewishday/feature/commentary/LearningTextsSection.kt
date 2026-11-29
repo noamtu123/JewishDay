@@ -28,8 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.i18n.UiText
+import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.resolve
 import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.i18n.verbatim
@@ -98,6 +100,11 @@ fun PackRowView(
             Text(pack.nameText.resolve(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 text = uiText(R.string.learning_texts_details, sizeText(pack.bytes), verbatim(pack.licence)).resolve(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = CalendarText.CommentaryCredit(pack).asUiText().resolve(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

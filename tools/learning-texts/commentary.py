@@ -39,79 +39,79 @@ TORAT_EMET = ("CC BY-NC-SA 2.5", "https://creativecommons.org/licenses/by-nc-sa/
 PUBLIC_DOMAIN = ("Public domain", "")
 
 # id, corpus, English name, Hebrew name, export prefix, work-folder pattern (its book in group 1), versions in order of
-# preference, the licence fields accepted, the licence shown, the credit shown, non-commercial.
+# preference, the licence fields accepted, the licence shown, the credit shown (English, Hebrew), non-commercial.
 PACKS = [
     ("bavli-rashi", "bavli", "Rashi", "רש״י", "json/Talmud/Bavli/Rishonim on Talmud/Rashi/", r"Rashi on (.+)",
      ["Vilna Edition", "WikiSource Rashi"], {"Public Domain", "CC-BY-SA"}, PUBLIC_DOMAIN,
-     "Vilna edition (Romm, 1880-86); Rosh Hashanah from Wikisource. Via Sefaria.", False),
+     "Vilna edition (Romm, 1880-86); Rosh Hashanah from Wikisource. Via Sefaria.", "דפוס וילנא (ראם, תר״מ–תרמ״ו); ראש השנה מוויקיטקסט. דרך ספריא.", False),
     ("bavli-tosafot", "bavli", "Tosafot", "תוספות", "json/Talmud/Bavli/Rishonim on Talmud/Tosafot/", r"Tosafot on (.+)",
-     ["Vilna Edition"], {"Public Domain", "CC-BY-SA"}, PUBLIC_DOMAIN, "Vilna edition (Romm, 1880-86). Via Sefaria.", False),
+     ["Vilna Edition"], {"Public Domain", "CC-BY-SA"}, PUBLIC_DOMAIN, "Vilna edition (Romm, 1880-86). Via Sefaria.", "דפוס וילנא (ראם, תר״מ–תרמ״ו). דרך ספריא.", False),
     ("bavli-steinsaltz", "bavli", "Steinsaltz", "שטיינזלץ", "json/Talmud/Bavli/Modern Commentary on Talmud/Steinsaltz/",
      r"Steinsaltz on (.+)", ["William Davidson Edition - Hebrew"], {"CC-BY-NC"}, CC_BY_NC,
-     "Rabbi Adin Even-Israel Steinsaltz, William Davidson Edition (Koren). Via Sefaria.", True),
+     "Rabbi Adin Even-Israel Steinsaltz, William Davidson Edition (Koren). Via Sefaria.", "הרב עדין אבן־ישראל שטיינזלץ, מהדורת וויליאם דוידסון (קורן). דרך ספריא.", True),
     ("yerushalmi-penei-moshe", "yerushalmi", "Penei Moshe", "פני משה", "json/Talmud/Yerushalmi/Commentary/Penei Moshe on Jerusalem Talmud/",
      r"Penei Moshe on Jerusalem Talmud (.+)", ["Piotrków, 1898-1900"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Moshe Margolies; Piotrków edition (1898-1900). Via Sefaria.", False),
+     "R. Moshe Margolies; Piotrków edition (1898-1900). Via Sefaria.", "ר׳ משה מרגליות; דפוס פיוטרקוב (תרנ״ח–תר״ס). דרך ספריא.", False),
     ("yerushalmi-korban-haedah", "yerushalmi", "Korban HaEdah", "קרבן העדה", "json/Talmud/Yerushalmi/Commentary/Korban HaEdah on Jerusalem Talmud/",
      r"Korban HaEdah on Jerusalem Talmud (.+)", ["Piotrków, 1898-1900"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. David Fraenkel; Piotrków edition (1898-1900). Via Sefaria.", False),
+     "R. David Fraenkel; Piotrków edition (1898-1900). Via Sefaria.", "ר׳ דוד פרנקל; דפוס פיוטרקוב (תרנ״ח–תר״ס). דרך ספריא.", False),
     ("yerushalmi-sheyarei-korban", "yerushalmi", "Sheyarei Korban", "שירי קרבן", "json/Talmud/Yerushalmi/Commentary/Sheyarei Korban on Jerusalem Talmud/",
      r"Sheyarei Korban on Jerusalem Talmud (.+)", ["Piotrków, 1898-1900"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. David Fraenkel; Piotrków edition (1898-1900). Via Sefaria.", False),
+     "R. David Fraenkel; Piotrków edition (1898-1900). Via Sefaria.", "ר׳ דוד פרנקל; דפוס פיוטרקוב (תרנ״ח–תר״ס). דרך ספריא.", False),
     ("yerushalmi-mareh-hapanim", "yerushalmi", "Mareh HaPanim", "מראה הפנים", "json/Talmud/Yerushalmi/Commentary/Mareh HaPanim on Jerusalem Talmud/",
      r"Mareh HaPanim on Jerusalem Talmud (.+)", ["Piotrków, 1898-1900"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Moshe Margolies; Piotrków edition (1898-1900). Via Sefaria.", False),
+     "R. Moshe Margolies; Piotrków edition (1898-1900). Via Sefaria.", "ר׳ משה מרגליות; דפוס פיוטרקוב (תרנ״ח–תר״ס). דרך ספריא.", False),
     ("yerushalmi-ohr-layesharim", "yerushalmi", "Ohr LaYesharim", "אור לישרים",
      "json/Talmud/Yerushalmi/Modern Commentary on Talmud/Ohr LaYesharim on Jerusalem Talmud/",
      r"Ohr LaYesharim on Jerusalem Talmud (.+)", [r"Machon HaYerushalmi, Rabbi Yehoshua Buch, \d{4}"], {"CC-BY-NC"}, CC_BY_NC,
-     "Rabbi Yehoshua Buch, Machon HaYerushalmi. Via Sefaria.", True),
+     "Rabbi Yehoshua Buch, Machon HaYerushalmi. Via Sefaria.", "הרב יהושע בוך, מכון הירושלמי. דרך ספריא.", True),
     ("mishnah-bartenura", "mishnah", "Bartenura", "ברטנורא", "json/Mishnah/Rishonim on Mishnah/Bartenura/",
      r"Bartenura on (?:Mishnah )?(.+)", ["On Your Way"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Ovadiah of Bartenura; the On Your Way edition. Via Sefaria.", False),
+     "R. Ovadiah of Bartenura; the On Your Way edition. Via Sefaria.", "ר׳ עובדיה מברטנורא; מהדורת On Your Way. דרך ספריא.", False),
     ("mishnah-tosafot-yom-tov", "mishnah", "Tosafot Yom Tov", "תוספות יום טוב", "json/Mishnah/Acharonim on Mishnah/Tosafot Yom Tov/",
      r"Tosafot Yom Tov on (?:Mishnah )?(.+)", ["Mishnah, ed. Romm, Vilna 1913"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Yom Tov Lipmann Heller; Romm edition (Vilna, 1913). Via Sefaria.", False),
+     "R. Yom Tov Lipmann Heller; Romm edition (Vilna, 1913). Via Sefaria.", "ר׳ יום טוב ליפמן הלר; דפוס ראם (וילנא, תרע״ג). דרך ספריא.", False),
     ("mishnah-mishnat-eretz-yisrael", "mishnah", "Mishnat Eretz Yisrael", "משנת ארץ ישראל",
      "json/Mishnah/Modern Commentary on Mishnah/Mishnat Eretz Yisrael/", r"Mishnat Eretz Yisrael on (?:Mishnah )?(.+)",
      [r"Mishnat Eretz Yisrael, .+"], {"CC-BY"}, CC_BY,
-     "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College). Via Sefaria.", False),
+     "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College). Via Sefaria.", "פרופ׳ שמואל ספראי, זאב ספראי, חנה ספראי ואחרים (מכללת ליפשיץ). דרך ספריא.", False),
     ("mishnah-shinan-avot", "mishnah", "A New Israeli Commentary on Avot", "פירוש ישראלי חדש למסכת אבות",
      "json/Mishnah/Modern Commentary on Mishnah/A New Israeli Commentary on Pirkei Avot/", r"A New Israeli Commentary on (Pirkei Avot)",
      [r"Pirke Avot, a New Israeli Commentary, .+"], {"CC-BY"}, CC_BY,
-     "Prof. Avigdor Shinan, Jerusalem 2009. Via Sefaria.", False),
+     "Prof. Avigdor Shinan, Jerusalem 2009. Via Sefaria.", "פרופ׳ אביגדור שנאן, ירושלים תשס״ט. דרך ספריא.", False),
     ("rambam-kessef-mishneh", "rambam", "Kessef Mishneh", "כסף משנה", "json/Halakhah/Mishneh Torah/Commentary/Kessef Mishneh/",
      r"Kessef Mishneh on Mishneh Torah, (.+)", [r"Torat Emet 363 ?"], {"Public Domain", "unknown"}, TORAT_EMET,
-     "R. Yosef Karo; the Torat Emet edition. Via Sefaria.", True),
+     "R. Yosef Karo; the Torat Emet edition. Via Sefaria.", "ר׳ יוסף קארו; מהדורת תורת אמת. דרך ספריא.", True),
     ("rambam-maggid-mishneh", "rambam", "Maggid Mishneh", "מגיד משנה", "json/Halakhah/Mishneh Torah/Commentary/Maggid Mishneh/",
      r"Maggid Mishneh on Mishneh Torah, (.+)", ["ToratEmet"], {"Public Domain", "unknown"}, TORAT_EMET,
-     "R. Vidal of Tolosa; the Torat Emet edition. Via Sefaria.", True),
+     "R. Vidal of Tolosa; the Torat Emet edition. Via Sefaria.", "ר׳ וידאל די טולושא; מהדורת תורת אמת. דרך ספריא.", True),
     ("rambam-lechem-mishneh", "rambam", "Lechem Mishneh", "לחם משנה", "json/Halakhah/Mishneh Torah/Commentary/Lechem Mishneh/",
      r"Lechem Mishneh on Mishneh Torah, (.+)", ["ToratEmet"], {"Public Domain", "unknown"}, TORAT_EMET,
-     "R. Avraham di Boton; the Torat Emet edition. Via Sefaria.", True),
+     "R. Avraham di Boton; the Torat Emet edition. Via Sefaria.", "ר׳ אברהם די בוטון; מהדורת תורת אמת. דרך ספריא.", True),
     ("rambam-raavad", "rambam", "Hasagot HaRaavad", "השגות הראב״ד", "json/Halakhah/Mishneh Torah/Commentary/Hasagot HaRa'avad/",
      r"Hasagot HaRa'avad on Mishneh Torah, (.+)", ["ToratEmet"], {"Public Domain", "unknown"}, TORAT_EMET,
-     "R. Avraham ben David; the Torat Emet edition. Via Sefaria.", True),
+     "R. Avraham ben David; the Torat Emet edition. Via Sefaria.", "ר׳ אברהם בן דוד; מהדורת תורת אמת. דרך ספריא.", True),
     ("rambam-migdal-oz", "rambam", "Migdal Oz", "מגדל עוז", "json/Halakhah/Mishneh Torah/Commentary/Migdal Oz/",
      r"Migdal Oz on Mishneh Torah, (.+)", ["Friedberg Edition"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Shem Tov ibn Gaon; the Friedberg edition. Via Sefaria.", False),
+     "R. Shem Tov ibn Gaon; the Friedberg edition. Via Sefaria.", "ר׳ שם טוב אבן גאון; מהדורת פרידברג. דרך ספריא.", False),
     ("rambam-mishneh-lamelech", "rambam", "Mishneh LaMelech", "משנה למלך", "json/Halakhah/Mishneh Torah/Commentary/Mishneh LaMelech/",
      r"Mishneh LaMelech on Mishneh Torah, (.+)", ["Warsaw, 1881"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Yehuda Rosanes; Warsaw edition (1881). Via Sefaria.", False),
+     "R. Yehuda Rosanes; Warsaw edition (1881). Via Sefaria.", "ר׳ יהודה רוזאניס; דפוס ורשא (תרמ״א). דרך ספריא.", False),
     ("tanakh-rashi", "tanakh", "Rashi", "רש״י", "json/Tanakh/Rishonim on Tanakh/Rashi/", r"Rashi on (.+)",
      ["Vocalized Edition", "On Your Way"], {"Public Domain", "CC0"}, PUBLIC_DOMAIN,
-     "Sefaria's vocalized edition, else the On Your Way edition. Via Sefaria.", False),
+     "Sefaria's vocalized edition, else the On Your Way edition. Via Sefaria.", "המהדורה המנוקדת של ספריא, ובהיעדרה מהדורת On Your Way. דרך ספריא.", False),
     ("tanakh-metzudat-david", "tanakh", "Metzudat David", "מצודת דוד", "json/Tanakh/Acharonim on Tanakh/Metzudat David/",
      r"Metzudat David on (.+)", ["On Your Way"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. David Altschuler; the On Your Way edition. Via Sefaria.", False),
+     "R. David Altschuler; the On Your Way edition. Via Sefaria.", "ר׳ דוד אלטשולר; מהדורת On Your Way. דרך ספריא.", False),
     ("tanakh-metzudat-zion", "tanakh", "Metzudat Zion", "מצודת ציון", "json/Tanakh/Acharonim on Tanakh/Metzudat Zion/",
      r"Metzudat Zion on (.+)", ["On Your Way"], {"Public Domain"}, PUBLIC_DOMAIN,
-     "R. Hillel Altschuler; the On Your Way edition. Via Sefaria.", False),
+     "R. Hillel Altschuler; the On Your Way edition. Via Sefaria.", "ר׳ הלל אלטשולר; מהדורת On Your Way. דרך ספריא.", False),
     ("tanakh-miqra-mevoar", "tanakh", "Miqra Mevoar", "מקרא מבואר", "json/Tanakh/", r"(.+)",
      [r"Miqra Mevoar, trans\. and edited by David Kokhav, Jerusalem 2020"], {"PD", "Public Domain"}, PUBLIC_DOMAIN,
-     "David Kokhav, Jerusalem 2020. Via Sefaria.", False),
+     "David Kokhav, Jerusalem 2020. Via Sefaria.", "דוד כוכב, ירושלים תש״ף. דרך ספריא.", False),
     ("tanakh-gordon", "tanakh", "Gordon's Commentary", "ביאור גורדון", "json/Tanakh/", r"(.+)",
      [r"Tanakh im Beur Chadash, S\.L\. Gordon, 1933"], {"CC-BY-SA"}, CC_BY_SA,
-     "S. L. Gordon, Tanakh im Beur Chadash (1933). Via Sefaria.", False),
+     "S. L. Gordon, Tanakh im Beur Chadash (1933). Via Sefaria.", "ש״ל גורדון, תנ״ך עם ביאור חדש (תרצ״ג). דרך ספריא.", False),
 ]
 
 # Books where another version is the one to take: Sefaria's "Vilna Edition" Rashi on Rosh Hashanah has comments
@@ -315,7 +315,7 @@ def build_packs():
     manifest, report = [], []
     bases = {corpus: base_books(corpus) for corpus in BASE_DEPTH}
     for pack in PACKS:
-        pack_id, corpus, name_en, name_he, _, _, _, licences, (licence, licence_url), credit, non_commercial = pack
+        pack_id, corpus, name_en, name_he, _, _, _, licences, (licence, licence_url), credit, credit_he, non_commercial = pack
         files = {"pack.txt": f"{pack_id}\n".encode()}
         totals = {"comments": 0, "groups": 0, "matched": 0, "books": 0, "unmatched": [], "excluded": []}
         licence_by_book = {}
@@ -365,7 +365,7 @@ def build_packs():
             out.write(archive)
         unpacked = sum(len(content) for content in files.values())
         manifest.append({
-            "id": pack_id, "corpus": corpus, "nameEn": name_en, "nameHe": name_he, "credit": credit,
+            "id": pack_id, "corpus": corpus, "nameEn": name_en, "nameHe": name_he, "credit": credit, "creditHe": credit_he,
             "licence": licence, "licenceUrl": licence_url, "nonCommercial": non_commercial,
             "file": file_name, "bytes": len(archive), "unpackedBytes": unpacked,
             "sha256": hashlib.sha256(archive).hexdigest(), "books": totals["books"],
@@ -375,7 +375,7 @@ def build_packs():
         print(f"{pack_id}: {totals['books']} books, {totals['comments']} comments, "
               f"{share:.2%} of their segments in the base text, {len(archive) / 1e6:.1f} MB")
     columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "file", "bytes",
-               "unpackedBytes", "sha256", "books", "credit"]
+               "unpackedBytes", "sha256", "books", "credit", "creditHe"]
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
         out.write("# The commentary packs (tools/learning-texts/commentary.py writes this file; do not edit).\n")
         out.write(f"#base\t{BASE_URL}\n")
