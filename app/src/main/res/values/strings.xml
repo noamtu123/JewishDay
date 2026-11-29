@@ -793,6 +793,8 @@
     <string name="reader_commentary_unavailable">There is no commentary to download for this text.</string>
     <!-- Reader: the commentary sheet's last tab, listing every commentary on the text to download. -->
     <string name="reader_commentary_more">More commentaries</string>
+    <!-- Reader: in the commentary sheet, the heading over a commentary's comments on the whole amud, whose line is not known. -->
+    <string name="reader_commentary_on_amud">On this amud</string>
     <!-- Reader: the commentary sheet when no commentary is downloaded yet. -->
     <string name="reader_commentary_get">Download a commentary to read it beside the text.</string>
     <!-- Reader: the commentary sheet when the downloaded commentaries have nothing on the tapped line. -->

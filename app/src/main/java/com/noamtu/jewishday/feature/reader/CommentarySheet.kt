@@ -177,7 +177,7 @@ private fun SourceContent(
 ) {
     val name = source.pack.nameText
     when (val state = source.state) {
-        PackState.Installed -> if (source.comments.isEmpty()) {
+        PackState.Installed -> if (source.comments.isEmpty() && source.amudComments.isEmpty()) {
             Text(
                 text = uiText(if (introduction) R.string.reader_introduction_none else R.string.reader_commentary_none, name).resolve(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -190,6 +190,27 @@ private fun SourceContent(
                 SelectionContainer {
                     LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp)) {
                         items(source.comments) { comment ->
+                            val text = remember(comment, showPoints) { segmentText(comment, showPoints) }
+                            Text(
+                                text = text,
+                                style = textStyle.copy(textDirection = TextDirection.Rtl),
+                                modifier = Modifier.padding(bottom = 14.dp),
+                            )
+                        }
+                        // What the work says of the amud as a whole, its line not known: after the line's own.
+                        if (source.amudComments.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.reader_commentary_on_amud),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(top = if (source.comments.isEmpty()) 0.dp else 8.dp, bottom = 10.dp)
+                                        .semantics { heading() },
+                                )
+                            }
+                        }
+                        items(source.amudComments) { comment ->
                             val text = remember(comment, showPoints) { segmentText(comment, showPoints) }
                             Text(
                                 text = text,

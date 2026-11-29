@@ -422,6 +422,7 @@
     <string name="reader_commentary_none">ב%1$s אין דבר על שורה זו.</string>
     <string name="reader_commentary_unavailable">אין מפרשים להורדה לטקסט הזה.</string>
     <string name="reader_commentary_more">מפרשים נוספים</string>
+    <string name="reader_commentary_on_amud">על העמוד</string>
     <string name="reader_commentary_get">אפשר להוריד מפרש ולקרוא אותו לצד הטקסט.</string>
     <string name="reader_commentary_none_downloaded">במפרשים שהורדו אין דבר על שורה זו.</string>
     <string name="reader_introduction">הקדמה ל%1$s</string>
