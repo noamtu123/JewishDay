@@ -4,6 +4,7 @@
     python3 -I tools/learning-texts/commentary.py          # build the packs into build/commentary-packs/
     python3 -I tools/learning-texts/commentary.py lock     # re-pin to the commentaries' current files, then build
     python3 -I tools/learning-texts/commentary.py lock ID… # re-pin just those packs, then build
+    python3 -I tools/learning-texts/commentary.py lock works  # re-pin the works of commentary-works.tsv, then build
 
 Each pack is a zip of, per base book, <name>.txt (one comment per line, <b>…</b> kept) and <name>.idx (tab-separated
 "address first count": the base segment's address, as the reader numbers it, and its comments' lines), plus pack.txt
@@ -11,6 +12,7 @@ naming the pack (and, in a Wikisource pack, sources.txt naming its pages; see bi
 size and SHA-256; the packs themselves are published as release assets, never committed.
 """
 
+import collections
 import difflib
 import hashlib
 import io
@@ -25,7 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import biur  # noqa: E402
 import build  # noqa: E402
+import placement  # noqa: E402
 import sources  # noqa: E402
+import works  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "commentary.lock.tsv")
@@ -243,10 +247,22 @@ def entries(only=()):
 
 
 def lock(only=()):
-    """Pins every pack's files to their current versions; with [only], just those packs', keeping the rest as pinned."""
+    """
+    Pins every pack's files to their current versions; with [only], just those packs' (a pack of PACKS, a work of
+    commentary-works.tsv, "sefaria-links" for the links and the Torah, or "works" for all of these but PACKS),
+    keeping the rest as pinned.
+    """
+    only = set(only)
+    if "works" in only:
+        only = (set(only) - {"works"}) | set(works.ids()) | {works.LINKS_ROW, works.TORAH_ROW}
+    if works.LINKS_ROW in only:
+        only = set(only) | {works.TORAH_ROW}
     kept = [row for row in sources.read_lock(LOCK) if row[0] not in only] if only else []
     rows = [(pack_id, book, url, size, digest) for pack_id, book, url, size, digest in kept]
-    for pack_id, book, path in entries(only):
+    pack_ids = {pack[0] for pack in PACKS}
+    # entries() with nothing named is every pack; with only works named, it is none.
+    targets = entries(only & pack_ids) if only & pack_ids else ([] if only else entries())
+    for pack_id, book, path in targets:
         url = sources.SEFARIA_FILES + urllib.parse.quote(path)
         data = sources.fetch(url)
         rows.append((pack_id, book, url, len(data), sources.sha256(data)))
@@ -255,8 +271,17 @@ def lock(only=()):
         if not only or pack_id in only:
             print(pack_id)
             rows += biur.lock_rows(pack_id, build.CACHE)
+    if not only or only - pack_ids:
+        new, unknown = works.lock_rows(only - pack_ids if only else ())
+        rows += new
+        works.write_unknown(unknown, only - pack_ids if only else ())
     order = {pack[0]: i for i, pack in enumerate(PACKS)}
-    rows.sort(key=lambda row: (order[row[0]], biur.row_order(row[1]) if row[0] in biur.PAGES else (row[1], 0)))
+
+    def row_key(row):
+        if works.is_row(row[0]):
+            return (len(order), works.row_order(row))
+        return (order[row[0]], biur.row_order(row[1]) if row[0] in biur.PAGES else (row[1], 0))
+    rows.sort(key=row_key)
     with open(LOCK, "w", encoding="utf-8", newline="\n") as out:
         out.write("# pack\tbook\turl\tbytes\tsha256\n")
         for row in rows:
@@ -491,7 +516,9 @@ revision_urls = {}
 
 
 def build_packs():
-    rows = sources.read_lock(LOCK)
+    every_row = sources.read_lock(LOCK)
+    rows = [row for row in every_row if not works.is_row(row[0])]
+    work_rows = [row for row in every_row if works.is_row(row[0])]
     revision_urls.update({(row[0], row[1]): row[2] for row in rows if row[0] in biur.PAGES})
     biur.prefetch(rows, build.CACHE)
     data = sources.download(rows, build.CACHE)
@@ -577,6 +604,7 @@ def build_packs():
         report.append((pack_id, totals, share, len(archive)))
         print(f"{pack_id}: {totals['books']} books, {totals['comments']} comments, "
               f"{share:.2%} of their segments in the base text, {len(archive) / 1e6:.1f} MB")
+    work_report, left_out = build_works(work_rows, manifest)
     columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "file", "bytes",
                "unpackedBytes", "sha256", "books", "credit", "creditHe", "kind"]
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
@@ -602,15 +630,107 @@ def build_packs():
         out.write("\nVerses a Wikisource page numbers otherwise, filed under the bundled text's number (by their text):\n\n")
         for pack_id, moves in sorted(RENUMBERED.items()):
             out.write(f"- {pack_id} ({len(moves)}): " + "; ".join(moves) + "\n")
+        write_works_report(out, work_rows, work_report, left_out)
         out.write("\nFirst misses per pack:\n\n")
         for pack_id, totals, share, size in report:
             if totals["unmatched"]:
                 out.write(f"- {pack_id}: " + "; ".join(totals["unmatched"]) + "\n")
 
 
+# Where the packs of works only on the Torah go: built, but not in the manifest until the reader shows the Torah.
+TORAH_ONLY = "torah-only"
+
+# A work's licence as the app shows it, by the field of the versions its books come in.
+WORK_LICENCES = dict(LICENCE_LABELS, **{"Torat Emet": TORAT_EMET})
+
+
+def build_works(work_rows, manifest):
+    """
+    Builds a pack of each work of commentary-works.tsv that places enough of its comments, adding it to [manifest];
+    returns ([(pack id, report, zip size)], [(pack id, name, corpus, reason)] for those left out).
+    """
+    if not work_rows:
+        return [], []
+    # A stale zip of a pack no longer offered would look publishable.
+    for stale in os.listdir(os.path.join(OUT, TORAH_ONLY)) if os.path.isdir(os.path.join(OUT, TORAH_ONLY)) else []:
+        os.remove(os.path.join(OUT, TORAH_ONLY, stale))
+    print("Placing the works' comments…")
+    base = works.bases(work_rows)
+    links = placement.read_links([works.cached_path(row) for row in work_rows if row[0] == works.LINKS_ROW],
+                                 works.link_names(work_rows))
+    report, left_out, torah_only = [], [], []
+    for work in works.works():
+        rows = [row for row in work_rows if row[0] == work["id"]]
+        if not rows:
+            left_out.append((work["id"], work["name_en"], work["corpus"], "no version with a licence field it may be taken under"))
+            continue
+        files, totals = works.build_work(work, rows, base[work["corpus"]], links, clean_comment)
+        if totals["excluded"]:
+            left_out.append((work["id"], work["name_en"], work["corpus"], totals["excluded"]))
+            print(f"  left out {work['id']}: {totals['excluded']}")
+            continue
+        labels = {book: WORK_LICENCES[field] for book, field in totals["licences"].items()}
+        counts = collections.Counter(labels.values())
+        main = max(sorted(counts), key=counts.get)
+        licence, licence_url = main if len(counts) == 1 else work_licence(main, labels)
+        archive = deterministic_zip(files)
+        file_name = f"{work['id']}.zip"
+        if totals["torah_only"]:
+            # Only on the Torah, which the reader does not show yet: built, kept apart, not offered.
+            os.makedirs(os.path.join(OUT, TORAH_ONLY), exist_ok=True)
+            with open(os.path.join(OUT, TORAH_ONLY, file_name), "wb") as out:
+                out.write(archive)
+            torah_only.append((work["id"], totals, len(archive)))
+            continue
+        with open(os.path.join(OUT, file_name), "wb") as out:
+            out.write(archive)
+        manifest.append({
+            "id": work["id"], "corpus": work["corpus"], "nameEn": work["name_en"], "nameHe": work["name_he"],
+            "credit": totals["credit"], "creditHe": totals["credit_he"], "licence": licence, "licenceUrl": licence_url,
+            "nonCommercial": totals["non_commercial"], "file": file_name, "bytes": len(archive),
+            "unpackedBytes": sum(len(content) for content in files.values()),
+            "sha256": hashlib.sha256(archive).hexdigest(), "books": totals["books"], "kind": "commentary",
+        })
+        report.append((work["id"], totals, len(archive)))
+        print(f"{work['id']}: {totals['books']} books, {totals['comments']} comments, {totals['placed']:.2%} placed, "
+              f"{len(archive) / 1e6:.2f} MB")
+    return report + [(pack_id, dict(totals, torah_only_pack=True), size) for pack_id, totals, size in torah_only], left_out
+
+
+def work_licence(main, labels):
+    """The main licence with the books under another named, the stricter terms' link given."""
+    others = sorted({label for label in labels.values() if label != main})
+    named = [f"{', '.join(sorted(b for b, l in labels.items() if l == other))}: {other[0]}" for other in others]
+    strictest = [other[1] for other in others if other[1]]
+    return f"{main[0]}; " + "; ".join(named), (strictest[-1] if strictest else main[1])
+
+
+def write_works_report(out, work_rows, report, left_out):
+    if not report and not left_out:
+        return
+    out.write("\n## Works taken whole (commentary-works.tsv)\n\nEach comment is placed by its own address, by Sefaria's "
+              "links, or by its headword (placement.py); a work goes in when at least "
+              f"{works.MIN_PLACED:.0%} of its comments are placed. Torah books are placed on the Torah's text, which the "
+              "reader does not have yet.\n\n")
+    out.write("| Pack | Books | Torah books | Comments | Placed | By address | By link | By headword | Headword check | Size |\n"
+              "|---|---|---|---|---|---|---|---|---|---|\n")
+    for pack_id, totals, size in report:
+        how, n = totals["how"], totals["comments"] or 1
+        if totals.get("torah_only_pack"):
+            pack_id += " (Torah only: built into torah-only/, not offered yet)"
+        right, tried = totals["dh"]
+        check = f"{right / tried:.1%} of {tried}" if tried else "–"
+        out.write(f"| {pack_id} | {totals['books']} | {totals['torah']} | {totals['comments']} | {totals['placed']:.2%} | "
+                  f"{how['address'] / n:.1%} | {how['link'] / n:.1%} | {how['headword'] / n:.1%} | {check} | "
+                  f"{size / 1e6:.2f} MB |\n")
+    out.write("\nWorks left out:\n\n")
+    for pack_id, name, corpus, reason in left_out:
+        out.write(f"- {pack_id} ({name}): {reason}\n")
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["lock"]:
-        unknown = set(sys.argv[2:]) - {pack[0] for pack in PACKS}
+        unknown = set(sys.argv[2:]) - {pack[0] for pack in PACKS} - set(works.ids()) - {"works", works.LINKS_ROW}
         if unknown:
             raise SystemExit(f"No such pack: {', '.join(sorted(unknown))}")
         lock(set(sys.argv[2:]))

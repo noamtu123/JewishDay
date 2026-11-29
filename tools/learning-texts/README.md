@@ -102,3 +102,34 @@ In the hidden developer tools (tap the version in About seven times), "Commentar
 - **Download from**: an https folder URL to fetch the packs from instead of the release, e.g. a draft or test release
   of your own (`https://github.com/<you>/<repo>/releases/download/<tag>/`). Android refuses plain http, so for files on
   the computer use the option above.
+
+### Works taken whole
+
+Most commentaries come in whole from the Sefaria export, one pack each: every work listed in
+`commentary-works.tsv` (its id, its names, the export paths of its Hebrew versions). `works.py` and `placement.py`
+make them:
+
+```
+python3 -I tools/learning-texts/commentary.py lock works         # re-pin them all (and Sefaria's links), then build
+python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
+```
+
+- **Versions.** For each book a work comments on, the lock takes the version with the freest licence (public domain
+  or CC0, then CC BY, then CC BY-SA, then non-commercial; Torat Emet's texts count as non-commercial whatever their
+  field says), the fullest of those. A version whose licence field is "unknown" or empty is never taken; the lock lists
+  it in `commentary-unknown-licences.tsv`, to ask Sefaria about. It pins the version, the book's index
+  (`schemas/…`: how the work is keyed and what it comments on), Sefaria's links (`links/links*.csv`, 700 MB) and the
+  Torah's text.
+- **Placing.** Each comment goes on a segment of the bundled text by the first of these that works (`placement.py`):
+  1. its own address, when the work is keyed as the base text is (chapter, mishnah, comment). A work whose addresses
+     and links mostly disagree is not keyed as its index says (Marit HaAyin's "10b:2" is its second note on 10b), and
+     goes by its links;
+  2. a link of type commentary, parshanut or targum from it to a segment of the book it comments on (other links
+     cite other passages);
+  3. its dibbur hamatchil, for a work keyed by daf or chapter only: the segment of that daf whose words hold it, the
+     comments kept in their order and between their linked neighbours. Used only for a work where, tried on its
+     linked comments, it finds the linked segment at least 95% of the time.
+- **Taken or not.** A work is made a pack when at least 90% of its comments are placed. The alignment report lists
+  each pack's share by each way, and every work left out with the reason.
+- **Torah.** The reader has no Torah yet. A Torah commentary's books are placed on the Torah's own text and kept in
+  its pack (`Genesis.txt`, …), ready for when it does; the report counts them.

@@ -1,0 +1,491 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Where each comment of a Sefaria commentary belongs in the bundled base text (see README.md, "Placing comments").
+
+Three ways, tried in this order for each comment:
+
+1. Its own address, when the work is keyed the way the base text is (chapter, mishnah, comment; daf, line, comment):
+   the address up to the base text's depth is the segment's.
+2. Sefaria's links: a link of type commentary, parshanut or targum from the comment (or from a range holding it) to a
+   segment of the base text. Only these types: a plain link is a citation, often of another passage.
+3. Its dibbur hamatchil, for a work keyed by daf or chapter only: the segment of that daf or chapter whose words hold
+   the headword, the comments kept in their order. Used for a work only when, tried on its comments that have a
+   link, it finds the linked segment for nearly all of them (DH_PRECISION).
+
+A comment none of these places is left out, and counted.
+"""
+
+import collections
+import csv
+import os
+import re
+
+import biur
+import build
+
+# Link types that tie a comment to the passage it explains (Sefaria's "commentary" links, the Torah works'
+# "parshanut", a targum's "targum"). Every other type cites a passage the comment quotes.
+LINK_TYPES = ("commentary", "parshanut", "targum")
+
+# How deep each base text is (as in commentary.BASE_DEPTH) and what its last level is called in a commentary keyed
+# by it: a work whose node names that level at that depth is keyed by the base text's own segments.
+BASE_DEPTH = {"bavli": 2, "yerushalmi": 3, "mishnah": 2, "rambam": 2, "tanakh": 2}
+SEGMENT_NAMES = {
+    "bavli": {"Line"},
+    "yerushalmi": {"Segment", "Integer"},
+    "mishnah": {"Mishnah", "Mishna"},
+    "rambam": {"Halakhah", "Halacha"},
+    "tanakh": {"Verse", "Pasuk", "Passuk"},
+}
+# What a corpus's base books are called in Sefaria's links ("Mishnah Berakhot", "Jerusalem Talmud Berakhot", ...).
+LINK_PREFIX = {"bavli": "", "yerushalmi": "Jerusalem Talmud ", "mishnah": "Mishnah ", "rambam": "Mishneh Torah, ", "tanakh": ""}
+# The Torah books by their Hebrew names, as some works' nodes call them.
+BOOK_ALIASES = {"bereshit": "genesis", "bereishit": "genesis", "shemot": "exodus", "vayikra": "leviticus",
+                "bamidbar": "numbers", "devarim": "deuteronomy"}
+
+# Dibbur hamatchil matching is used for a work only if, on its linked comments, it finds the linked segment for at
+# least this share of them, and only for comments whose headword matches at least MIN_SCORE of its words in order.
+DH_PRECISION = 0.95
+MIN_SCORE = 0.75
+MIN_DH_TRIALS = 20
+
+
+class Comment:
+    __slots__ = ("text_name", "parts", "position", "node", "raw", "book", "address", "how", "until")
+
+    def __init__(self, text_name, parts, position, node, raw):
+        self.text_name, self.parts, self.position, self.node, self.raw = text_name, parts, position, node, raw
+        # .until: the last segment of the passage a link ties the comment to, when it is a range.
+        self.book = self.address = self.how = self.until = None
+
+
+def address_part(address_type, index):
+    return build.amud(index) if address_type == "Talmud" else str(index + 1)
+
+
+def comments_of(title, schema, text):
+    """Every comment of a version, in order, with the name Sefaria's links give its node and its address there."""
+    found = []
+
+    def leaves(node, value, text_name, path):
+        types = node.get("addressTypes", [])
+
+        def walk(x, position):
+            if isinstance(x, str):
+                if x.strip():
+                    parts = [address_part(t, p) for t, p in zip(types, position)]
+                    found.append(Comment(text_name, parts, tuple(position), (node, path), x))
+            elif isinstance(x, list):
+                for i, y in enumerate(x):
+                    walk(y, position + [i])
+        walk(value, [])
+
+    def nodes(node, value, text_name, path):
+        if not node.get("nodes"):
+            leaves(node, value, text_name, path)
+            return
+        for child in node["nodes"]:
+            if child.get("default"):
+                sub = value.get("") if isinstance(value, dict) else None
+                if sub is not None:
+                    nodes(child, sub, text_name, path)
+            else:
+                sub = value.get(child["title"]) if isinstance(value, dict) else None
+                if sub is not None:
+                    nodes(child, sub, f"{text_name}, {child['title']}", path + (child["title"],))
+    nodes(schema, text if not (isinstance(text, dict) and not schema.get("nodes")) else text.get("", []), title, ())
+    return found
+
+
+# ---- The base text ----
+
+class Base:
+    """A corpus's bundled books (and, for the Tanakh, the Torah's verses): addresses and each segment's words."""
+
+    def __init__(self, corpus, books, torah=None):
+        self.corpus = corpus
+        self.books = books  # {normalized name: (asset name, {address: [words]})}
+        if torah:
+            self.books.update(torah)
+
+    def book(self, sefaria_name):
+        key = build.normalized(sefaria_name)
+        key = BOOK_ALIASES.get(key, key)
+        key = {"pirkeiavot": "avot", "deot": "humandispositions"}.get(key, key)
+        if self.corpus == "mishnah" and key.startswith("mishnah"):
+            key = key[len("mishnah"):]
+        return self.books.get(key)
+
+    def linked_book(self, link_text):
+        prefix = LINK_PREFIX[self.corpus]
+        if not link_text.startswith(prefix):
+            return None
+        return self.book(link_text[len(prefix):])
+
+
+def words_of(text):
+    return [w for w in (biur.letters_of(word) for word in re.split(r"[\s־]+", re.sub(r"<[^>]*>", " ", text))) if w]
+
+
+def bundled_book(directory, name):
+    """{address: [words]} of a bundled book, in its order (as commentary.base_books numbers it)."""
+    with open(os.path.join(directory, name + ".txt"), encoding="utf-8") as text:
+        lines = text.read().split("\n")
+    sections, continues = {}, set()
+    with open(os.path.join(directory, name + ".idx"), encoding="utf-8") as index:
+        for entry in index:
+            fields = entry.rstrip("\n").split("\t")
+            if fields[0] == "S":
+                sections[int(fields[2])] = fields[1]
+            elif fields[0] in ("C", "N"):
+                continues.add(int(fields[1]))
+    segments, key, number = {}, "", 0
+    for line, content in enumerate(lines):
+        if line in sections:
+            key, number = sections[line], 0
+        if line not in continues:
+            number += 1
+        where = f"{key}:{number}" if key else str(number)
+        segments.setdefault(where, []).extend(words_of(content))
+    return segments
+
+
+def bundled(corpus, directory):
+    books = {}
+    for file in sorted(os.listdir(directory)):
+        if file.endswith(".idx"):
+            name = file[:-4]
+            books[build.normalized(name.replace("_", " "))] = (name, bundled_book(directory, name))
+    return books
+
+
+def verses(name, text):
+    """{chapter:verse: [words]} of a Sefaria version of a Tanakh book."""
+    return (name, {f"{c + 1}:{v + 1}": words_of(verse) for c, chapter in enumerate(text) for v, verse in enumerate(chapter)
+                   if verse})
+
+
+# ---- Sefaria's links ----
+
+def key_of(parts):
+    """A sortable key of an address ("12b", "3") list; None for one that is not numeric."""
+    out = []
+    for part in parts:
+        match = re.fullmatch(r"(\d+)([ab]?)", part)
+        if not match:
+            return None
+        number = int(match.group(1))
+        out.append(number * 2 + (match.group(2) == "b") if match.group(2) else number)
+    return tuple(out)
+
+
+REF = re.compile(r"^(.*) ([0-9ab:]+)(?:-([0-9ab:]+))?$")
+
+
+def split_ref(ref):
+    match = REF.match(ref)
+    if not match:
+        return None
+    name, start, end = match.groups()
+    start = start.split(":")
+    end = end.split(":") if end else start
+    end = start[:len(start) - len(end)] + end
+    return name, start, end
+
+
+def read_links(paths, wanted):
+    """
+    {text name: [(start key, end key, link type, other text name, its start parts, its end parts)]} for the
+    [wanted] names.
+    """
+    found = collections.defaultdict(list)
+    for path in paths:
+        with open(path, encoding="utf-8", newline="") as file:
+            rows = csv.reader(file)
+            next(rows)
+            for row in rows:
+                if len(row) < 5 or row[2] not in LINK_TYPES:
+                    continue
+                for mine, other, mine_text, other_text in ((row[0], row[1], row[3], row[4]), (row[1], row[0], row[4], row[3])):
+                    if mine_text not in wanted:
+                        continue
+                    a, b = split_ref(mine), split_ref(other)
+                    if not a or not b:
+                        continue
+                    start, end = key_of(a[1]), key_of(a[2])
+                    if start is None or end is None:
+                        continue
+                    found[a[0]].append((start, end, row[2], b[0], b[1], b[2]))
+    return found
+
+
+# ---- Placing ----
+
+def keyed_by_base(corpus, node, depth_needed):
+    """Whether a node's addresses are the base text's own, to [depth_needed] levels."""
+    names, types = node.get("sectionNames", []), node.get("addressTypes", [])
+    if len(names) < depth_needed:
+        return False
+    if corpus == "bavli":
+        return types[:1] == ["Talmud"] and names[1] in SEGMENT_NAMES["bavli"]
+    if corpus == "yerushalmi":
+        return names[:2] == ["Chapter", "Halakhah"] and names[2] in SEGMENT_NAMES["yerushalmi"]
+    return names[depth_needed - 1] in SEGMENT_NAMES[corpus]
+
+
+def section_keyed(corpus, node):
+    """Whether a node's first level is the base text's daf or chapter (so a headword can be looked for there)."""
+    names, types = node.get("sectionNames", []), node.get("addressTypes", [])
+    if not names:
+        return False
+    if corpus == "bavli":
+        return types[:1] == ["Talmud"]
+    return names[0] in ("Chapter", "Perek")
+
+
+def node_book(base, node_path, base_titles):
+    """The base book a node comments on: the one its title names (Chizkuni, Genesis), else the work's only one."""
+    for name in reversed(node_path):
+        found = base.book(name)
+        if found:
+            return found
+    books = [b for b in (base.linked_book(t) or base.book(t) for t in base_titles) if b]
+    return books[0] if len({b[0] for b in books}) == 1 else None
+
+
+# Words a headword opens with that say where the quotation is from, not what it quotes: "בגמ׳", "תוס׳ ד״ה", "שם".
+LEADERS = {"גמ", "גמרא", "בגמ", "בגמרא", "מתני", "במתני", "משנה", "במשנה", "שם", "דה", "בדה", "תדה", "תוס", "תוספות",
+           "בתוס", "בתוספות", "רשי", "ברשי", "פרשי", "בפרשי", "פירשי", "בפירשי", "בפירוש", "פירוש", "הגהה", "בא", "באד",
+           "בסוגיא", "בסה", "סה", "ובד"}
+# A comment that goes on with the one before it ("בא״ד", in the same passage) belongs where that one does.
+SAME_PLACE = {"באד", "בסוד"}
+# As words_of leaves them: final letters made plain ("שם" is "שמ"), so they compare.
+LEADERS = {biur.letters_of(word) for word in LEADERS}
+SAME_PLACE = {biur.letters_of(word) for word in SAME_PLACE}
+
+
+def is_leader(word):
+    return word in LEADERS or (word.startswith("ו") and word[1:] in LEADERS)
+
+
+# A bold word that opens a paragraph going on with the comment before it ("ודע", "ועוד") rather than a quotation.
+GOES_ON = {biur.letters_of(word) for word in ("ודע", "ועוד", "והנה", "ואמנם", "אמנם", "ולכאורה", "ונראה", "ומיהו", "ואולי",
+                                               "ואפשר", "ולפי", "ולפ\"ז", "ובזה", "וזהו", "וזה", "ולכן", "ועפ\"ז", "אך", "אכן")}
+# The end of a chapter ("סליק פרק במה מדליקין"): a heading, not a comment.
+HEADING = re.compile(r"^\s*(?:<b>)?\s*(?:סליק|הדרן)\b")
+
+
+def is_heading(comment):
+    return bool(HEADING.match(comment)) and len(words_of(comment)) <= 8
+
+
+def headword(comment):
+    """
+    The words the comment quotes from the base text: its bold opening and the quotation it runs into (up to a
+    full stop or "כו׳"), without the words that say whose words they are; else its first words. ("same", []) for a
+    comment that continues the one before it.
+    """
+    plain = re.sub(r"<(?!/?b>)[^>]*>", "", comment).strip()
+    bold = re.match(r"<b>(.*?)</b>(.*)", plain)
+    quote = (bold.group(1) + " " + bold.group(2)) if bold else plain
+    quote = re.split(r"[.:]|\bכו['׳]|\bוכו['׳]|\bוגו['׳]|\bעכ\"?ל", re.sub(r"</?b>", "", quote), maxsplit=1)[0]
+    words = words_of(quote)
+    if words and words[0] in SAME_PLACE:
+        return "same", []
+    if bold and words_of(bold.group(1))[:1] and words_of(bold.group(1))[0] in GOES_ON and len(words_of(bold.group(1))) == 1:
+        return "same", []
+    while words and is_leader(words[0]):
+        words = words[1:]
+    if not words and bold and [w for w in words_of(bold.group(1)) if w != "שמ"] == []:
+        return "same", []
+    return "quote", words[:8]
+
+
+def dh_score(words, segment):
+    """The longest run of the headword's words found in order in the segment, as a share of the headword."""
+    if not words or not segment:
+        return 0.0
+    best = 0
+    for start in range(len(segment)):
+        run, i = 0, start
+        for word in words:
+            if i < len(segment) and (segment[i] == word or (len(word) > 2 and segment[i].startswith(word))):
+                run, i = run + 1, i + 1
+            elif run:
+                break
+        best = max(best, run)
+        if best == len(words):
+            break
+    return best / len(words)
+
+
+def dh_place(comment, candidates, low, high):
+    """
+    The segment, of [candidates] ([(address, words)] in order), that the comment's headword is in, between [low]
+    (the index of the segment of the comment before) and [high] (that of the next comment a link places), either
+    of which may be unknown (None). Comments go in the order of the text, so between two comments on one segment a
+    comment is on that segment too. The best match in that stretch, else, for a headword of at least three words
+    found whole, the one place it is in; None when there is no clear match.
+    """
+    kind, words = headword(comment)
+    if low is not None and low == high:
+        return candidates[low][0], low
+    if kind == "same":
+        return (candidates[low][0], low) if low is not None else None
+    if not words or (len(words) == 1 and len(words[0]) < 4):
+        return None
+    scored = [(dh_score(words, segment), i, address) for i, (address, segment) in enumerate(candidates)]
+    stretch = [s for s in scored if (low is None or s[1] >= low) and (high is None or s[1] <= high)]
+    if len(words) == 1:
+        # One word: only where it is in just one segment of the stretch.
+        hits = [s for s in stretch if s[0] == 1]
+        return (hits[0][2], hits[0][1]) if len(hits) == 1 else None
+    top = max((s[0] for s in stretch), default=0)
+    if top >= MIN_SCORE:
+        choice = next(s for s in stretch if s[0] == top)
+        return choice[2], choice[1]
+    top = max(s[0] for s in scored)
+    best = [s for s in scored if s[0] == top]
+    if top >= 0.99 and len(words) >= 3 and len(best) == 1:
+        return best[0][2], best[0][1]
+    return None
+
+
+def within(address, start, until):
+    """Whether a segment is the linked one, or in the linked range."""
+    if address == start:
+        return True
+    if not until:
+        return False
+    key, low, high = key_of(address.split(":")), key_of(start.split(":")), key_of(until.split(":"))
+    return None not in (key, low, high) and low <= key <= high
+
+
+def section_of(corpus, address):
+    return address.rsplit(":", 1)[0] if ":" in address else ""
+
+
+def place(corpus, base, comments, base_titles, links):
+    """
+    Sets each comment's .book (asset name), .address and .how ("address", "link", "headword"; "heading" for a
+    chapter's closing line, which is no comment); returns a report {"address", "link", "headword", "heading",
+    "unplaced", "agree", "both", "dh_tried", "dh_right", "dh_trusted"}.
+    """
+    depth = BASE_DEPTH[corpus]
+    report = collections.Counter()
+    by_text = {}
+    found = []
+    work_books = {b[0] for b in (base.linked_book(t) or base.book(t) for t in base_titles) if b}
+    for comment in comments:
+        if is_heading(comment.raw):
+            comment.how = "heading"
+            continue
+        node, path = comment.node
+        book = node_book(base, path, base_titles)
+        allowed = {book[0]} if book else work_books
+        # 1. By its own address.
+        own = None
+        if book and keyed_by_base(corpus, node, depth) and len(comment.parts) >= depth:
+            where = ":".join(comment.parts[:depth])
+            if where in book[1]:
+                own = (book, where)
+        # 2. By a link.
+        linked = None
+        key = key_of(comment.parts)
+        if key is not None:
+            entries = by_text.get(comment.text_name)
+            if entries is None:
+                entries = by_text[comment.text_name] = sorted(links.get(comment.text_name, []), key=lambda e: e[0])
+            best = None
+            for start, end, link_type, other, other_parts, other_end in entries:
+                n = min(len(start), len(key))
+                if not (start[:n] <= key[:n] <= end[:n]):
+                    continue
+                target = base.linked_book(other)
+                # Only to what the work comments on: a link to another tractate or book cites it.
+                if not target or target[0] not in allowed or len(other_parts) < depth:
+                    continue
+                where = ":".join(other_parts[:depth])
+                if where not in target[1]:
+                    continue
+                rank = (-len(start), LINK_TYPES.index(link_type), key_of(other_parts[:depth]) or ())
+                if best is None or rank < best[0]:
+                    best = (rank, target, where, ":".join(other_end[:depth]))
+            if best:
+                linked = (best[1], best[2], best[3])
+        if own and linked:
+            report["both"] += 1
+            report["agree"] += own[0][0] == linked[0][0] and own[1] == linked[1]
+        found.append((comment, own, linked))
+    # A work whose addresses and links mostly disagree is not keyed as its index says (Marit HaAyin's "10b:2" is its
+    # second note on 10b, not the daf's second line): its links place it. Where they agree as often as not, the
+    # address is the work's own, and the links that differ cite another verse it speaks of.
+    keyed = not (report["both"] >= 10 and report["agree"] < 0.5 * report["both"])
+    report["address_trusted"] = int(keyed)
+    for comment, own, linked in found:
+        chosen = (own if keyed else None) or linked
+        if chosen:
+            comment.book, comment.address = chosen[0][0], chosen[1]
+            if chosen is linked and linked[2] != linked[1]:
+                comment.until = linked[2]
+            comment.how = "link" if chosen is linked else "address"
+    # 3. By the headword, within the daf or chapter the comment's own address names.
+    sections = {}
+    trials = []  # (comment, book name, section, candidates) for every comment of a section-keyed node
+    for comment in comments:
+        node, path = comment.node
+        if comment.how == "address" or not section_keyed(corpus, node) or not comment.parts:
+            continue
+        book = node_book(base, path, base_titles)
+        if not book:
+            continue
+        section = ":".join(comment.parts[:depth - 1])
+        if book[0] not in sections:
+            grouped = collections.defaultdict(list)
+            for address, words in book[1].items():
+                grouped[section_of(corpus, address)].append((address, words))
+            sections[book[0]] = grouped
+        candidates = sections[book[0]].get(section)
+        if candidates:
+            trials.append((comment, book[0], section, candidates))
+    groups = collections.defaultdict(list)
+    for comment, book, section, candidates in trials:
+        groups[(book, section)].append(comment)
+    for (book, section), group in groups.items():
+        candidates = sections[book][section]
+        index = {a: i for i, (a, _) in enumerate(candidates)}
+        # Where a link places each comment of the daf or chapter (its segment's index), or None.
+        anchors = [index.get(c.address) if c.how == "link" and c.book == book else None for c in group]
+        linked = [i for i, at in enumerate(anchors) if at is not None]
+        # Tried first on the linked comments, each between its linked neighbours: does the headword find the
+        # segment the link names?
+        for k, i in enumerate(linked):
+            low = anchors[linked[k - 1]] if k else None
+            high = anchors[linked[k + 1]] if k + 1 < len(linked) else None
+            if low is not None and low == high:
+                continue  # placed by its neighbours alone, not by its headword
+            found = dh_place(group[i].raw, candidates, low, high)
+            if found:
+                report["dh_tried"] += 1
+                report["dh_right"] += within(found[0], group[i].address, group[i].until)
+    trusted = report["dh_tried"] >= MIN_DH_TRIALS and report["dh_right"] >= DH_PRECISION * report["dh_tried"]
+    if trusted:
+        for (book, section), group in groups.items():
+            candidates = sections[book][section]
+            index = {a: i for i, (a, _) in enumerate(candidates)}
+            anchors = [index.get(c.address) if c.how == "link" and c.book == book else None for c in group]
+            low = None
+            for i, comment in enumerate(group):
+                if anchors[i] is not None:
+                    low = anchors[i]
+                    continue
+                if comment.how:
+                    continue
+                high = next((at for at in anchors[i + 1:] if at is not None), None)
+                found = dh_place(comment.raw, candidates, low, high)
+                if found:
+                    comment.book, comment.address, comment.how = book, found[0], "headword"
+                    low = found[1]
+    for comment in comments:
+        report[comment.how or "unplaced"] += 1
+    report["dh_trusted"] = int(trusted)
+    return report
