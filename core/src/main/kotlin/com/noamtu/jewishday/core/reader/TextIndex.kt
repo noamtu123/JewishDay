@@ -11,6 +11,7 @@ public class TextIndex private constructor(
     internal val sections: List<Section>,
     internal val pages: List<Page>,
     private val pereks: Map<Int, String>,
+    private val origins: Map<Int, String>,
     private val sectionOfLine: IntArray,
     private val segmentOfLine: IntArray,
     private val noteLines: BooleanArray,
@@ -23,6 +24,9 @@ public class TextIndex private constructor(
 
     /** Whether [line] is a footnote to the segment above it rather than the segment itself. */
     public fun isNote(line: Int): Boolean = noteLines[line]
+
+    /** Where [line]'s segment sits in the book it was taken from, if the book records it (Bavli Shekalim). */
+    public fun originAddress(line: Int): String? = origins[line]
 
     /** The name of the perek starting at [line], if one does. */
     internal fun perekStartingAt(line: Int): String? = pereks[line]
@@ -105,6 +109,7 @@ public class TextIndex private constructor(
             val continues = BooleanArray(lineCount)
             val notes = BooleanArray(lineCount)
             val pereks = mutableMapOf<Int, String>()
+            val origins = mutableMapOf<Int, String>()
             index.lineSequence().filter(String::isNotEmpty).forEach { entry ->
                 val fields = entry.split('\t')
                 when (fields[0]) {
@@ -113,6 +118,7 @@ public class TextIndex private constructor(
                     "C" -> continues[fields[1].toInt()] = true
                     "N" -> notes[fields[1].toInt()] = true
                     "H" -> pereks[fields[1].toInt()] = fields[2]
+                    "O" -> origins[fields[1].toInt()] = fields[2]
                     else -> error("Unknown index entry: $entry")
                 }
             }
@@ -131,7 +137,7 @@ public class TextIndex private constructor(
                 sectionOfLine[line] = section
                 segmentOfLine[line] = segment
             }
-            return TextIndex(lineCount, sections, pages.sortedBy { it.start }, pereks, sectionOfLine, segmentOfLine, notes)
+            return TextIndex(lineCount, sections, pages.sortedBy { it.start }, pereks, origins, sectionOfLine, segmentOfLine, notes)
         }
     }
 }

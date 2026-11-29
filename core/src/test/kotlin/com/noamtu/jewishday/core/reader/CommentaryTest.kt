@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.noamtu.jewishday.core.reader
+
+import com.noamtu.jewishday.core.model.OfflineLearningTrack
+import java.io.File
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Each segment knows where its commentary is filed, in every corpus; packs are read by that address. */
+class CommentaryTest {
+    private val library = TextLibrary { path -> File(System.getProperty("learningTexts"), path).takeIf(File::exists)?.readText() }
+    private val date = LocalDate.of(2026, 1, 1)
+
+    private fun refs(book: TextBook, span: TextSpan): List<CommentaryRef?> =
+        library.portion(ReadingPlan(OfflineLearningTrack.DafYomiBavli, date, listOf(ReadingPart(book, span))))!!
+            .blocks.filterIsInstance<ReaderBlock.Segment>().map { it.commentary }
+
+    @Test
+    fun everyCorpusFilesCommentaryByTheSegmentsOwnAddress() {
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1"),
+            refs(TextBook(TextCollection.Bavli, "Berakhot"), TextSpan.Daf(2)).first(),
+        )
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Yerushalmi, "Berakhot", "1:1:1"),
+            refs(TextBook(TextCollection.Yerushalmi, "Berakhot"), TextSpan.Daf(1)).first(),
+        )
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Mishnah, "Bava_Kamma", "2:3"),
+            refs(TextBook(TextCollection.Mishnah, "Bava Kamma"), TextSpan.Segments(SegmentRef("2", 3), SegmentRef("2", 3))).single(),
+        )
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Rambam, "Sabbath", "1:1"),
+            refs(TextBook(TextCollection.Rambam, "Sabbath"), TextSpan.Segments(SegmentRef("1", 1), SegmentRef("1", 1))).single(),
+        )
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Rambam, "Positive_Mitzvot", "84"),
+            refs(TextBook(TextCollection.Rambam, "Positive Mitzvot"), TextSpan.Segments(SegmentRef("", 84), SegmentRef("", 84))).single(),
+        )
+        assertEquals(
+            CommentaryRef(CommentaryCorpus.Tanakh, "I_Samuel", "3:20"),
+            refs(TextBook(TextCollection.Tanakh, "I Samuel"), TextSpan.Segments(SegmentRef("3", 20), SegmentRef("3", 20))).single(),
+        )
+        assertNull(refs(KitzurBook, TextSpan.Segments(SegmentRef("1", 1), SegmentRef("1", 1))).single())
+    }
+
+    @Test
+    fun bavliShekalimTakesTheYerushalmisCommentary() {
+        val shekalim = refs(TextBook(TextCollection.Bavli, "Shekalim"), TextSpan.Daf(2))
+        assertEquals(CommentaryRef(CommentaryCorpus.Yerushalmi, "Shekalim", "1:1:1"), shekalim.first())
+        // A segment the Vilna page cuts in two keeps one address on both sides of the cut.
+        val yerushalmi = refs(TextBook(TextCollection.Bavli, "Shekalim"), TextSpan.Daf(3)).first()!!
+        val lastOf2 = shekalim.last()!!
+        assertEquals(lastOf2.address.split(':').take(2), yerushalmi.address.split(':').take(2))
+        assertTrue(shekalim.all { it?.corpus == CommentaryCorpus.Yerushalmi })
+    }
+
+    @Test
+    fun aPackIsReadByAddress() {
+        val files = mapOf(
+            "bavli-rashi/Berakhot.txt" to "<b>מאימתי</b> קורין.\nמשעה שהכהנים.\n<b>עד סוף</b> האשמורה.\n",
+            "bavli-rashi/Berakhot.idx" to "2a:1\t0\t2\n2a:3\t2\t1\n",
+        )
+        val packs = CommentaryLibrary { path -> files[path] }
+        assertEquals(listOf("<b>מאימתי</b> קורין.", "משעה שהכהנים."), packs.comments("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1")))
+        assertEquals(listOf("<b>עד סוף</b> האשמורה."), packs.comments("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:3")))
+        assertTrue(packs.comments("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:2")).isEmpty())
+        assertTrue(packs.comments("bavli-tosafot", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1")).isEmpty())
+        assertEquals(setOf("2a:1", "2a:3"), packs.book("bavli-rashi", "Berakhot")!!.index.addresses)
+    }
+
+    @Test
+    fun theManifestListsEveryPack() {
+        val manifest = CommentaryManifest.parse(
+            "# comment\n#base\thttps://example.org/texts-1/\n# id\tcorpus\n" +
+                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\n" +
+                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\n",
+        )
+        assertEquals("https://example.org/texts-1/", manifest.baseUrl)
+        assertEquals(listOf("bavli-rashi", "bavli-steinsaltz"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
+        assertTrue(manifest.pack("bavli-steinsaltz")!!.nonCommercial)
+        assertEquals(5_300_000L, manifest.pack("bavli-rashi")!!.bytes)
+    }
+
+    @Test
+    fun theCommittedManifestReadsAndCoversEveryCorpus() {
+        val text = File(System.getProperty("learningTexts")).resolve("commentary-packs.tsv").readText()
+        val manifest = CommentaryManifest.parse(text)
+        assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/"))
+        assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
+        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 })
+    }
+}

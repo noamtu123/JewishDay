@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +70,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -87,6 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.i18n.HebrewLanguageFormatter
+import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.Completion
 import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReadingNote
@@ -104,6 +110,7 @@ import com.noamtu.jewishday.ui.theme.glassBorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // The reader's body size at scale 1; pinching or the size buttons scale it.
 private val BaseTextSize = 21.sp
@@ -130,6 +137,8 @@ fun ReaderScreen(
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val commented by viewModel.commented.collectAsStateWithLifecycle()
+    val commentary by viewModel.commentary.collectAsStateWithLifecycle()
     var sizeControlShown by rememberSaveable { mutableStateOf(false) }
 
     // Reading takes a while; the screen should not go dark in the middle of a daf.
@@ -179,6 +188,8 @@ fun ReaderScreen(
                         ReaderLoad.Ready -> ReaderText(
                             state = state,
                             listState = listState,
+                            commented = commented,
+                            onOpenCommentary = viewModel::openCommentary,
                             onScale = { zoom -> viewModel.setTextScale(state.textScale * zoom) },
                             onScaleDone = viewModel::commitTextScale,
                         )
@@ -188,7 +199,32 @@ fun ReaderScreen(
             DayBar(state = state, onPrevious = viewModel::showPreviousDay, onNext = viewModel::showNextDay)
         }
     }
+    commentary?.let { sheet ->
+        CommentarySheetView(
+            sheet = sheet,
+            textStyle = readerBodyStyle(state.textScale * CommentaryScale),
+            showPoints = state.showPoints,
+            onDismiss = viewModel::closeCommentary,
+            onDownload = viewModel::downloadPack,
+            onCancel = viewModel::cancelPack,
+        )
+    }
 }
+
+// Commentary reads a little smaller than the text it explains.
+private const val CommentaryScale = 0.85f
+
+/** The reader's Hebrew body text at [scale]. */
+@Composable
+internal fun readerBodyStyle(scale: Float): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+    fontFamily = ReaderFont,
+    fontSize = BaseTextSize * scale,
+    lineHeight = 1.8.em,
+    textDirection = TextDirection.Rtl,
+    // Read aloud as Hebrew, whatever language the app is in.
+    localeList = LocaleList("he"),
+    color = MaterialTheme.colorScheme.onSurface,
+)
 
 /** The headings a reader can jump to: every perek, section, page and book in the portion, by list position. */
 private fun ReaderUiState.contents(): List<Pair<Int, TextHeading>> =
@@ -307,10 +343,14 @@ private fun TextSizeControl(scale: Float, onScale: (Float) -> Unit, onDone: () -
 private fun ReaderText(
     state: ReaderUiState,
     listState: LazyListState,
+    commented: Set<CommentaryRef>,
+    onOpenCommentary: (ReaderBlock.Segment) -> Unit,
     onScale: (Float) -> Unit,
     onScaleDone: () -> Unit,
 ) {
     val portion = state.portion ?: return
+    val openLabel = stringResource(R.string.reader_commentary_open)
+    val markColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     // The pinch handler outlives this composition; it must call the latest lambdas, not the first.
     val scale by rememberUpdatedState(onScale)
     val scaleDone by rememberUpdatedState(onScaleDone)
@@ -318,15 +358,7 @@ private fun ReaderText(
     val shareLabel = stringResource(R.string.reader_share)
     val reference = "${state.title.resolve()} · ${state.reading.resolve()}"
     val selection = rememberSelectionState()
-    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontFamily = ReaderFont,
-        fontSize = BaseTextSize * state.textScale,
-        lineHeight = 1.8.em,
-        textDirection = TextDirection.Rtl,
-        // Read aloud as Hebrew, whatever language the app is in.
-        localeList = LocaleList("he"),
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+    val bodyStyle = readerBodyStyle(state.textScale)
     val noteStyle = bodyStyle.copy(fontSize = bodyStyle.fontSize * 0.85f, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // The text is Hebrew whatever language the app is in, so it is laid out right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -356,14 +388,24 @@ private fun ReaderText(
                         is ReaderBlock.Segment -> {
                             val text = remember(block.text, state.showPoints) { segmentText(block.text, state.showPoints) }
                             // A footnote reads smaller, set in under the paragraph it belongs to.
+                            val hasCommentary = block.commentary in commented
                             Text(
                                 text = text,
                                 style = if (block.note) noteStyle else bodyStyle,
-                                modifier = if (block.note) {
-                                    Modifier.padding(start = 16.dp, bottom = 16.dp)
-                                } else {
-                                    Modifier.padding(bottom = 16.dp)
-                                },
+                                modifier = Modifier
+                                    .padding(start = if (block.note) 16.dp else 0.dp, bottom = 16.dp)
+                                    // A quiet mark at the line's start: there is commentary on it on the phone.
+                                    .then(if (hasCommentary) Modifier.startMark(markColor) else Modifier)
+                                    .then(
+                                        if (block.commentary == null) {
+                                            Modifier
+                                        } else {
+                                            Modifier
+                                                // A tap opens its commentary; a long press is left to selection.
+                                                .quickTap(enabled = { selection.selectedTexts.isEmpty() }) { onOpenCommentary(block) }
+                                                .semantics { onClick(label = openLabel) { onOpenCommentary(block); true } }
+                                        },
+                                    ),
                             )
                         }
                         is ReaderBlock.Finished -> FinishedNote(block.completion, bodyStyle)
@@ -465,7 +507,7 @@ private fun FinishedNote(completion: Completion, bodyStyle: TextStyle) {
 private fun hebrewName(book: TextBook): UiText =
     UiText.Verbatim(HebrewLanguageFormatter().format(CalendarText.ReaderHeading(TextHeading.Book(book))))
 
-private fun segmentText(line: String, points: Boolean): AnnotatedString {
+internal fun segmentText(line: String, points: Boolean): AnnotatedString {
     val styled = styledSegment(line, points)
     return buildAnnotatedString {
         append(styled.text)
@@ -529,5 +571,24 @@ private fun Modifier.pinchToScale(onScale: (Float) -> Unit, onDone: () -> Unit):
             }
         } while (event.changes.any { it.pressed })
         if (pinched) onDone()
+    }
+}
+
+/** A thin bar beside the start of the line (its right edge, in Hebrew), for a line that has commentary. */
+private fun Modifier.startMark(color: Color): Modifier = drawBehind {
+    val x = if (layoutDirection == LayoutDirection.Rtl) size.width + 8.dp.toPx() else -8.dp.toPx()
+    drawLine(color, Offset(x, 4.dp.toPx()), Offset(x, size.height - 4.dp.toPx()), strokeWidth = 2.dp.toPx())
+}
+
+/**
+ * A tap, and only a tap: released before the long-press timeout without moving. A long press goes on to select
+ * text as usual, and a tap that only clears a selection ([enabled] false) opens nothing.
+ */
+private fun Modifier.quickTap(enabled: () -> Boolean, onTap: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        val wasEnabled = enabled()
+        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+        if (up != null && wasEnabled) onTap()
     }
 }

@@ -46,6 +46,7 @@ import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.ZmanimTimeOption
 import com.noamtu.jewishday.data.AppThemeOption
+import com.noamtu.jewishday.feature.commentary.LearningTextsCard
 import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.label
 import com.noamtu.jewishday.ui.components.InfoCard
@@ -251,6 +252,12 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+            item {
+                SettingsSectionTitle(text = stringResource(R.string.settings_learning_texts))
+            }
+            item {
+                LearningTextsCard()
             }
         }
     }

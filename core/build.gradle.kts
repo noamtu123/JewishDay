@@ -42,5 +42,7 @@ dependencies {
 tasks.test {
     val texts = layout.projectDirectory.dir("../app/src/main/assets/texts")
     inputs.dir(texts).withPropertyName("learningTexts").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(layout.projectDirectory.file("../app/src/main/assets/commentary-packs.tsv"))
+        .withPropertyName("commentaryManifest").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("learningTexts", texts.asFile.parentFile.absolutePath)
 }

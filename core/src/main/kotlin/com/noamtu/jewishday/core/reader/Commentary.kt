@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.noamtu.jewishday.core.reader
+
+import androidx.compose.runtime.Immutable
+
+// Commentary, downloaded one pack per commentary per corpus (tools/learning-texts/commentary.py). A pack holds, per
+// base book, <book>.txt (a comment a line) and <book>.idx ("address first count": the base segment and its comments'
+// lines). Comments are found by the base segment's address, the same one the reader gives each segment.
+
+/** The bodies of text commentary is written on, each with its own address scheme. */
+public enum class CommentaryCorpus(public val id: String) {
+    Bavli("bavli"),
+    Yerushalmi("yerushalmi"),
+    Mishnah("mishnah"),
+    Rambam("rambam"),
+    Tanakh("tanakh"),
+    ;
+
+    public companion object {
+        public fun fromId(id: String): CommentaryCorpus? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** Where a base segment's commentary is filed: the corpus, the book (as its files are named), the address. */
+@Immutable
+public data class CommentaryRef(val corpus: CommentaryCorpus, val book: String, val address: String)
+
+/** One downloadable pack, as the manifest lists it. */
+@Immutable
+public data class CommentaryPack(
+    val id: String,
+    val corpus: CommentaryCorpus,
+    val nameEn: String,
+    val nameHe: String,
+    val licence: String,
+    val licenceUrl: String,
+    val nonCommercial: Boolean,
+    val file: String,
+    val bytes: Long,
+    val unpackedBytes: Long,
+    val sha256: String,
+    val books: Int,
+    val credit: String,
+)
+
+/** Every pack, and where they are published. */
+@Immutable
+public data class CommentaryManifest(val baseUrl: String, val packs: List<CommentaryPack>) {
+    public fun pack(id: String): CommentaryPack? = packs.firstOrNull { it.id == id }
+
+    public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> = packs.filter { it.corpus == corpus }
+
+    public companion object {
+        private const val Columns = 13
+
+        /** Reads commentary-packs.tsv. */
+        public fun parse(text: String): CommentaryManifest {
+            var baseUrl = ""
+            val packs = mutableListOf<CommentaryPack>()
+            text.lineSequence().filter(String::isNotBlank).forEach { line ->
+                val fields = line.split('\t')
+                when {
+                    line.startsWith("#base\t") -> baseUrl = fields[1]
+                    line.startsWith("#") -> Unit
+                    else -> {
+                        require(fields.size == Columns) { "A manifest row has ${fields.size} fields: $line" }
+                        packs += CommentaryPack(
+                            id = fields[0],
+                            corpus = requireNotNull(CommentaryCorpus.fromId(fields[1])) { "Unknown corpus ${fields[1]}" },
+                            nameEn = fields[2],
+                            nameHe = fields[3],
+                            licence = fields[4],
+                            licenceUrl = fields[5],
+                            nonCommercial = fields[6] == "true",
+                            file = fields[7],
+                            bytes = fields[8].toLong(),
+                            unpackedBytes = fields[9].toLong(),
+                            sha256 = fields[10],
+                            books = fields[11].toInt(),
+                            credit = fields[12],
+                        )
+                    }
+                }
+            }
+            return CommentaryManifest(baseUrl, packs)
+        }
+    }
+}
+
+/** One book's comment index: for each base address, its comments' first line and how many there are. */
+public class CommentaryIndex private constructor(private val entries: Map<String, IntRange>) {
+    /** The lines of [address]'s comments, or null if it has none. */
+    public fun lines(address: String): IntRange? = entries[address]
+
+    /** Every address with comments. */
+    public val addresses: Set<String> get() = entries.keys
+
+    public companion object {
+        public fun parse(index: String): CommentaryIndex = CommentaryIndex(
+            index.lineSequence().filter(String::isNotBlank).associate { line ->
+                val (address, first, count) = line.split('\t')
+                address to (first.toInt() until first.toInt() + count.toInt())
+            },
+        )
+    }
+}
+
+/** A pack's book, read and indexed. */
+public class CommentaryBook(public val lines: List<String>, public val index: CommentaryIndex) {
+    public fun comments(address: String): List<String> = index.lines(address)?.map { lines[it] }.orEmpty()
+}
+
+/**
+ * Reads installed packs through a [TextStore] rooted where packs are unpacked ("<pack>/<book>.txt"), keeping the
+ * last few books it read.
+ */
+public class CommentaryLibrary(private val store: TextStore) {
+    private val cache = object : LinkedHashMap<Pair<String, String>, CommentaryBook>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, String>, CommentaryBook>): Boolean = size > 6
+    }
+
+    /** [book] of the pack [packId], or null if the pack does not cover it (or is not installed). */
+    @Synchronized
+    public fun book(packId: String, book: String): CommentaryBook? {
+        cache[packId to book]?.let { return it }
+        val text = store.read("$packId/$book.txt") ?: return null
+        val index = store.read("$packId/$book.idx") ?: return null
+        return CommentaryBook(text.removeSuffix("\n").split('\n'), CommentaryIndex.parse(index)).also { cache[packId to book] = it }
+    }
+
+    /** [packId]'s comments on [ref]'s segment. */
+    public fun comments(packId: String, ref: CommentaryRef): List<String> = book(packId, ref.book)?.comments(ref.address).orEmpty()
+
+    /** Forgets what it read of [packId] (it was removed or replaced). */
+    @Synchronized
+    public fun forget(packId: String) {
+        cache.keys.removeAll { it.first == packId }
+    }
+}
+
+/** The corpus whose commentary a bundled book takes, if any. */
+internal fun TextCollection.commentaryCorpus(): CommentaryCorpus? = when (this) {
+    TextCollection.Bavli -> CommentaryCorpus.Bavli
+    TextCollection.Yerushalmi -> CommentaryCorpus.Yerushalmi
+    TextCollection.Mishnah -> CommentaryCorpus.Mishnah
+    TextCollection.Rambam -> CommentaryCorpus.Rambam
+    TextCollection.Tanakh -> CommentaryCorpus.Tanakh
+    TextCollection.Kitzur, TextCollection.ShemiratHaLashon -> null
+}

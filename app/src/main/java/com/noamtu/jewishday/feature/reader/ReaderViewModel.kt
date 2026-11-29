@@ -9,9 +9,14 @@ import androidx.lifecycle.viewModelScope
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
+import com.noamtu.jewishday.core.reader.CommentaryPack
+import com.noamtu.jewishday.core.reader.CommentaryRef
+import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReaderPortion
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.readingPlan
+import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
+import com.noamtu.jewishday.feature.commentary.PackState
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.title
@@ -23,8 +28,12 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,6 +46,14 @@ object ReaderRoute {
 
     fun of(track: OfflineLearningTrack, date: LocalDate): String = "reader/${track.type.storageValue}/$date"
 }
+
+/** One commentary in the sheet: the pack, where it stands, and (once on the phone) its comments on the line. */
+@Immutable
+data class SheetSource(val pack: CommentaryPack, val state: PackState, val comments: List<String>)
+
+/** The sheet of a tapped line: the line, and each commentary that could speak to it. */
+@Immutable
+data class CommentarySheet(val line: ReaderBlock.Segment, val sources: List<SheetSource>)
 
 /** Whether the day's text is still being read, is there, or is missing from the bundle. */
 enum class ReaderLoad { Loading, Ready, Missing }
@@ -66,6 +83,7 @@ class ReaderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val library: TextLibrary,
     private val preferences: ReaderPreferences,
+    private val packs: CommentaryPackStore,
     clock: Clock,
 ) : ViewModel() {
     private val track: OfflineLearningTrack = savedStateHandle.get<String>(ReaderRoute.TrackArg)
@@ -81,6 +99,41 @@ class ReaderViewModel @Inject constructor(
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     private var loading: Job? = null
+
+    /** The lines of this portion that have commentary in a pack on the phone: they carry a quiet mark. */
+    val commented: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, packStates ->
+        val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Segment)?.commentary }
+        val installed = packs.manifest.packs.filter { packStates[it.id] == PackState.Installed }
+        refs.filterTo(mutableSetOf()) { ref ->
+            installed.any { pack -> pack.corpus == ref.corpus && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null }
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    private val openLine = MutableStateFlow<ReaderBlock.Segment?>(null)
+
+    /** The commentary sheet of the line tapped, or null when none is open. */
+    val commentary: StateFlow<CommentarySheet?> = combine(openLine, packs.states) { line, packStates ->
+        val ref = line?.commentary ?: return@combine null
+        CommentarySheet(
+            line = line,
+            sources = packs.manifest.packsFor(ref.corpus).map { pack ->
+                val packState = packStates[pack.id] ?: PackState.NotInstalled
+                SheetSource(pack, packState, if (packState == PackState.Installed) packs.library.comments(pack.id, ref) else emptyList())
+            },
+        )
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun openCommentary(line: ReaderBlock.Segment) {
+        if (line.commentary != null) openLine.value = line
+    }
+
+    fun closeCommentary() {
+        openLine.value = null
+    }
+
+    fun downloadPack(id: String) = packs.download(id)
+
+    fun cancelPack(id: String) = packs.cancel(id)
 
     init {
         load(_state.value.date)

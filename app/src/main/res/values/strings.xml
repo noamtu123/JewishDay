@@ -732,4 +732,103 @@
     <string name="reader_note_kitzur_klalim">Today the Kitzur Yomi calendar has “כללים” (Klalim), on the day between finishing the book and starting the cycle again. It is not one of the Kitzur\'s 221 simanim, and the free edition the app carries does not include it.</string>
     <!-- Reader note on the days of a leap year's Adar II, when the Kitzur Yomi calendar offers two tracks. -->
     <string name="reader_note_kitzur_adar_ii">In a leap year\'s Adar II the calendar reads Hilchot Shmita and Terumot, an appendix printed at the back of the Blum edition, which the free edition the app carries does not include. Shown here is the calendar\'s other track for these days: a review of the laws of brachot and tefillah.</string>
+    <!-- ==== Learning texts (downloadable commentary) ==== -->
+    <!-- Settings section heading: the commentaries the reader can download. -->
+    <string name="settings_learning_texts">Learning texts</string>
+    <!-- Under the Learning texts heading: what the downloads are. -->
+    <string name="settings_learning_texts_description">Commentaries for the reader, downloaded one at a time. Once downloaded, each works offline.</string>
+    <!-- Learning texts: how much storage the downloaded commentaries take. %1$s: a size, e.g. "12 MB". -->
+    <string name="learning_texts_used">Space used: %1$s</string>
+    <!-- Learning texts: a pack's size and licence under its name. %1$s: size, e.g. "5.3 MB"; %2$s: licence, e.g. "Public domain". -->
+    <string name="learning_texts_details">%1$s · %2$s</string>
+    <!-- Learning texts: said of a pack whose licence forbids commercial use. %1$s: the licence, e.g. "CC BY-NC 4.0". -->
+    <string name="learning_texts_non_commercial">Licensed %1$s: for non-commercial use only.</string>
+    <!-- Learning texts button: download a pack. -->
+    <string name="learning_texts_download">Download</string>
+    <!-- Learning texts button: stop a download. -->
+    <string name="learning_texts_cancel">Cancel</string>
+    <!-- Learning texts button: delete a downloaded pack. -->
+    <string name="learning_texts_remove">Remove</string>
+    <!-- Learning texts: a download under way. %1$d: percent done. -->
+    <string name="learning_texts_downloading">Downloading… %1$d%%</string>
+    <!-- Learning texts: a download being checked and unpacked. -->
+    <string name="learning_texts_installing">Installing…</string>
+    <!-- Learning texts: a pack that is downloaded and ready. -->
+    <string name="learning_texts_installed">Downloaded</string>
+    <!-- Learning texts: a download that failed for lack of a connection. -->
+    <string name="learning_texts_failed_network">The download failed. Check the connection and try again.</string>
+    <!-- Learning texts: a download whose file did not match (corrupted on the way). -->
+    <string name="learning_texts_failed_checksum">The downloaded file was damaged. Try again.</string>
+    <!-- Learning texts: a download that could not be stored (the phone may be full). -->
+    <string name="learning_texts_failed_storage">The download could not be saved. Check that the phone has free space.</string>
+    <!-- Heading of the commentary sheet that opens when a line of the reader is tapped. -->
+    <string name="reader_commentary">Commentary</string>
+    <!-- What tapping a line of the reader does. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_commentary_open">show its commentary</string>
+    <!-- Commentary sheet button for a commentary not downloaded yet. %1$s: its name, e.g. "Rashi"; %2$s: its size, e.g. "5.3 MB". -->
+    <string name="reader_commentary_download">Download %1$s · %2$s</string>
+    <!-- Commentary sheet: a downloaded commentary with nothing on this line. %1$s: its name, e.g. "Rashi". -->
+    <string name="reader_commentary_none">%1$s has nothing on this line.</string>
+    <!-- Commentary sheet: the line has no commentary in any downloadable pack. -->
+    <string name="reader_commentary_unavailable">There is no commentary to download for this text.</string>
+    <!-- About: heading of the credits for the downloadable commentaries. -->
+    <string name="about_commentary_title">Commentaries (downloaded separately)</string>
+    <!-- About: one commentary's credit. %1$s: its name; %2$s: its edition and source; %3$s: its licence. -->
+    <string name="about_commentary_credit">%1$s: %2$s %3$s.</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_bavli">Talmud Bavli</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_yerushalmi">Talmud Yerushalmi</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_mishnah">Mishnah</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_rambam">Mishneh Torah</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_tanakh">Tanakh</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_bavli_rashi">Rashi</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_bavli_tosafot">Tosafot</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_bavli_steinsaltz">Steinsaltz</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_yerushalmi_penei_moshe">Penei Moshe</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_yerushalmi_korban_haedah">Korban HaEdah</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_yerushalmi_sheyarei_korban">Sheyarei Korban</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_yerushalmi_mareh_hapanim">Mareh HaPanim</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_yerushalmi_ohr_layesharim">Ohr LaYesharim</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_mishnah_bartenura">Bartenura</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_mishnah_tosafot_yom_tov">Tosafot Yom Tov</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_mishnah_mishnat_eretz_yisrael">Mishnat Eretz Yisrael</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_mishnah_shinan_avot">A New Israeli Commentary on Avot</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_kessef_mishneh">Kessef Mishneh</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_maggid_mishneh">Maggid Mishneh</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_lechem_mishneh">Lechem Mishneh</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_raavad">Hasagot HaRaavad</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_migdal_oz">Migdal Oz</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_mishneh_lamelech">Mishneh LaMelech</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_tanakh_rashi">Rashi</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_tanakh_metzudat_david">Metzudat David</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_tanakh_metzudat_zion">Metzudat Zion</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_tanakh_miqra_mevoar">Miqra Mevoar</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_tanakh_gordon">Gordon\'s commentary</string>
 </resources>

@@ -37,7 +37,8 @@ public enum class TextCollection(internal val directory: String) {
 /** One book of a [collection]: [name] is the app's own name for it (a tractate, a sefer, a book of Nach). */
 @Immutable
 public data class TextBook(val collection: TextCollection, val name: String) {
-    private val assetName: String get() = name.replace(" ", "_").replace("'", "")
+    /** The name its files go by, here and in commentary packs. */
+    public val assetName: String get() = name.replace(" ", "_").replace("'", "")
 
     /** The book's text, relative to the assets root. */
     public val textPath: String get() = "texts/${collection.directory}/$assetName.txt"

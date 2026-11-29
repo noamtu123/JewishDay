@@ -44,7 +44,14 @@ public sealed interface ReaderBlock {
      * One segment's text (a line of the book, with <b>…</b> where the edition bolds), and its [address]
      * in [book] — what commentary will hang on.
      */
-    public data class Segment(val book: TextBook, val address: String, val text: String, val note: Boolean = false) : ReaderBlock
+    public data class Segment(
+        val book: TextBook,
+        val address: String,
+        val text: String,
+        val note: Boolean = false,
+        // Where its commentary is filed, for a book that has commentary.
+        val commentary: CommentaryRef? = null,
+    ) : ReaderBlock
 
     /** The reading finishes a tractate, a book or a whole cycle, here. */
     public data class Finished(val completion: Completion) : ReaderBlock
@@ -135,7 +142,9 @@ public class TextLibrary(private val store: TextStore) {
             if (page != null && showPages) add(ReaderBlock.Heading(TextHeading.Page(page.page)))
             val text = loaded.lines[line]
             val note = index.isNote(line)
-            if (text.isNotBlank() && (withNotes || !note)) add(ReaderBlock.Segment(book, index.address(line), text, note))
+            if (text.isNotBlank() && (withNotes || !note)) {
+                add(ReaderBlock.Segment(book, index.address(line), text, note, commentaryRef(book, index, line)))
+            }
         }
     }
 }
@@ -156,4 +165,11 @@ private val CycleEnds: Map<OfflineLearningTrack, String> by lazy {
         OfflineLearningTrack.TehillimYomi to "Psalms",
         OfflineLearningTrack.TanakhYomi to "II Chronicles",
     )
+}
+
+// Bavli Shekalim is the Yerushalmi's text: its commentary is the Yerushalmi's, at the line's Yerushalmi address.
+internal fun commentaryRef(book: TextBook, index: TextIndex, line: Int): CommentaryRef? {
+    index.originAddress(line)?.let { return CommentaryRef(CommentaryCorpus.Yerushalmi, book.assetName, it) }
+    val corpus = book.collection.commentaryCorpus() ?: return null
+    return CommentaryRef(corpus, book.assetName, index.address(line))
 }

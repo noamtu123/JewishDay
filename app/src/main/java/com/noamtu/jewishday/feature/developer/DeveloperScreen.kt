@@ -289,6 +289,10 @@ fun DeveloperScreen(
             }
 
             item {
+                CommentaryDeveloperCard()
+            }
+
+            item {
                 InfoCard(modifier = Modifier.fillMaxWidth()) {
                     SectionTitle("Diagnostics")
                     SwitchRow(

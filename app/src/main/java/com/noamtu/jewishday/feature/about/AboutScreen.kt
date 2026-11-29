@@ -26,7 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.feature.commentary.LearningTextsViewModel
+import com.noamtu.jewishday.feature.commentary.nameText
 import com.noamtu.jewishday.i18n.ProvideLanguage
+import com.noamtu.jewishday.i18n.resolve
+import com.noamtu.jewishday.i18n.uiText
+import com.noamtu.jewishday.i18n.verbatim
 import com.noamtu.jewishday.ui.components.InfoCard
 import com.noamtu.jewishday.ui.components.ScreenPaddingValues
 import com.noamtu.jewishday.ui.components.ScreenSurface
@@ -104,6 +109,9 @@ fun AboutScreen(
             }
             item {
                 TextCreditsCard(onOpen = uriHandler::openUri)
+            }
+            item {
+                CommentaryCreditsCard()
             }
             if (developerModeUnlocked) {
                 item {
@@ -247,6 +255,27 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             value = "toratemetfreeware.com",
             onClick = { onOpen(ToratEmetTermsUrl) },
         )
+    }
+}
+
+/** Who each downloadable commentary is by, the edition it comes in, and its licence, whether downloaded or not. */
+@Composable
+private fun CommentaryCreditsCard(viewModel: LearningTextsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    InfoCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.about_commentary_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        state.rows.forEach { row ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = uiText(R.string.about_commentary_credit, row.pack.nameText, verbatim(row.pack.credit), verbatim(row.pack.licence)).resolve(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -12,6 +12,7 @@ Every book becomes two files:
                 C <line>                   <line> continues the segment above it (a segment cut at a page)
                 N <line>                   <line> is a footnote to the segment above it (Shemirat HaLashon)
                 H <line> <name>            the perek named <name> starts at <line>
+                O <line> <address>         <line>'s segment is <address> in the Yerushalmi (Bavli Shekalim)
 A segment's address is its section's key, a colon and its number in the section ("2a:5", "3:12"; just "84"
 in a book with a single unnamed section), the way Sefaria numbers it, so commentary can be attached later.
 Lines are 0-based. An empty line is a segment the edition leaves empty, kept so the numbering holds.
@@ -375,6 +376,8 @@ def shekalim_bavli_book(data, index):
                     if cut > start:
                         if not book.index:
                             raise SystemExit("Shekalim: text before 2a")
+                        # Its address in the Yerushalmi too, where the Yerushalmi's commentaries file it.
+                        book.index.append(["O", str(len(book.lines)), f"{chapter}:{halacha}:{number}"])
                         book.line(finish(" ".join(words[start:cut])), continues=not first_piece)
                         first_piece = False
                     if amud_key is not None:

@@ -43,3 +43,47 @@ starting at 4:6 as Sefaria's Mechon-Mamre Yerushalmi marks it.
 The Kitzur's 15 Elul "Klalim" and its leap-year Adar II Hilchot Shmita v'Terumot (the "הלכות תלויות בארץ" at
 the back of the Blum edition) have no free text; the reader opens on those days with a note, and in Adar II
 shows the review of the laws of brachot that the calendar offers beside it.
+
+## Commentary packs
+
+Commentaries are not bundled: the reader downloads them one pack per commentary per corpus (Rashi on the Bavli,
+Penei Moshe on the Yerushalmi, …). `commentary.py` builds them from the Sefaria export, pinned in
+`commentary.lock.tsv` like the base texts:
+
+```
+python3 -I tools/learning-texts/commentary.py         # build/commentary-packs/<pack>.zip (not committed)
+python3 -I tools/learning-texts/commentary.py lock    # re-pin to the current files, then build
+```
+
+Each zip holds, per base book, `<book>.txt` (one comment per line, the dibbur hamatchil bold) and `<book>.idx`
+(`address first count`: the base segment, numbered as the reader numbers it, and its comments' lines), plus
+`pack.txt` with the pack's id. The build is deterministic (fixed timestamps, sorted entries), so a rebuild from the
+same lock gives byte-identical zips. It writes, and these are committed:
+
+- `app/src/main/assets/commentary-packs.tsv`: the manifest the app reads (id, names, licence, size, SHA-256, …).
+- `tools/learning-texts/commentary-alignment.md`: how many of each pack's comments land on a segment of the
+  bundled base text, the volumes left out for their licence field, and the first misses.
+
+### Publishing (the owner runs this; nothing is uploaded by the build)
+
+The manifest points at the GitHub release `texts-1`. After building, from the repository root:
+
+```
+gh release create texts-1 build/commentary-packs/*.zip --repo noamtu123/JewishDay \
+  --title "Learning texts 1" --notes "Commentary packs for the in-app reader (see tools/learning-texts/README.md)." \
+  --latest=false
+```
+
+The release has no APK, so the app's update check ignores it, and `--latest=false` keeps GitHub's "Latest" badge on
+the app's own release. A changed pack set is published as a new tag (`texts-2`, …): change `RELEASE_TAG` in
+`commentary.py`, rebuild, commit the manifest, and create that release; old releases stay for older app versions.
+
+### Testing before publishing
+
+In the hidden developer tools (tap the version in About seven times), "Commentary packs" offers:
+
+- **Install a pack from a file**: pick a zip from `build/commentary-packs/` copied to the phone. It is installed only
+  if its SHA-256 is the manifest's, exactly as a download would be.
+- **Download from**: an https folder URL to fetch the packs from instead of the release, e.g. a draft or test release
+  of your own (`https://github.com/<you>/<repo>/releases/download/<tag>/`). Android refuses plain http, so for files on
+  the computer use the option above.
