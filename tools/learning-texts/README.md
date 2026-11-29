@@ -131,5 +131,8 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
      linked comments, it finds the linked segment at least 95% of the time.
 - **Taken or not.** A work is made a pack when at least 90% of its comments are placed. The alignment report lists
   each pack's share by each way, and every work left out with the reason.
-- **Torah.** The reader has no Torah yet. A Torah commentary's books are placed on the Torah's own text and kept in
-  its pack (`Genesis.txt`, …), ready for when it does; the report counts them.
+- **Torah.** The reader has no Torah yet. A commentary's Torah books are placed on the Torah's own text and kept in
+  its pack (`Genesis.txt`, …), ready for when it does. A work only on the Torah is built into
+  `build/commentary-packs/torah-only/` and left out of the manifest until then; the report marks those packs.
+- **Publishing.** Upload the zips in `build/commentary-packs/` itself (each one the manifest names), never
+  `torah-only/`.
