@@ -11,6 +11,7 @@ Building places every comment on a segment of the base text (placement.py) and m
 least MIN_PLACED of its comments are placed; the rest are reported with the reason.
 """
 
+import bisect
 import collections
 import concurrent.futures
 import functools
@@ -34,6 +35,15 @@ TORAH_VERSION = "Miqra according to the Masorah"
 SCHEMA = "schema|"
 
 MIN_PLACED = 0.90
+
+# A Bavli work keyed by daf that places under MIN_PLACED of its comments on their lines: the rest are filed under
+# the amud itself (the address "12b"), which the reader shows below a line's own comments, when the work's dafs
+# are the Gemara's own (its linked comments' links are on the amud it files them under, AMUD_AGREEMENT of the time
+# and at least AMUD_TRIALS of them), and it is made a pack if then AMUD_MIN of its comments are placed one way or
+# the other.
+AMUD_AGREEMENT = 0.98
+AMUD_TRIALS = 50
+AMUD_MIN = 0.98
 
 # Works that quote Rashi and Tosafot as often as the Gemara: their comments are also matched with Rashi's and
 # Tosafot's headwords on the daf (placement.glossed_place), read from the Rashi and Tosafot packs.
@@ -295,6 +305,49 @@ def link_names(rows):
     return wanted
 
 
+def trusted_check(check, fallback=None):
+    """Whether a work's (or a book's) dafs are the Gemara's own: enough linked comments, nearly all on their amud."""
+    if check[1] >= AMUD_TRIALS:
+        return check[0] >= AMUD_AGREEMENT * check[1]
+    return fallback if fallback is not None else False
+
+
+def amud_fallback(sequences, work_check, neighbours):
+    """
+    The amud each comment no line holds belongs to, where that is sure: [(book, amud, text, row)].
+      - By its own address, in a book whose linked comments are on the amud they are filed under AMUD_AGREEMENT of
+        the time (or, with too few links to tell, in a work whose are).
+      - Else by its neighbours: between two comments a line placement puts on one amud, it is on that amud too.
+        Used only if, tried on the comments placed on a line, that gives their amud AMUD_AGREEMENT of the time
+        ([neighbours] is set to [right, tried]).
+    """
+    work_trusted = trusted_check(work_check)
+    for sequence, _ in sequences:
+        lines = [i for i, entry in enumerate(sequence) if entry[0]]
+        for k in range(1, len(lines) - 1):
+            before, here, after = (sequence[lines[j]][0] for j in (k - 1, k, k + 1))
+            if before == after:
+                neighbours[1] += 1
+                neighbours[0] += here == before
+    by_neighbours = neighbours[1] >= AMUD_TRIALS and neighbours[0] >= AMUD_AGREEMENT * neighbours[1]
+    filed = []
+    for sequence, title_check in sequences:
+        own_trusted = trusted_check(title_check, work_trusted)
+        lines = [i for i, entry in enumerate(sequence) if entry[0]]
+        for i, (line, text, own, row) in enumerate(sequence):
+            if line:
+                continue
+            if own and own_trusted:
+                filed.append((own[0], own[1], text, row))
+                continue
+            if by_neighbours:
+                k = bisect.bisect(lines, i)
+                if 0 < k < len(lines) and sequence[lines[k - 1]][0] == sequence[lines[k]][0]:
+                    book, amud = sequence[lines[k]][0]
+                    filed.append((book, amud, text, row))
+    return filed
+
+
 def build_work(work, rows, base, links, clean, gloss=None):
     """
     The pack's files ({name: bytes}) and its report: {"comments", "placed", "how": Counter, "books", "licences":
@@ -306,6 +359,8 @@ def build_work(work, rows, base, links, clean, gloss=None):
     placed = collections.defaultdict(lambda: collections.defaultdict(list))  # book -> address -> comments
     versions, used_schemas, licences, non_commercial, no_base, unlinked = [], [], {}, False, set(), set()
     dh = [0, 0]
+    amud_check = [0, 0]  # linked comments of daf-keyed nodes whose link is on their own amud, of how many
+    sequences = []  # per book of the work: [(amud a line placement puts it on or None, text, own amud or None, row)]
     for row in titles:
         version = json.loads(read_checked(row))
         schema = json.loads(read_checked(schemas[row[1]]))
@@ -319,6 +374,8 @@ def build_work(work, rows, base, links, clean, gloss=None):
         dh[0] += report["dh_right"]
         dh[1] += report["dh_tried"]
         books = set()
+        sequence, title_check = [], [0, 0]
+        sequences.append((sequence, title_check))
         for comment in comments:
             if comment.how == "heading":
                 continue
@@ -330,6 +387,21 @@ def build_work(work, rows, base, links, clean, gloss=None):
             if comment.how:
                 placed[comment.book][comment.address].append(text)
                 books.add(comment.book)
+            if work["corpus"] != "bavli":
+                continue
+            node, path = comment.node
+            own = None
+            if placement.section_keyed("bavli", node) and comment.parts:
+                own = comment.parts[0]
+                if comment.how == "link":
+                    for check in (amud_check, title_check):
+                        check[1] += 1
+                        check[0] += placement.section_of("bavli", comment.address) == own
+                book = placement.node_book(base, path, base_titles)
+                if not (book and any(placement.section_of("bavli", a) == own for a in book[1])):
+                    own = None
+            line = (comment.book, placement.section_of("bavli", comment.address)) if comment.how else None
+            sequence.append((line, text, (placement.node_book(base, path, base_titles)[0], own) if own else None, row))
         if not books and comments:
             # Nothing placed: either it is on a text the reader lacks, or it is keyed its own way, unlinked.
             known = [t for t in base_titles if base.linked_book(t) or base.book(t)]
@@ -342,10 +414,28 @@ def build_work(work, rows, base, links, clean, gloss=None):
             non_commercial |= licence[2]
     total = sum(how.values())
     share = (total - how["unplaced"]) / total if total else 0
+    by_amud = False
+    neighbours = [0, 0]
+    if share < MIN_PLACED and work["corpus"] == "bavli":
+        by_amud = True
+        filed = amud_fallback(sequences, amud_check, neighbours)
+        for book, amud, text, row in filed:
+            placed[book][amud].append(text)
+            how["amud"] += 1
+            how["unplaced"] -= 1
+            if book.replace("_", " ") not in licences:
+                licence = licence_of(json.loads(read_checked(row)))
+                licences[book.replace("_", " ")] = licence[1]
+                non_commercial |= licence[2]
+        share = (total - how["unplaced"]) / total
+        by_amud = bool(filed)
     files = {"pack.txt": f"{work['id']}\n".encode()}
     order = {name: list(segments) for name, segments in ((b[0], b[1]) for b in base.books.values())}
     for book in sorted(placed):
         sequence = {address: i for i, address in enumerate(order.get(book, []))}
+        # An amud's own entry ("12b") goes just before its first line.
+        for i, address in reversed(list(enumerate(order.get(book, [])))):
+            sequence[placement.section_of("bavli", address) if ":" in address else address + "#"] = i - 0.5
         lines, index = [], []
         for address in sorted(placed[book], key=lambda a: sequence.get(a, len(sequence))):
             index.append(f"{address}\t{len(lines)}\t{len(placed[book][address])}")
@@ -361,10 +451,15 @@ def build_work(work, rows, base, links, clean, gloss=None):
             excluded = f"comments on {', '.join(sorted(no_base))}, which the reader does not have"
         else:
             excluded = "no comments"
-    elif share < MIN_PLACED:
+    elif by_amud and share < AMUD_MIN:
+        excluded = (f"places only {share:.1%} of its comments even on their amud ({how['amud'] / total:.1%} of them "
+                    "on the amud alone)")
+    elif share < MIN_PLACED and not by_amud:
         excluded = f"places only {share:.1%} of its comments"
+        if work["corpus"] == "bavli":
+            excluded += ", and none of the rest can be filed under its amud for sure"
     credit, credit_he = credits(used_schemas, versions) if versions else ("", "")
     return files, {"comments": total, "placed": share, "how": how, "books": len(placed), "licences": licences,
                    "non_commercial": non_commercial, "credit": credit, "credit_he": credit_he, "excluded": excluded,
-                   "dh": dh, "torah_only": bool(placed) and all(book in TORAH for book in placed),
+                   "dh": dh, "by_amud": by_amud, "amud_check": amud_check, "neighbours": neighbours, "torah_only": bool(placed) and all(book in TORAH for book in placed),
                    "torah": sum(1 for book in placed if book in TORAH)}

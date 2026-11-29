@@ -134,8 +134,14 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
      headwords on the daf, read from those packs: only with the one a comment names ("רש״י ד״ה", "תוס׳"), else with
      all three. Abbreviations (דר״ע for דרבי עקיבא) and plene spelling are allowed for, and each source is kept in
      order only among comments on that source, since these works go through a daf's Gemara, Rashi and Tosafot in turn.
-     The same 95% check decides whether it is used. In this round it still leaves each of the five at 82–87%, below 90%.
-- **Taken or not.** A work is made a pack when at least 90% of its comments are placed. The alignment report lists
+     The same 95% check decides whether it is used.
+- **On the amud.** A Bavli work that places under 90% of its comments on a line files the rest under their amud
+  (the address `12b` in its `.idx`), which the reader shows below a line's own comments, under "On this amud", on
+  every line of that amud. Only where the amud is sure: by the comment's own daf in a tractate whose linked comments
+  are on the amud they are filed under 98% of the time (at least 50 of them), else by its neighbours, a comment
+  between two that lines place on one amud being on that amud, used only if that rule gives the right amud for
+  98% of the comments lines place. Such a work is a pack when 98% of its comments are placed on a line or an amud.
+- **Taken or not.** A work is made a pack when at least 90% of its comments are placed (on a line, or as above). The alignment report lists
   each pack's share by each way, and every work left out with the reason.
 - **Torah.** The reader has no Torah yet. A commentary's Torah books are placed on the Torah's own text and kept in
   its pack (`Genesis.txt`, …), ready for when it does. A work only on the Torah is built into

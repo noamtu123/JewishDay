@@ -713,8 +713,8 @@ def write_works_report(out, work_rows, report, left_out):
               "links, or by its headword (placement.py); a work goes in when at least "
               f"{works.MIN_PLACED:.0%} of its comments are placed. Torah books are placed on the Torah's text, which the "
               "reader does not have yet.\n\n")
-    out.write("| Pack | Books | Torah books | Comments | Placed | By address | By link | By headword | Headword check | Size |\n"
-              "|---|---|---|---|---|---|---|---|---|---|\n")
+    out.write("| Pack | Books | Torah books | Comments | Placed | By address | By link | By headword | On the amud | Headword check | Size |\n"
+              "|---|---|---|---|---|---|---|---|---|---|---|\n")
     for pack_id, totals, size in report:
         how, n = totals["how"], totals["comments"] or 1
         if totals.get("torah_only_pack"):
@@ -722,7 +722,7 @@ def write_works_report(out, work_rows, report, left_out):
         right, tried = totals["dh"]
         check = f"{right / tried:.1%} of {tried}" if tried else "–"
         out.write(f"| {pack_id} | {totals['books']} | {totals['torah']} | {totals['comments']} | {totals['placed']:.2%} | "
-                  f"{how['address'] / n:.1%} | {how['link'] / n:.1%} | {how['headword'] / n:.1%} | {check} | "
+                  f"{how['address'] / n:.1%} | {how['link'] / n:.1%} | {how['headword'] / n:.1%} | {how['amud'] / n:.1%} | {check} | "
                   f"{size / 1e6:.2f} MB |\n")
     out.write("\nWorks left out:\n\n")
     for pack_id, name, corpus, reason in left_out:
