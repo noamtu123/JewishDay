@@ -50,5 +50,6 @@ public class EnglishLanguageFormatter : LanguageFormatter {
         is CalendarText.KitzurShulchanAruch -> kitzurShulchanAruch(text.date)?.english().orEmpty()
         is CalendarText.ReaderHeading -> englishReaderHeading(text.heading)
         is CalendarText.CommentaryCredit -> text.pack.credit
+        is CalendarText.CommentaryName -> text.pack.nameEn
     }
 }

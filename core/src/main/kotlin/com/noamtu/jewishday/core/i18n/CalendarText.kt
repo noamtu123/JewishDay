@@ -69,6 +69,9 @@ public sealed interface CalendarText {
 
     /** A commentary pack's credit (its author and edition), as the manifest words it for this language. */
     public data class CommentaryCredit(val pack: CommentaryPack) : CalendarText
+
+    /** A commentary pack's name, as the manifest gives it in this language. */
+    public data class CommentaryName(val pack: CommentaryPack) : CalendarText
 }
 
 /** The calendar of the month a Rosh Chodesh on [date] begins: the 30th belongs to the next month. */

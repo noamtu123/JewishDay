@@ -37,12 +37,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** Where one pack stands on this phone. */
 @Immutable
 sealed interface PackState {
     data object NotInstalled : PackState
+
+    /** Asked for, waiting for one of the downloads ahead of it to finish. */
+    data object Queued : PackState
 
     /** [received] of [total] bytes so far. */
     data class Downloading(val received: Long, val total: Long) : PackState {
@@ -173,6 +178,9 @@ class CommentaryPackStore(
 
     private val jobs = mutableMapOf<String, Job>()
 
+    // A whole group asked for at once goes a few at a time, not all together.
+    private val slots = Semaphore(MaxDownloads)
+
     init {
         scope.launch(io) {
             // Unpacking a process death cut short leaves a folder; a download, the file it got so far, which is kept
@@ -191,21 +199,25 @@ class CommentaryPackStore(
     private fun initialState(pack: CommentaryPack): PackState =
         if (File(File(root, pack.id), CompleteMarker).isFile) PackState.Installed else PackState.NotInstalled
 
+    /** Downloads a pack; it waits its turn when [MaxDownloads] are already under way. */
     fun download(id: String) {
         val pack = manifest.pack(id) ?: return
         if (jobs[id]?.isActive == true || states.value[id] == PackState.Installed) return
         val file = File(root, partialName(pack))
-        set(id, PackState.Downloading(if (file.isFile) file.length() else 0, pack.bytes))
+        set(id, PackState.Queued)
         jobs[id] = scope.launch(io) {
             try {
-                root.mkdirs()
-                val job = coroutineContext[Job]
-                downloader.download(baseUrl() + pack.file, file, { received -> set(id, PackState.Downloading(received, pack.bytes)) }) {
-                    job?.isActive != false
+                slots.withPermit {
+                    set(id, PackState.Downloading(if (file.isFile) file.length() else 0, pack.bytes))
+                    root.mkdirs()
+                    val job = coroutineContext[Job]
+                    downloader.download(baseUrl() + pack.file, file, { received -> set(id, PackState.Downloading(received, pack.bytes)) }) {
+                        job?.isActive != false
+                    }
+                    ensureActive()
+                    install(pack, file)
+                    file.delete()
                 }
-                ensureActive()
-                install(pack, file)
-                file.delete()
             } catch (cancelled: CancellationException) {
                 // Cancelled on purpose: nothing is kept.
                 file.delete()
@@ -292,6 +304,8 @@ class CommentaryPackStore(
     private fun set(id: String, state: PackState) = _states.update { it + (id to state) }
 
     companion object {
+        /** How many packs download at once; the others queue. */
+        const val MaxDownloads = 2
         private const val TempPrefix = ".partial-"
         private const val CompleteMarker = ".complete"
 

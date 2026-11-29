@@ -736,7 +736,7 @@
     <!-- Settings section heading: the commentaries the reader can download. -->
     <string name="settings_learning_texts">Learning texts</string>
     <!-- Under the Learning texts heading: what the downloads are. -->
-    <string name="settings_learning_texts_description">Commentaries for the reader, downloaded one at a time. Once downloaded, each works offline.</string>
+    <string name="settings_learning_texts_description">Commentaries for the reader, to download. Once downloaded, each works offline.</string>
     <!-- Learning texts: how much storage the downloaded commentaries take. %1$s: a size, e.g. "12 MB". -->
     <string name="learning_texts_used">Space used: %1$s</string>
     <!-- Learning texts: a pack's size and licence under its name. %1$s: size, e.g. "5.3 MB"; %2$s: licence, e.g. "Public domain". -->
@@ -755,6 +755,26 @@
     <string name="learning_texts_installing">Installing…</string>
     <!-- Learning texts: a pack that is downloaded and ready. -->
     <string name="learning_texts_installed">Downloaded</string>
+    <!-- Learning texts: a pack asked for, waiting for the downloads ahead of it. -->
+    <string name="learning_texts_queued">Waiting…</string>
+    <!-- Learning texts: button that downloads every commentary of a group not downloaded yet; %1$s is their total size ("120 MB"). -->
+    <string name="learning_texts_download_all">Download all · %1$s</string>
+    <!-- Learning texts: button that stops every download of a group. -->
+    <string name="learning_texts_cancel_all">Cancel downloads</string>
+    <!-- Learning texts: spoken state of a group's header when its list is shown. -->
+    <string name="learning_texts_expanded">Open</string>
+    <!-- Learning texts: spoken state of a group's header when its list is hidden. -->
+    <string name="learning_texts_collapsed">Closed</string>
+    <!-- Learning texts: under a group's heading, how many commentaries it has. -->
+    <plurals name="learning_texts_count">
+        <item quantity="one">%d commentary</item>
+        <item quantity="other">%d commentaries</item>
+    </plurals>
+    <!-- Learning texts: under a group's heading, how many commentaries it has (%1$d) and how many are downloaded (%2$d). -->
+    <plurals name="learning_texts_count_installed">
+        <item quantity="one">%1$d commentary, %2$d downloaded</item>
+        <item quantity="other">%1$d commentaries, %2$d downloaded</item>
+    </plurals>
     <!-- Learning texts: a download that failed for lack of a connection. -->
     <string name="learning_texts_failed_network">The download failed. Check the connection and try again.</string>
     <!-- Learning texts: a download whose file did not match (corrupted on the way). -->
@@ -771,6 +791,12 @@
     <string name="reader_commentary_none">%1$s has nothing on this line.</string>
     <!-- Commentary sheet: the line has no commentary in any downloadable pack. -->
     <string name="reader_commentary_unavailable">There is no commentary to download for this text.</string>
+    <!-- Reader: the commentary sheet's last tab, listing every commentary on the text to download. -->
+    <string name="reader_commentary_more">More commentaries</string>
+    <!-- Reader: the commentary sheet when no commentary is downloaded yet. -->
+    <string name="reader_commentary_get">Download a commentary to read it beside the text.</string>
+    <!-- Reader: the commentary sheet when the downloaded commentaries have nothing on the tapped line. -->
+    <string name="reader_commentary_none_downloaded">Your downloaded commentaries have nothing on this line.</string>
     <!-- Where a set of laws begins in the reader, and the heading of the sheet it opens: an introduction to those laws. %1$s: their name as the reader's headings give it, e.g. "Hilchot Shabbat". -->
     <string name="reader_introduction">Introduction to %1$s</string>
     <!-- Introduction sheet: a downloaded pack of introductions with none for these laws. %1$s: its name, e.g. "Steinsaltz introductions". -->
@@ -789,64 +815,4 @@
     <string name="commentary_corpus_rambam">Mishneh Torah</string>
     <!-- Learning texts: heading for the commentaries on one body of text. -->
     <string name="commentary_corpus_tanakh">Tanakh</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_bavli_rashi">Rashi</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_bavli_tosafot">Tosafot</string>
-    <!-- Name of a downloadable commentary: the anonymous commentary printed on tractate Tamid in place of Rashi ("the explainer"), with the tractate it covers. -->
-    <string name="commentary_pack_bavli_mefaresh_tamid">Mefaresh on Tamid</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_bavli_steinsaltz">Steinsaltz</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_yerushalmi_penei_moshe">Penei Moshe</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_yerushalmi_korban_haedah">Korban HaEdah</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_yerushalmi_sheyarei_korban">Sheyarei Korban</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_yerushalmi_mareh_hapanim">Mareh HaPanim</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_yerushalmi_ohr_layesharim">Ohr LaYesharim</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_mishnah_bartenura">Bartenura</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_mishnah_tosafot_yom_tov">Tosafot Yom Tov</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_mishnah_mishnat_eretz_yisrael">Mishnat Eretz Yisrael</string>
-    <!-- Name of a downloadable commentary (a proper name of a work), on tractate Avot only. -->
-    <string name="commentary_pack_mishnah_mishnat_eretz_yisrael_avot">Mishnat Eretz Yisrael on Avot</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_mishnah_shinan_avot">A New Israeli Commentary on Avot</string>
-    <!-- Name of a downloadable commentary: Hebrew Wikisource's own explanation of the Mishnah ("ביאור"), written by its volunteers. -->
-    <string name="commentary_pack_mishnah_wikisource_biur">Wikisource explanation</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_kessef_mishneh">Kessef Mishneh</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_maggid_mishneh">Maggid Mishneh</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_lechem_mishneh">Lechem Mishneh</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_raavad">Hasagot HaRaavad</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_migdal_oz">Migdal Oz</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_mishneh_lamelech">Mishneh LaMelech</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_maaseh_rokeach">Maaseh Rokeach</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_rambam_kiryat_sefer">Kiryat Sefer</string>
-    <!-- Name of a downloadable pack: Rabbi Steinsaltz's introductions, one to each set of laws of the Mishneh Torah. -->
-    <string name="commentary_pack_rambam_steinsaltz_introductions">Steinsaltz introductions</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_tanakh_rashi">Rashi</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_tanakh_metzudat_david">Metzudat David</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_tanakh_metzudat_zion">Metzudat Zion</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_tanakh_miqra_mevoar">Miqra Mevoar</string>
-    <!-- Name of a downloadable commentary: Hebrew Wikisource's own explanation of Nach ("ביאור"), written by its volunteers. -->
-    <string name="commentary_pack_tanakh_wikisource_biur">Wikisource explanation</string>
-    <!-- Name of a downloadable commentary (a proper name of a work). -->
-    <string name="commentary_pack_tanakh_gordon">Gordon\'s commentary</string>
 </resources>

@@ -52,5 +52,6 @@ public class HebrewLanguageFormatter : LanguageFormatter {
         is CalendarText.KitzurShulchanAruch -> kitzurShulchanAruch(text.date)?.hebrew().orEmpty()
         is CalendarText.ReaderHeading -> hebrewReaderHeading(text.heading)
         is CalendarText.CommentaryCredit -> text.pack.creditHe.ifBlank { text.pack.credit }
+        is CalendarText.CommentaryName -> text.pack.nameHe.ifBlank { text.pack.nameEn }
     }
 }

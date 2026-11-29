@@ -7,48 +7,45 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.i18n.UiText
-import com.noamtu.jewishday.i18n.uiText
+import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.verbatim
+import java.text.Collator
+import java.util.Locale
 
-/** A pack's name in the app's language; a pack this build does not know yet goes by the manifest's English name. */
+/** A pack's name in the app's language, as the manifest gives it. */
 val CommentaryPack.nameText: UiText
-    get() = PackNames[id]?.let { uiText(it) } ?: verbatim(nameEn)
+    get() = CalendarText.CommentaryName(this).asUiText()
 
-private val PackNames: Map<String, Int> = mapOf(
-    "bavli-rashi" to R.string.commentary_pack_bavli_rashi,
-    "bavli-tosafot" to R.string.commentary_pack_bavli_tosafot,
-    "bavli-mefaresh-tamid" to R.string.commentary_pack_bavli_mefaresh_tamid,
-    "bavli-steinsaltz" to R.string.commentary_pack_bavli_steinsaltz,
-    "yerushalmi-penei-moshe" to R.string.commentary_pack_yerushalmi_penei_moshe,
-    "yerushalmi-korban-haedah" to R.string.commentary_pack_yerushalmi_korban_haedah,
-    "yerushalmi-sheyarei-korban" to R.string.commentary_pack_yerushalmi_sheyarei_korban,
-    "yerushalmi-mareh-hapanim" to R.string.commentary_pack_yerushalmi_mareh_hapanim,
-    "yerushalmi-ohr-layesharim" to R.string.commentary_pack_yerushalmi_ohr_layesharim,
-    "mishnah-bartenura" to R.string.commentary_pack_mishnah_bartenura,
-    "mishnah-tosafot-yom-tov" to R.string.commentary_pack_mishnah_tosafot_yom_tov,
-    "mishnah-mishnat-eretz-yisrael" to R.string.commentary_pack_mishnah_mishnat_eretz_yisrael,
-    "mishnah-mishnat-eretz-yisrael-avot" to R.string.commentary_pack_mishnah_mishnat_eretz_yisrael_avot,
-    "mishnah-shinan-avot" to R.string.commentary_pack_mishnah_shinan_avot,
-    "mishnah-wikisource-biur" to R.string.commentary_pack_mishnah_wikisource_biur,
-    "rambam-kessef-mishneh" to R.string.commentary_pack_rambam_kessef_mishneh,
-    "rambam-maggid-mishneh" to R.string.commentary_pack_rambam_maggid_mishneh,
-    "rambam-lechem-mishneh" to R.string.commentary_pack_rambam_lechem_mishneh,
-    "rambam-raavad" to R.string.commentary_pack_rambam_raavad,
-    "rambam-migdal-oz" to R.string.commentary_pack_rambam_migdal_oz,
-    "rambam-mishneh-lamelech" to R.string.commentary_pack_rambam_mishneh_lamelech,
-    "rambam-maaseh-rokeach" to R.string.commentary_pack_rambam_maaseh_rokeach,
-    "rambam-kiryat-sefer" to R.string.commentary_pack_rambam_kiryat_sefer,
-    "rambam-steinsaltz-introductions" to R.string.commentary_pack_rambam_steinsaltz_introductions,
-    "tanakh-rashi" to R.string.commentary_pack_tanakh_rashi,
-    "tanakh-metzudat-david" to R.string.commentary_pack_tanakh_metzudat_david,
-    "tanakh-metzudat-zion" to R.string.commentary_pack_tanakh_metzudat_zion,
-    "tanakh-miqra-mevoar" to R.string.commentary_pack_tanakh_miqra_mevoar,
-    "tanakh-wikisource-biur" to R.string.commentary_pack_tanakh_wikisource_biur,
-    "tanakh-gordon" to R.string.commentary_pack_tanakh_gordon,
+// The commentaries most learned with each text, in this order, at the head of its list; the rest follow by name.
+private val Featured: List<String> = listOf(
+    "bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-chidushei-halachot", "bavli-chidushei-agadot", "bavli-rashba",
+    "bavli-ritva", "bavli-chiddushei-ramban", "bavli-ran", "bavli-rashbam", "bavli-rabbeinu-chananel", "bavli-rabbeinu-gershom",
+    "bavli-rif", "bavli-rosh", "bavli-penei-yehoshua", "bavli-rashash",
+    "yerushalmi-penei-moshe", "yerushalmi-korban-haedah", "yerushalmi-ohr-layesharim", "yerushalmi-sheyarei-korban",
+    "yerushalmi-mareh-hapanim",
+    "mishnah-bartenura", "mishnah-tosafot-yom-tov", "mishnah-rambam", "mishnah-yachin", "mishnah-boaz", "mishnah-melekhet-shelomoh",
+    "mishnah-mishnat-eretz-yisrael", "mishnah-wikisource-biur",
+    "rambam-kessef-mishneh", "rambam-maggid-mishneh", "rambam-raavad", "rambam-lechem-mishneh", "rambam-mishneh-lamelech",
+    "rambam-migdal-oz", "rambam-ohr-sameach", "rambam-steinsaltz-introductions",
+    "tanakh-rashi", "tanakh-metzudat-david", "tanakh-metzudat-zion", "tanakh-radak", "tanakh-malbim", "tanakh-ibn-ezra",
+    "tanakh-ralbag", "tanakh-miqra-mevoar", "tanakh-wikisource-biur",
 )
+private val FeaturedRank: Map<String, Int> = Featured.withIndex().associate { (index, id) -> id to index }
+
+/**
+ * [packs] as a list shows them: the most-learned ones first, in their usual order, then the rest by [name] (each
+ * pack's name as shown, in the app's language), as [locale] sorts.
+ */
+fun <T> orderedPacks(packs: List<T>, pack: (T) -> CommentaryPack, name: (T) -> String, locale: Locale): List<T> {
+    val collator = Collator.getInstance(locale)
+    return packs.sortedWith(
+        compareBy<T> { FeaturedRank[pack(it).id] ?: Int.MAX_VALUE }.thenComparator { a, b -> collator.compare(name(a), name(b)) },
+    )
+}
 
 @get:StringRes
 val CommentaryCorpus.title: Int

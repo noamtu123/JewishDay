@@ -17,18 +17,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
+import com.noamtu.jewishday.feature.commentary.GroupHeader
 import com.noamtu.jewishday.feature.commentary.LearningTextsViewModel
 import com.noamtu.jewishday.feature.commentary.nameText
+import com.noamtu.jewishday.feature.commentary.orderedPacks
+import com.noamtu.jewishday.feature.commentary.title
+import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.ProvideLanguage
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.resolve
@@ -270,13 +280,29 @@ private fun CommentaryCreditsCard(viewModel: LearningTextsViewModel = hiltViewMo
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        state.rows.forEach { row ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = uiText(R.string.about_commentary_credit, row.pack.nameText, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(row.pack.licence)).resolve(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // One group per body of text, closed until opened: there are a great many.
+        var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
+        val locale = AppLocales.displayLocale(LocalConfiguration.current)
+        CommentaryCorpus.entries.forEach { corpus ->
+            val rows = state.rows.filter { it.pack.corpus == corpus }
+            if (rows.isEmpty()) return@forEach
+            GroupHeader(
+                title = stringResource(corpus.title),
+                subtitle = pluralStringResource(R.plurals.learning_texts_count, rows.size, rows.size),
+                expanded = corpus.id in open,
+                onToggle = { open = if (corpus.id in open) open - corpus.id else open + corpus.id },
             )
+            if (corpus.id in open) {
+                val names = rows.associate { it.pack.id to it.pack.nameText.resolve() }
+                orderedPacks(rows, { it.pack }, { names.getValue(it.pack.id) }, locale).forEach { row ->
+                    Text(
+                        text = uiText(R.string.about_commentary_credit, row.pack.nameText, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(row.pack.licence)).resolve(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
         }
     }
 }

@@ -65,7 +65,16 @@ class LearningTextsViewModelTest {
         nonCommercial = false, file = "$id.zip", bytes = bytes.size.toLong(), unpackedBytes = 0, sha256 = sha256(bytes), books = 1, credit = "", creditHe = "",
     )
 
+    private val tosafot = zip("bavli-tosafot")
+    private val ran = zip("bavli-ran")
+    private val mishnah = zip("mishnah-bartenura")
+
     private val manifest = CommentaryManifest("https://example.org/texts-1/", listOf(pack("bavli-rashi", rashi)))
+
+    private val several = CommentaryManifest(
+        "https://example.org/texts-1/",
+        listOf(pack("bavli-rashi", rashi), pack("bavli-tosafot", tosafot), pack("bavli-ran", ran), pack("mishnah-bartenura", mishnah).copy(corpus = CommentaryCorpus.Mishnah)),
+    )
 
     /** Serves [bytes] for every URL, a chunk at a time, after [gate] opens; records what was asked for. */
     private class FakeDownloader(private val bytes: () -> ByteArray, private val fail: Boolean = false) : PackDownloader {
@@ -84,7 +93,7 @@ class LearningTextsViewModelTest {
         }
     }
 
-    private fun TestScope.store(downloader: PackDownloader) = CommentaryPackStore(
+    private fun TestScope.store(downloader: PackDownloader, manifest: CommentaryManifest = this@LearningTextsViewModelTest.manifest) = CommentaryPackStore(
         manifest = manifest,
         root = root,
         downloader = downloader,
@@ -101,7 +110,8 @@ class LearningTextsViewModelTest {
         assertEquals(PackState.NotInstalled, viewModel.uiState.value.rows.single().state)
 
         viewModel.download("bavli-rashi")
-        assertTrue(viewModel.uiState.value.rows.single().state is PackState.Downloading)
+        // Asked for, it waits its turn (none is ahead of it here).
+        assertEquals(PackState.Queued, viewModel.uiState.value.rows.single().state)
         advanceUntilIdle()
 
         assertEquals(PackState.Installed, viewModel.uiState.value.rows.single().state)
@@ -200,5 +210,50 @@ class LearningTextsViewModelTest {
         assertEquals(null, store.installFromStream(zip("something-else").inputStream()))
         assertEquals("bavli-rashi", store.installFromStream(rashi.inputStream()))
         assertEquals(PackState.Installed, store.states.value["bavli-rashi"])
+    }
+
+    @Test
+    fun downloadingAGroupQueuesEachOfItsPacksAndGetsThemAll() = runTest {
+        val bytes = mapOf("bavli-rashi" to rashi, "bavli-tosafot" to tosafot, "bavli-ran" to ran, "mishnah-bartenura" to mishnah)
+        val requested = mutableListOf<String>()
+        val downloader = PackDownloader { url, target, onBytes, _ ->
+            val id = url.substringAfterLast('/').removeSuffix(".zip")
+            requested += id
+            target.writeBytes(bytes.getValue(id))
+            onBytes(target.length())
+        }
+        val viewModel = LearningTextsViewModel(store(downloader, several))
+        viewModel.downloadAll(CommentaryCorpus.Bavli)
+        // All three wait their turn; the Mishnah's pack is not asked for.
+        assertEquals(
+            listOf(PackState.Queued, PackState.Queued, PackState.Queued, PackState.NotInstalled),
+            viewModel.uiState.value.rows.map { it.state },
+        )
+        advanceUntilIdle()
+        assertEquals(setOf("bavli-rashi", "bavli-tosafot", "bavli-ran"), requested.toSet())
+        assertEquals(
+            listOf(PackState.Installed, PackState.Installed, PackState.Installed, PackState.NotInstalled),
+            viewModel.uiState.value.rows.map { it.state },
+        )
+    }
+
+    @Test
+    fun cancellingAGroupStopsWhatIsWaitingAndLeavesNothing() = runTest {
+        val viewModel = LearningTextsViewModel(store(FakeDownloader({ rashi }), several))
+        viewModel.downloadAll(CommentaryCorpus.Bavli)
+        viewModel.cancelAll(CommentaryCorpus.Bavli)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.rows.all { it.state == PackState.NotInstalled })
+        assertTrue(root.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun aListPutsTheMostLearnedFirstAndTheRestByName() {
+        val names = listOf("bavli-zeta", "bavli-tosafot", "bavli-alpha", "bavli-rashi")
+        val packs = names.map { pack(it, rashi) }
+        assertEquals(
+            listOf("bavli-rashi", "bavli-tosafot", "bavli-alpha", "bavli-zeta"),
+            orderedPacks(packs, { it }, { it.id.removePrefix("bavli-") }, java.util.Locale.ENGLISH).map { it.id },
+        )
     }
 }

@@ -17,7 +17,10 @@ import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.readingPlan
 import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
+import com.noamtu.jewishday.feature.commentary.PackRow
 import com.noamtu.jewishday.feature.commentary.PackState
+import com.noamtu.jewishday.feature.commentary.canDownload
+import com.noamtu.jewishday.feature.commentary.inProgress
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.title
@@ -54,10 +57,17 @@ data class SheetSource(val pack: CommentaryPack, val state: PackState, val comme
 
 /**
  * The sheet of a tapped line, or of a book's introduction: where its texts are filed, the book whose introduction it
- * is (null for a line), and each pack that could speak to it.
+ * is (null for a line), and what it shows. For a line, [sources] are the downloaded commentaries that have something
+ * on it, and [more] every commentary on its text, to get others; for an introduction, [sources] is the pack of
+ * introductions, downloaded or not, and [more] is empty.
  */
 @Immutable
-data class CommentarySheet(val ref: CommentaryRef, val introducing: TextBook?, val sources: List<SheetSource>)
+data class CommentarySheet(
+    val ref: CommentaryRef,
+    val introducing: TextBook?,
+    val sources: List<SheetSource>,
+    val more: List<PackRow> = emptyList(),
+)
 
 /** Whether the day's text is still being read, is there, or is missing from the bundle. */
 enum class ReaderLoad { Loading, Ready, Missing }
@@ -135,15 +145,21 @@ class ReaderViewModel @Inject constructor(
     /** The sheet open now (a line's commentary, or a book's introduction), or null when none is. */
     val commentary: StateFlow<CommentarySheet?> = combine(opened, packs.states) { open, packStates ->
         val ref = open?.ref ?: return@combine null
-        val candidates = if (open.introducing != null) packs.manifest.introductionsFor(ref.corpus) else packs.manifest.packsFor(ref.corpus)
-        CommentarySheet(
-            ref = ref,
-            introducing = open.introducing,
-            sources = candidates.map { pack ->
-                val packState = packStates[pack.id] ?: PackState.NotInstalled
-                SheetSource(pack, packState, if (packState == PackState.Installed) packs.library.comments(pack.id, ref) else emptyList())
-            },
-        )
+        fun source(pack: CommentaryPack): SheetSource {
+            val packState = packStates[pack.id] ?: PackState.NotInstalled
+            return SheetSource(pack, packState, if (packState == PackState.Installed) packs.library.comments(pack.id, ref) else emptyList())
+        }
+        if (open.introducing != null) {
+            CommentarySheet(ref, open.introducing, packs.manifest.introductionsFor(ref.corpus).map(::source))
+        } else {
+            val all = packs.manifest.packsFor(ref.corpus)
+            CommentarySheet(
+                ref = ref,
+                introducing = null,
+                sources = all.filter { packStates[it.id] == PackState.Installed }.map(::source).filter { it.comments.isNotEmpty() },
+                more = all.map { PackRow(it, packStates[it.id] ?: PackState.NotInstalled) },
+            )
+        }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun openCommentary(line: ReaderBlock.Segment) {
@@ -161,6 +177,18 @@ class ReaderViewModel @Inject constructor(
     fun downloadPack(id: String) = packs.download(id)
 
     fun cancelPack(id: String) = packs.cancel(id)
+
+    fun removePack(id: String) = packs.remove(id)
+
+    /** Downloads every commentary on the open sheet's text that is not on the phone yet. */
+    fun downloadAllPacks() {
+        commentary.value?.more?.filter { it.state.canDownload }?.forEach { packs.download(it.pack.id) }
+    }
+
+    /** Stops every download of the open sheet's commentaries. */
+    fun cancelAllPacks() {
+        commentary.value?.more?.filter { it.state.inProgress }?.forEach { packs.cancel(it.pack.id) }
+    }
 
     init {
         load(_state.value.date)

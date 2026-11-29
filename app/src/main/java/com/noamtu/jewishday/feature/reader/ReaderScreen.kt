@@ -101,6 +101,7 @@ import com.noamtu.jewishday.core.reader.ReadingNote
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
+import com.noamtu.jewishday.feature.commentary.PackActions
 import com.noamtu.jewishday.i18n.DateStyle
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
@@ -212,8 +213,9 @@ fun ReaderScreen(
             textStyle = readerBodyStyle(state.textScale * CommentaryScale),
             showPoints = state.showPoints,
             onDismiss = viewModel::closeCommentary,
-            onDownload = viewModel::downloadPack,
-            onCancel = viewModel::cancelPack,
+            actions = PackActions(viewModel::downloadPack, viewModel::cancelPack, viewModel::removePack),
+            onDownloadAll = viewModel::downloadAllPacks,
+            onCancelAll = viewModel::cancelAllPacks,
         )
     }
 }

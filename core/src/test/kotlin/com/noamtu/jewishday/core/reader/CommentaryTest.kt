@@ -95,6 +95,10 @@ class CommentaryTest {
         val credit = CalendarText.CommentaryCredit(manifest.pack("bavli-rashi")!!)
         assertEquals("דפוס וילנא.", HebrewLanguageFormatter().format(credit))
         assertEquals("Vilna edition.", EnglishLanguageFormatter().format(credit))
+        // And its name.
+        val name = CalendarText.CommentaryName(manifest.pack("bavli-rashi")!!)
+        assertEquals("רש״י", HebrewLanguageFormatter().format(name))
+        assertEquals("Rashi", EnglishLanguageFormatter().format(name))
     }
 
     @Test
@@ -127,7 +131,8 @@ class CommentaryTest {
         val manifest = CommentaryManifest.parse(text)
         assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/"))
         assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
-        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 && it.creditHe.isNotBlank() })
+        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 && it.creditHe.isNotBlank() && it.nameHe.isNotBlank() })
+        assertEquals(manifest.packs.size, manifest.packs.map { it.id }.toSet().size)
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.packs.filter { it.kind == PackKind.Introduction }.map { it.id })
     }
 }
