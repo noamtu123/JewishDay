@@ -129,6 +129,12 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
   3. its dibbur hamatchil, for a work keyed by daf or chapter only: the segment of that daf whose words hold it, the
      comments kept in their order and between their linked neighbours. Used only for a work where, tried on its
      linked comments, it finds the linked segment at least 95% of the time.
+  4. for five works that quote Rashi and Tosafot as often as the Gemara (the Maharsha's two, the Rashash, Penei
+     Yehoshua, Shita Mekubetzet; `works.GLOSSED`), the headword is also matched with Rashi's and Tosafot's own
+     headwords on the daf, read from those packs: only with the one a comment names ("רש״י ד״ה", "תוס׳"), else with
+     all three. Abbreviations (דר״ע for דרבי עקיבא) and plene spelling are allowed for, and each source is kept in
+     order only among comments on that source, since these works go through a daf's Gemara, Rashi and Tosafot in turn.
+     The same 95% check decides whether it is used. In this round it still leaves each of the five at 82–87%, below 90%.
 - **Taken or not.** A work is made a pack when at least 90% of its comments are placed. The alignment report lists
   each pack's share by each way, and every work left out with the reason.
 - **Torah.** The reader has no Torah yet. A commentary's Torah books are placed on the Torah's own text and kept in

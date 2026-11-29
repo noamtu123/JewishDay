@@ -226,9 +226,9 @@ Works left out:
 - bavli-binyan-yehoshua (Binyan Yehoshua): comments on Avot DeRabbi Natan, which the reader does not have
 - bavli-chiddushei-harambam (Chiddushei HaRambam): places only 68.1% of its comments
 - bavli-chiddushei-rabbi-akiva-eiger (Chiddushei Rabbi Akiva Eiger): places only 59.7% of its comments
-- bavli-chidushei-agadot (Maharsha, Chidushei Agadot): places only 80.0% of its comments
+- bavli-chidushei-agadot (Maharsha, Chidushei Agadot): places only 82.6% of its comments
 - bavli-chidushei-chatam-sofer (Chidushei Chatam Sofer): places only 64.1% of its comments
-- bavli-chidushei-halachot (Maharsha, Chidushei Halachot): places only 79.9% of its comments
+- bavli-chidushei-halachot (Maharsha, Chidushei Halachot): places only 82.0% of its comments
 - bavli-chokhmat-shlomo (Chokhmat Shlomo): places only 69.8% of its comments
 - bavli-commentary-of-chida (Commentary of Chida): comments on Tractate Gerim, which the reader does not have
 - bavli-commentary-of-the-rosh (Commentary of the Rosh): places only 81.6% of its comments
@@ -256,11 +256,11 @@ Works left out:
 - bavli-nachalat-yaakov (Nachalat Ya'akov): comments on Tractate Derekh Eretz Rabbah, Tractate Derekh Eretz Zuta, Tractate Gerim, Tractate Kallah, Tractate Semachot, Tractate Soferim, which the reader does not have
 - bavli-new-nuschah (New Nuschah): comments on Tractate Gerim, which the reader does not have
 - bavli-nuschaot-from-manuscripts (Nuschaot from Manuscripts): comments on Tractate Soferim, which the reader does not have
-- bavli-penei-yehoshua (Penei Yehoshua): places only 76.4% of its comments
+- bavli-penei-yehoshua (Penei Yehoshua): places only 86.6% of its comments
 - bavli-pilpula-charifta (Pilpula Charifta): places none of its comments: on Avodah Zarah, Bava Batra, Makkot, Sanhedrin, Shevuot, but keyed by its own sections (parsha, chapter and paragraph) with no links to the verses or segments
 - bavli-raah (Ra'ah): no version with a licence field it may be taken under
 - bavli-rabbeinu-chananel (Rabbeinu Chananel): places only 50.2% of its comments
-- bavli-rashash (Rashash): places only 77.4% of its comments
+- bavli-rashash (Rashash): places only 83.6% of its comments
 - bavli-rashba-attributed (Rashba (Attributed)): places only 79.7% of its comments
 - bavli-rav-nissim-gaon (Rav Nissim Gaon): places only 0.3% of its comments
 - bavli-reshimot-shiurim (Reshimot Shiurim): places only 14.1% of its comments
@@ -268,7 +268,7 @@ Works left out:
 - bavli-rishon-letzion (Rishon Letzion): comments on Avot DeRabbi Natan, Tractate Soferim, which the reader does not have
 - bavli-rosh (Rosh): places only 70.5% of its comments
 - bavli-shaarei-torat-bavel (Sha'arei Torat Bavel): no version with a licence field it may be taken under
-- bavli-shita-mekubetzet (Shita Mekubetzet): places only 79.5% of its comments
+- bavli-shita-mekubetzet (Shita Mekubetzet): places only 82.4% of its comments
 - bavli-tosafot-harosh (Tosafot HaRosh): places only 80.4% of its comments
 - bavli-tosafot-ri-hazaken (Tosafot Ri HaZaken): places only 44.9% of its comments
 - bavli-tosafot-rid (Tosafot Rid): places only 85.9% of its comments

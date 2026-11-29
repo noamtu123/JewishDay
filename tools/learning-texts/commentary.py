@@ -659,12 +659,13 @@ def build_works(work_rows, manifest):
     links = placement.read_links([works.cached_path(row) for row in work_rows if row[0] == works.LINKS_ROW],
                                  works.link_names(work_rows))
     report, left_out, torah_only = [], [], []
+    gloss = works.glosses(OUT)
     for work in works.works():
         rows = [row for row in work_rows if row[0] == work["id"]]
         if not rows:
             left_out.append((work["id"], work["name_en"], work["corpus"], "no version with a licence field it may be taken under"))
             continue
-        files, totals = works.build_work(work, rows, base[work["corpus"]], links, clean_comment)
+        files, totals = works.build_work(work, rows, base[work["corpus"]], links, clean_comment, gloss)
         if totals["excluded"]:
             left_out.append((work["id"], work["name_en"], work["corpus"], totals["excluded"]))
             print(f"  left out {work['id']}: {totals['excluded']}")

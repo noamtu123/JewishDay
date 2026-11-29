@@ -35,6 +35,33 @@ SCHEMA = "schema|"
 
 MIN_PLACED = 0.90
 
+# Works that quote Rashi and Tosafot as often as the Gemara: their comments are also matched with Rashi's and
+# Tosafot's headwords on the daf (placement.glossed_place), read from the Rashi and Tosafot packs.
+GLOSSED = {"bavli-chidushei-halachot", "bavli-chidushei-agadot", "bavli-rashash", "bavli-penei-yehoshua",
+           "bavli-shita-mekubetzet"}
+GLOSS_PACKS = {"rashi": "bavli-rashi", "tosafot": "bavli-tosafot"}
+
+
+def glosses(out):
+    """{book: {address: {"rashi": [headword words], "tosafot": [...]}}} from the built Rashi and Tosafot packs."""
+    import zipfile
+    found = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(list)))
+    for source, pack_id in GLOSS_PACKS.items():
+        with zipfile.ZipFile(os.path.join(out, f"{pack_id}.zip")) as archive:
+            for name in archive.namelist():
+                if not name.endswith(".idx"):
+                    continue
+                book = name[:-4]
+                lines = archive.read(book + ".txt").decode().split("\n")
+                for entry in archive.read(name).decode().splitlines():
+                    address, first, count = entry.split("\t")
+                    for line in lines[int(first):int(first) + int(count)]:
+                        bold = re.match(r"<b>(.*?)</b>", line)
+                        words = [w for w in placement.words_of(bold.group(1) if bold else "") if w not in ("וכו", "כו")]
+                        if words:
+                            found[book][address][source].append(words)
+    return found
+
 # Freest first. Torat Emet's texts are the non-commercial terms of Torat Emet, whatever their field says.
 LICENCE_RANK = {"Public Domain": 0, "PD": 0, "CC0": 0, "CC-BY": 1, "CC-BY-SA": 2, "CC-BY-NC": 3}
 TORAT_EMET = re.compile(r"Torat[ -]?Emet", re.IGNORECASE)
@@ -268,7 +295,7 @@ def link_names(rows):
     return wanted
 
 
-def build_work(work, rows, base, links, clean):
+def build_work(work, rows, base, links, clean, gloss=None):
     """
     The pack's files ({name: bytes}) and its report: {"comments", "placed", "how": Counter, "books", "licences":
     {book: field}, "non_commercial", "credit", "credit_he", "excluded": reason or None, "dh": (right, tried)}.
@@ -287,7 +314,8 @@ def build_work(work, rows, base, links, clean):
             raise SystemExit(f"{work['id']}/{row[1]}: licence {version.get('license')!r} cannot be taken")
         base_titles = [title["en"] for title in schema.get("base_text_titles") or []]
         comments = placement.comments_of(row[1], schema["schema"], version["text"])
-        report = placement.place(work["corpus"], base, comments, base_titles, links)
+        report = placement.place(work["corpus"], base, comments, base_titles, links,
+                                 gloss if work["id"] in GLOSSED else None)
         dh[0] += report["dh_right"]
         dh[1] += report["dh_tried"]
         books = set()

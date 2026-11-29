@@ -350,6 +350,170 @@ def dh_place(comment, candidates, low, high):
     return None
 
 
+# For a Bavli work that comments on Rashi and Tosafot as much as on the Gemara (the Maharsha, the Rashash): the words
+# that say which of them a comment quotes, and the headwords of Rashi and Tosafot on each segment to match it with.
+RASHI = {biur.letters_of(w) for w in ("רד\"ה", "ברד\"ה", "רש\"י", "ברש\"י", "פרש\"י", "בפרש\"י", "פירש\"י", "בפירש\"י", "ופרש\"י", "ורש\"י")}
+TOSAFOT = {biur.letters_of(w) for w in ("תוס'", "תוספות", "בתוס'", "בתוספות", "ותוס'", "תד\"ה", "בתד\"ה")}
+GEMARA = {biur.letters_of(w) for w in ("גמ'", "גמרא", "בגמ'", "בגמרא", "מתני'", "במתני'", "משנה", "במשנה", "בברייתא")}
+# "בד״ה", "בא״ד", "שם": in what the comment before quoted.
+SAME_SOURCE = {biur.letters_of(w) for w in ("בד\"ה", "ד\"ה", "בא\"ד", "שם", "בסה\"ד", "ובד\"ה")}
+
+
+def named_source(comment):
+    """"rashi", "tosafot" or "gemara" when the comment's opening words say whose words it quotes; "same" for one
+    that goes on quoting where the one before did; None when they say nothing."""
+    plain = re.sub(r"<[^>]*>", " ", comment)
+    for word in words_of(plain)[:2]:
+        if word in RASHI:
+            return "rashi"
+        if word in TOSAFOT:
+            return "tosafot"
+        if word in GEMARA:
+            return "gemara"
+        if word in SAME_SOURCE:
+            return "same"
+    return None
+
+
+def effective_sources(group):
+    """Each comment's source, a "same" or a silent one taking that of the comment before (the Gemara at first)."""
+    sources, current = [], "gemara"
+    for comment in group:
+        named = named_source(comment.raw)
+        if named in ("rashi", "tosafot", "gemara"):
+            current = named
+        sources.append(current if named in ("same", None) and named != "gemara" else named)
+    return sources
+
+
+# Paragraphs that go on with the comment before (glossed_place only): "מיהו", "נמצא", "אלא", "והא דמקשה".
+GLOSSED_GOES_ON = GOES_ON | {biur.letters_of(w) for w in ("מיהו", "נמצא", "אלא", "והא", "ולכן", "אבל", "ולפי", "ולפ\"ז", "ואם",
+                                                           "וא\"ת", "וי\"ל", "ואין", "ומה", "ועל", "וכן", "וזהו", "ובזה", "ועי'")}
+
+
+def cited_tokens(comment):
+    """
+    For glossed_place: the quotation's words as tokens, ("word", letters), ("abbr", letters) for an abbreviation
+    (ר״ע) or ("any", "") for a number (ד׳); without whose words they are and the notes on where in that comment
+    ("(בסה״ד)"); after a bare "במשנה." the quotation that follows it. ("same", None) for a paragraph going on.
+    """
+    plain = re.sub(r"<(?!/?b>)[^>]*>", "", comment).strip()
+    plain = re.sub(r"\([^)]{0,20}\)", " ", plain)
+    bold = re.match(r"<b>(.*?)</b>(.*)", plain)
+    if bold and len(words_of(bold.group(1))) == 1 and words_of(bold.group(1))[0] in GLOSSED_GOES_ON:
+        return "same", None
+    text = re.sub(r"</?b>", "", (bold.group(1) + " " + bold.group(2)) if bold else plain)
+    leaders = LEADERS | RASHI | TOSAFOT | GEMARA | SAME_SOURCE | {"תי", "שמ"}
+    for sentence in re.split(r"[.:]|\bכו['׳]|\bוכו['׳]|\bוגו['׳]|\bעכ\"?ל", text)[:2]:
+        tokens = []
+        for raw in re.split(r"[\s־]+", re.sub(r"[\u0591-\u05c7]", "", sentence)):
+            letters = biur.letters_of(raw)
+            if not letters:
+                continue
+            if re.search(r'["״]', raw) and len(letters) >= 2:
+                tokens.append(("abbr", letters))
+            elif re.search(r"['׳]$", raw) and len(letters) <= 2 and letters not in leaders:
+                tokens.append(("any", letters))
+            else:
+                tokens.append(("word", letters))
+        while tokens and (tokens[0][1] in leaders or (tokens[0][1].startswith("ו") and tokens[0][1][1:] in leaders)):
+            tokens = tokens[1:]
+        if tokens:
+            return "quote", tokens[:8]
+    return "quote", []
+
+
+LOOSE = str.maketrans("", "", "ויאה")
+QUOTE_RUN = 4
+
+
+def token_length(token, words, at):
+    """How many of [words] from [at] the token stands for (0 when it does not match there)."""
+    kind, letters = token
+    if at >= len(words):
+        return 0
+    if kind == "any":
+        return 1
+    if kind == "word":
+        word = words[at]
+        same = word == letters or word.translate(LOOSE) == letters.translate(LOOSE)
+        return 1 if same or (len(letters) > 2 and word.startswith(letters)) else 0
+    # An abbreviation: each word gives its first letter, or the first two where the first is a prefix (דר״ע: דרבי עקיבא).
+    def match(rest, i):
+        if not rest:
+            return i - at
+        if i >= len(words) or i - at > 6:
+            return 0
+        word = words[i]
+        for take in (2, 1):
+            if len(rest) >= take and word.startswith(rest[:take]) and (take == 1 or word[0] in "דובלהשמכ"):
+                found = match(rest[take:], i + 1)
+                if found:
+                    return found
+        return 0
+    return match(letters, at)
+
+
+def fuzzy_score(tokens, words):
+    """The longest run of the quotation's tokens found in order in [words], as a share of the tokens."""
+    if not tokens or not words:
+        return 0.0
+    best = 0
+    for start in range(len(words)):
+        run, i = 0, start
+        for token in tokens:
+            used = token_length(token, words, i)
+            if used:
+                run, i = run + 1, i + used
+            elif run:
+                break
+        best = max(best, run)
+        if best == len(tokens):
+            break
+    # A quotation often runs on into the commentator's own words: four words found in a row are enough to count
+    # as a match; the longer run still wins.
+    return min(1.0, best / min(len(tokens), QUOTE_RUN)) + best / 1000
+
+
+def glossed_place(comment, source, candidates, glosses, low, high, named):
+    """
+    As dh_place, for a work that quotes Rashi and Tosafot as often as the Gemara: a comment is matched with their
+    headwords on each segment ([glosses]: {address: {"rashi": [words], "tosafot": [words]}}) as well as with the
+    Gemara's words, allowing for abbreviations and plene spelling: only with the one it names, when it names one
+    ([named]), else with all three. A paragraph that goes on with the comment before goes where it does.
+    """
+    if low is not None and low == high:
+        return candidates[low][0], low
+    kind, _ = headword(comment)
+    quote, tokens = cited_tokens(comment)
+    if (kind == "same" or quote == "same") and low is not None:
+        return candidates[low][0], low
+    if not tokens or (len(tokens) == 1 and (tokens[0][0] != "word" or len(tokens[0][1]) < 4)):
+        return None
+    kinds = [source] if named else [source] + [k for k in ("gemara", "rashi", "tosafot") if k != source]
+    scored = []
+    for i, (address, segment) in enumerate(candidates):
+        best = 0.0
+        for k in kinds:
+            heads = [segment] if k == "gemara" else glosses.get(address, {}).get(k, [])
+            best = max([best] + [fuzzy_score(tokens, head) for head in heads])
+        scored.append((best, i, address))
+    stretch = [s for s in scored if (low is None or s[1] >= low) and (high is None or s[1] <= high)]
+    if len(tokens) == 1:
+        hits = [s for s in stretch if s[0] >= 1]
+        return (hits[0][2], hits[0][1]) if len(hits) == 1 else None
+    top = max((s[0] for s in stretch), default=0)
+    if top < MIN_SCORE:
+        # Out of order: only a long quotation (QUOTE_RUN words in a row) found on just one segment of the daf.
+        top = max(s[0] for s in scored)
+        best = [s for s in scored if s[0] == top]
+        if top >= 1 + QUOTE_RUN / 1000 and len(best) == 1:
+            return best[0][2], best[0][1]
+        return None
+    first = next(s for s in stretch if s[0] == top)
+    return first[2], first[1]
+
+
 def within(address, start, until):
     """Whether a segment is the linked one, or in the linked range."""
     if address == start:
@@ -364,7 +528,7 @@ def section_of(corpus, address):
     return address.rsplit(":", 1)[0] if ":" in address else ""
 
 
-def place(corpus, base, comments, base_titles, links):
+def place(corpus, base, comments, base_titles, links, glosses=None):
     """
     Sets each comment's .book (asset name), .address and .how ("address", "link", "headword"; "heading" for a
     chapter's closing line, which is no comment); returns a report {"address", "link", "headword", "heading",
@@ -456,14 +620,28 @@ def place(corpus, base, comments, base_titles, links):
         # Where a link places each comment of the daf or chapter (its segment's index), or None.
         anchors = [index.get(c.address) if c.how == "link" and c.book == book else None for c in group]
         linked = [i for i, at in enumerate(anchors) if at is not None]
+        cited = effective_sources(group) if glosses is not None else None
+
+        def find(i, low, high):
+            if cited is None:
+                return dh_place(group[i].raw, candidates, low, high)
+            return glossed_place(group[i].raw, cited[i], candidates, glosses.get(book, {}), low, high,
+                                 named_source(group[i].raw) in ("rashi", "tosafot", "gemara"))
         # Tried first on the linked comments, each between its linked neighbours: does the headword find the
         # segment the link names?
         for k, i in enumerate(linked):
             low = anchors[linked[k - 1]] if k else None
             high = anchors[linked[k + 1]] if k + 1 < len(linked) else None
+            if cited is not None:
+                # Such a work goes through the Gemara, Rashi and Tosafot of a daf one after the other: each is in
+                # the text's order only among comments on the same.
+                same = [j for j in linked if cited[j] == cited[i]]
+                at = same.index(i)
+                low = anchors[same[at - 1]] if at else None
+                high = anchors[same[at + 1]] if at + 1 < len(same) else None
             if low is not None and low == high:
                 continue  # placed by its neighbours alone, not by its headword
-            found = dh_place(group[i].raw, candidates, low, high)
+            found = find(i, low, high)
             if found:
                 report["dh_tried"] += 1
                 report["dh_right"] += within(found[0], group[i].address, group[i].until)
@@ -473,18 +651,30 @@ def place(corpus, base, comments, base_titles, links):
             candidates = sections[book][section]
             index = {a: i for i, (a, _) in enumerate(candidates)}
             anchors = [index.get(c.address) if c.how == "link" and c.book == book else None for c in group]
+            cited = effective_sources(group) if glosses is not None else None
             low = None
+            lows = {}  # glossed: the last placed segment of each source
             for i, comment in enumerate(group):
                 if anchors[i] is not None:
                     low = anchors[i]
+                    if cited is not None:
+                        lows[cited[i]] = anchors[i]
                     continue
                 if comment.how:
                     continue
-                high = next((at for at in anchors[i + 1:] if at is not None), None)
-                found = dh_place(comment.raw, candidates, low, high)
+                if cited is None:
+                    high = next((at for at in anchors[i + 1:] if at is not None), None)
+                    found = dh_place(comment.raw, candidates, low, high)
+                else:
+                    low = lows.get(cited[i])
+                    high = next((at for j, at in enumerate(anchors[i + 1:], i + 1) if at is not None and cited[j] == cited[i]), None)
+                    found = glossed_place(comment.raw, cited[i], candidates, glosses.get(book, {}), low, high,
+                                          named_source(comment.raw) in ("rashi", "tosafot", "gemara"))
                 if found:
                     comment.book, comment.address, comment.how = book, found[0], "headword"
                     low = found[1]
+                    if cited is not None:
+                        lows[cited[i]] = found[1]
     for comment in comments:
         report[comment.how or "unplaced"] += 1
     report["dh_trusted"] = int(trusted)
