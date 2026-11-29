@@ -126,6 +126,32 @@ class LearningTextsViewModelTest {
     }
 
     @Test
+    fun aLostConnectionKeepsWhatArrivedAndTheNextTryGoesOnFromThere() = runTest {
+        var offline = true
+        val offsets = mutableListOf<Long>()
+        // Sends half and drops the line the first time; on the next try, sends the rest after what the file holds.
+        val downloader = PackDownloader { _, target, onBytes, _ ->
+            offsets += if (target.isFile) target.length() else 0L
+            if (offline) {
+                target.writeBytes(rashi.copyOf(rashi.size / 2))
+                offline = false
+                throw IOException("connection lost")
+            }
+            target.appendBytes(rashi.copyOfRange(target.length().toInt(), rashi.size))
+            onBytes(rashi.size.toLong())
+        }
+        val viewModel = LearningTextsViewModel(store(downloader))
+        viewModel.download("bavli-rashi")
+        advanceUntilIdle()
+        assertEquals(PackState.Failed(PackFailure.Network), viewModel.uiState.value.rows.single().state)
+        viewModel.download("bavli-rashi")
+        advanceUntilIdle()
+        assertEquals(PackState.Installed, viewModel.uiState.value.rows.single().state)
+        assertEquals(listOf(0L, rashi.size / 2L), offsets)
+        assertEquals(listOf("bavli-rashi"), root.list()!!.toList())
+    }
+
+    @Test
     fun aDamagedFileIsRefused() = runTest {
         val viewModel = LearningTextsViewModel(store(FakeDownloader({ zip("bavli-tosafot") })))
         viewModel.download("bavli-rashi")

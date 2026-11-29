@@ -16,8 +16,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -66,27 +68,52 @@ enum class PackFailure {
     Storage,
 }
 
-/** Fetches a URL into a file, reporting bytes as they arrive; stops (throwing) when [stillWanted] turns false. */
+/**
+ * Fetches a URL into a file, reporting the file's size as bytes arrive; stops (throwing) when [stillWanted] turns
+ * false. A [target] that already holds the start of the file is continued, where the server allows it.
+ */
 fun interface PackDownloader {
     fun download(url: String, target: File, onBytes: (Long) -> Unit, stillWanted: () -> Boolean)
 }
 
-/** [PackDownloader] over plain HttpURLConnection, following GitHub's redirect to its download host. */
+/**
+ * [PackDownloader] over plain HttpURLConnection, following GitHub's redirect to its download host. A download cut
+ * short is resumed with an HTTP Range request; a server that answers with the whole file instead (200) gets it
+ * written from the start, and one that says the range is past the end (416) means the file is already complete.
+ * Either way the caller checks the SHA-256 of what results.
+ */
 class HttpPackDownloader @Inject constructor() : PackDownloader {
     override fun download(url: String, target: File, onBytes: (Long) -> Unit, stillWanted: () -> Boolean) {
         var location = url
+        val have = if (target.isFile) target.length() else 0L
         repeat(MaxRedirects) {
             val connection = URL(location).openConnection() as HttpURLConnection
             connection.instanceFollowRedirects = false
             connection.connectTimeout = TimeoutMillis
             connection.readTimeout = TimeoutMillis
+            if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
             try {
                 when (val code = connection.responseCode) {
                     in 300..399 -> location = URL(URL(location), connection.getHeaderField("Location")).toString()
-                    HttpURLConnection.HTTP_OK -> {
-                        connection.inputStream.use { input -> target.outputStream().use { output -> copy(input, output, onBytes, stillWanted) } }
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        // Only a range that starts exactly where the file stops is appended; anything else is
+                        // dropped, so the next try starts from nothing.
+                        val from = connection.getHeaderField("Content-Range")?.let(ContentRangeStart::find)?.groupValues?.get(1)?.toLongOrNull()
+                        if (from != have) {
+                            target.delete()
+                            throw IOException("Range $from does not continue $have bytes")
+                        }
+                        onBytes(have)
+                        connection.inputStream.use { input ->
+                            FileOutputStream(target, true).use { output -> copy(input, output, have, onBytes, stillWanted) }
+                        }
                         return
                     }
+                    HttpURLConnection.HTTP_OK -> {
+                        connection.inputStream.use { input -> target.outputStream().use { output -> copy(input, output, 0, onBytes, stillWanted) } }
+                        return
+                    }
+                    RangeNotSatisfiable -> if (have > 0) return else throw IOException("HTTP 416 for $location")
                     else -> throw IOException("HTTP $code for $location")
                 }
             } finally {
@@ -99,12 +126,14 @@ class HttpPackDownloader @Inject constructor() : PackDownloader {
     private companion object {
         const val MaxRedirects = 5
         const val TimeoutMillis = 30_000
+        const val RangeNotSatisfiable = 416
+        val ContentRangeStart = Regex("""bytes (\d+)-""")
     }
 }
 
-private fun copy(input: InputStream, output: java.io.OutputStream, onBytes: (Long) -> Unit, stillWanted: () -> Boolean) {
+private fun copy(input: InputStream, output: OutputStream, start: Long, onBytes: (Long) -> Unit, stillWanted: () -> Boolean) {
     val buffer = ByteArray(64 * 1024)
-    var total = 0L
+    var total = start
     while (true) {
         if (!stillWanted()) throw CancellationException("Download cancelled")
         val read = input.read(buffer)
@@ -117,10 +146,11 @@ private fun copy(input: InputStream, output: java.io.OutputStream, onBytes: (Lon
 
 /**
  * The commentary packs on this phone: which are installed, downloading or failed, and getting, checking and
- * unpacking them. A pack is downloaded to a temporary file, its SHA-256 checked against the manifest, unpacked
- * into a temporary folder, and only then renamed into place, so a pack is either whole or absent; whatever a
- * process death leaves half-done is cleared at the next start. Work runs in the application's scope, so it goes on
- * when the reader or Settings is left.
+ * unpacking them. A pack is downloaded to a temporary file named by its SHA-256, checked against the manifest,
+ * unpacked into a temporary folder, and only then renamed into place, so a pack is either whole or absent. A download
+ * a lost connection or a process death cuts short keeps what it got and goes on from there next time; a cancelled
+ * one, or one that turns out damaged, starts again. Work runs in the application's scope, so it goes on when the
+ * reader or Settings is left.
  */
 class CommentaryPackStore(
     val manifest: CommentaryManifest,
@@ -145,8 +175,10 @@ class CommentaryPackStore(
 
     init {
         scope.launch(io) {
-            // A download or unpacking a process death cut short leaves only these.
-            root.listFiles()?.filter { it.name.startsWith(TempPrefix) }?.forEach { it.deleteRecursively() }
+            // Unpacking a process death cut short leaves a folder; a download, the file it got so far, which is kept
+            // to resume, unless it belongs to no pack of this manifest.
+            val resumable = manifest.packs.map { partialName(it) }.toSet()
+            root.listFiles()?.filter { it.name.startsWith(TempPrefix) && it.name !in resumable }?.forEach { it.deleteRecursively() }
             measure()
         }
     }
@@ -162,9 +194,9 @@ class CommentaryPackStore(
     fun download(id: String) {
         val pack = manifest.pack(id) ?: return
         if (jobs[id]?.isActive == true || states.value[id] == PackState.Installed) return
-        set(id, PackState.Downloading(0, pack.bytes))
+        val file = File(root, partialName(pack))
+        set(id, PackState.Downloading(if (file.isFile) file.length() else 0, pack.bytes))
         jobs[id] = scope.launch(io) {
-            val file = File(root, "$TempPrefix${pack.id}.zip")
             try {
                 root.mkdirs()
                 val job = coroutineContext[Job]
@@ -173,21 +205,26 @@ class CommentaryPackStore(
                 }
                 ensureActive()
                 install(pack, file)
+                file.delete()
             } catch (cancelled: CancellationException) {
+                // Cancelled on purpose: nothing is kept.
+                file.delete()
                 set(id, PackState.NotInstalled)
                 throw cancelled
             } catch (_: IOException) {
+                // What arrived is kept, and the next try goes on from there.
                 set(id, PackState.Failed(PackFailure.Network))
-            } finally {
-                file.delete()
             }
         }
     }
 
     fun cancel(id: String) {
         jobs.remove(id)?.cancel()
+        manifest.pack(id)?.let { File(root, partialName(it)).delete() }
         set(id, PackState.NotInstalled)
     }
+
+    private fun partialName(pack: CommentaryPack) = "$TempPrefix${pack.sha256}.zip"
 
     fun remove(id: String) {
         jobs.remove(id)?.cancel()
@@ -221,6 +258,8 @@ class CommentaryPackStore(
     private fun install(pack: CommentaryPack, file: File) {
         set(pack.id, PackState.Installing)
         if (sha256(file) != pack.sha256) {
+            // Damaged, or resumed onto something else: the next try starts from nothing.
+            file.delete()
             set(pack.id, PackState.Failed(PackFailure.Checksum))
             return
         }
