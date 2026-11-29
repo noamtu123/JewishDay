@@ -47,14 +47,15 @@ public data class ReadingPart(
     val showPages: Boolean = true,
     // Whether the footnotes within the span are shown; not where one is read on a day of its own.
     val withNotes: Boolean = true,
-    // Whether reaching the book's end here finishes it (not for a Shekalim perek shown on its first daf too).
-    val canFinish: Boolean = true,
 )
 
-/** Where the text shown is not exactly the day's reading, what it is instead. */
+/** Where the text shown is not the day's scheduled reading, why. */
 public enum class ReadingNote {
-    /** The Bavli's Shekalim: the edition does not mark the Bavli's pages, so the whole perek (or two) the daf is in. */
-    WholeChapters,
+    /** 15 Elul's "כללים" in the Kitzur calendar, which is not among the Kitzur's simanim: nothing to show. */
+    KitzurKlalim,
+
+    /** Adar II's Hilchot Shmita v'Terumah (in the Blum edition only): the calendar's other track is shown. */
+    KitzurAdarII,
 }
 
 /** A day's reading on one track, in order: usually one part, more when it crosses books. */
@@ -80,7 +81,7 @@ public fun readingPlan(track: OfflineLearningTrack, date: LocalDate): ReadingPla
         OfflineLearningTrack.TehillimYomi -> tehillimParts(date)
         OfflineLearningTrack.TanakhYomi -> tanakhYomi(date)?.let { tanakhParts(it.verses) }
         OfflineLearningTrack.ShemiratHaLashon -> shemiratHaLashonParts(date)
-        OfflineLearningTrack.KitzurShulchanAruch -> kitzurParts(date)
+        OfflineLearningTrack.KitzurShulchanAruch -> return kitzurPlan(date)
     }
     return parts?.takeIf { it.isNotEmpty() }?.let { ReadingPlan(track, date, it) }
 }
@@ -95,7 +96,6 @@ private fun bavliPlan(date: LocalDate): ReadingPlan? {
     fun mishnah(name: String, from: String, to: String) =
         ReadingPart(TextBook(TextCollection.Mishnah, name), TextSpan.Segments(mishnahRef(from), mishnahRef(to)))
     return when (daf.masechtaNumber) {
-        BavliShekalim -> shekalimPlan(date, daf.daf)
         // Meilah ends on 22a; the rest of the daf is Kinnim's first perek.
         BavliMeilah -> if (daf.daf == KinnimFirstDaf) {
             plan(track, date, bavli("Meilah", daf.daf), mishnah("Kinnim", "1:1", "1:4"))
@@ -116,7 +116,6 @@ private fun bavliPlan(date: LocalDate): ReadingPlan? {
 private fun mishnahRef(place: String): SegmentRef = chapterAndNumber(place)
 
 // KosherJava's masechta numbers for the tractates the Vilna Shas prints without a Bavli of their own.
-private const val BavliShekalim = 4
 private const val BavliMeilah = 35
 private const val BavliKinnim = 36
 private const val BavliMiddot = 38
@@ -132,26 +131,6 @@ private val MiddotDafim = mapOf(
     36 to ("3:2" to "4:2"),
     37 to ("4:3" to "5:4"),
 )
-
-// Where each perek of Shekalim starts in the Vilna Shas (daf, and whether at its top): the same outlines.
-// The Guggenheimer text does not mark these pages, so a daf shows the whole perek it is in, or both where
-// one ends and the next begins on it.
-private val ShekalimPerekStarts = listOf(2 to true, 5 to false, 7 to false, 9 to false, 13 to false, 15 to false, 19 to true, 21 to false)
-
-private fun shekalimPlan(date: LocalDate, daf: Int): ReadingPlan? {
-    val last = ShekalimPerekStarts.indexOfLast { it.first <= daf }.takeIf { it >= 0 } ?: return null
-    val (start, atTop) = ShekalimPerekStarts[last]
-    val first = if (start == daf && !atTop) last - 1 else last
-    val book = TextBook(TextCollection.Yerushalmi, "Shekalim")
-    val span = TextSpan.Segments(SegmentRef("${first + 1}:1"), ShekalimChapterEnds[last])
-    val part = ReadingPart(book, span, showPages = false, canFinish = daf == ShekalimLastDaf)
-    return plan(OfflineLearningTrack.DafYomiBavli, date, part, note = ReadingNote.WholeChapters)
-}
-
-private const val ShekalimLastDaf = 22
-
-// The last halacha of each of Shekalim's eight chapters in the edition.
-private val ShekalimChapterEnds = listOf("1:4", "2:5", "3:3", "4:5", "5:4", "6:4", "7:3", "8:4").map { SegmentRef(it) }
 
 // Guggenheimer's Niddah stops after 4:1: the Yerushalmi has no gemara on the rest of chapter four, only its
 // mishnayot, which the edition leaves out. Vilna 12b runs on through 4:5, and 13a begins at 4:6 (Mechon-Mamre's
@@ -244,16 +223,23 @@ internal fun tanakhParts(verses: String): List<ReadingPart>? {
 // "133:27-134:1", "40:14-40:E", "50:1-10".
 private val KitzurRange = Regex("^(\\d+):(\\d+)-(?:(\\d+):)?(\\d+|E)$")
 
-private fun kitzurParts(date: LocalDate): List<ReadingPart>? {
+private fun kitzurPlan(date: LocalDate): ReadingPlan? {
     val reading = kitzurShulchanAruch(date) ?: return null
-    // A leap year's Adar II reads Hilchot Shmita v'Terumah, which the edition does not have; the review of
-    // Hilchot Brachot offered beside it does. ("Klalim", on 15 Elul, is not in it either.)
-    val match = KitzurRange.find(reading.alternative ?: reading.reading) ?: return null
+    val track = OfflineLearningTrack.KitzurShulchanAruch
+    // 15 Elul: "Klalim", between the end of the book and the cycle's new start; no siman of the Kitzur.
+    if (reading.reading == KitzurKlalim) return ReadingPlan(track, date, emptyList(), ReadingNote.KitzurKlalim)
+    // A leap year's Adar II reads Hilchot Shmita v'Terumah, which only the Blum edition prints; the review of
+    // Hilchot Brachot the calendar offers beside it is in every edition.
+    val range = reading.alternative ?: reading.reading
+    val match = KitzurRange.find(range) ?: return null
     val (siman, seif, endSiman, endSeif) = match.destructured
     val start = SegmentRef(siman, seif.toInt())
     val end = SegmentRef(endSiman.ifEmpty { siman }, endSeif.toIntOrNull())
-    return listOf(ReadingPart(KitzurBook, TextSpan.Segments(start, end)))
+    val note = if (reading.alternative != null) ReadingNote.KitzurAdarII else null
+    return ReadingPlan(track, date, listOf(ReadingPart(KitzurBook, TextSpan.Segments(start, end))), note)
 }
+
+private const val KitzurKlalim = "Klalim"
 
 // The schedule's places: "8.4" (chapter.paragraph), the introduction's plain "13", and the one footnote
 // read on a day of its own, chelek bet 19:11's.

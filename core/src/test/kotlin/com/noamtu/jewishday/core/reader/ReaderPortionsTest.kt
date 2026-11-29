@@ -87,15 +87,24 @@ class ReaderPortionsTest {
             listOf("34: Middot 1:1-2:2", "35: Middot 2:3-3:1", "36: Middot 3:2-4:2", "37: Middot 4:3-5:4"),
             special.getValue("38"),
         )
-        // Shekalim: whole perakim, from the perek the daf starts in to the one it ends in.
-        assertEquals(
-            listOf(
-                "1:1-1:4", "1:1-1:4", "1:1-1:4", "1:1-2:5", "2:1-2:5", "2:1-3:3", "3:1-3:3", "3:1-4:5", "4:1-4:5",
-                "4:1-4:5", "4:1-4:5", "4:1-5:4", "5:1-5:4", "5:1-6:4", "6:1-6:4", "6:1-6:4", "6:1-6:4", "7:1-7:3",
-                "7:1-7:3", "7:1-8:4", "8:1-8:4",
-            ),
-            special.getValue("4").map { it.substringAfter("Shekalim ").replace(Regex(":\\d+(?=-|$)"), "") },
-        )
+    }
+
+    @Test
+    fun shekalimsDafimTileTheWholeText() {
+        // Read from a scan of the Vilna Shas (tools/learning-texts/shekalim-bavli-pages.tsv): 2a-22b, every
+        // line of the text on exactly one daf, in order.
+        val book = library.book(TextBook(TextCollection.Bavli, "Shekalim"))!!
+        var next = 0
+        for (daf in 2..22) {
+            val lines = book.index.lines(TextSpan.Daf(daf))!!
+            assertEquals("daf $daf", next, lines.first)
+            next = lines.last + 1
+        }
+        assertEquals(book.index.lineCount, next)
+        val opening = library.portion(
+            ReadingPlan(OfflineLearningTrack.DafYomiBavli, start, listOf(ReadingPart(TextBook(TextCollection.Bavli, "Shekalim"), TextSpan.Daf(13)))),
+        )!!.segments().first().text.withoutHebrewPoints()
+        assertTrue(opening, opening.startsWith("אמר רבי יוסה. קיימתיה"))
     }
 
     private fun tamid25bEnd(): Int =
@@ -209,11 +218,17 @@ class ReaderPortionsTest {
             val reading = kitzurShulchanAruch(date) ?: continue
             val match = range.find(reading.alternative ?: reading.reading)
             if (match == null) {
-                // Only "Klalim" (15 Elul), which the edition does not have.
+                // Only "Klalim" (15 Elul), which the edition does not have: the reader opens to say so.
                 assertEquals("$date", "Klalim", reading.reading)
-                assertNull(readingPlan(OfflineLearningTrack.KitzurShulchanAruch, date))
+                val plan = readingPlan(OfflineLearningTrack.KitzurShulchanAruch, date)!!
+                assertEquals(ReadingNote.KitzurKlalim, plan.note)
+                assertTrue(plan.parts.isEmpty())
+                assertNotNull(library.portion(plan))
                 continue
             }
+            // Adar II shows the calendar's other track, and says why.
+            val note = readingPlan(OfflineLearningTrack.KitzurShulchanAruch, date)!!.note
+            assertEquals("$date", if (reading.alternative != null) ReadingNote.KitzurAdarII else null, note)
             days++
             val (siman, seif, endSiman, endSeif) = match.destructured
             val portion = portion(OfflineLearningTrack.KitzurShulchanAruch, date)

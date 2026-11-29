@@ -375,7 +375,6 @@
     <string name="about_texts_license_by">רישיון CC BY 4.0</string>
     <string name="reader_text_smaller">הקטנת הטקסט</string>
     <string name="reader_text_larger">הגדלת הטקסט</string>
-    <string name="reader_note_whole_chapters">במהדורה זו אין סימון לדפי הבבלי במסכת שקלים, ולכן מוצג כל הפרק שהדף נמצא בו (ושני הפרקים, כשאחד מסתיים בו).</string>
     <string name="about_texts_kitzur">קיצור שולחן ערוך מנוקד: מהדורת תורת אמת, שספריא מסמנת כנחלת הכלל.</string>
     <string name="about_texts_shemirat_halashon">שמירת הלשון ומשנה תורה המנוקד: מהדורת תורת אמת, ברישיון CC BY-NC-SA 2.5 (ייחוס, שימוש לא מסחרי, שיתוף זהה).</string>
     <string name="about_texts_torat_emet_terms">תנאי השימוש של תורת אמת</string>
@@ -386,4 +385,6 @@
     <string name="reader_finished_cycle">בזה נשלם מחזור %1$s.</string>
     <string name="about_texts_font">גופן עברי: Noto Serif Hebrew, מאת Noto Project Authors, ברישיון SIL Open Font License 1.1.</string>
     <string name="about_texts_license_by_nc">רישיון CC BY-NC 4.0</string>
+    <string name="reader_note_kitzur_klalim">היום בלוח קיצור שולחן ערוך היומי: „כללים“, ביום שבין סיום הספר לתחילת המחזור מחדש. אין זה אחד מ־221 הסימנים של הקיצור, והוא אינו כלול במהדורה החופשית שבאפליקציה.</string>
+    <string name="reader_note_kitzur_adar_ii">באדר ב׳ של שנה מעוברת הלוח קורא הלכות שמיטה ותרומות, נספח שבסוף מהדורת בלום ואינו כלול במהדורה החופשית שבאפליקציה. מוצג כאן המסלול השני שהלוח מציע לימים אלה: חזרה על הלכות ברכות ותפילה.</string>
 </resources>

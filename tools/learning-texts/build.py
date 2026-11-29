@@ -227,7 +227,8 @@ def bavli_book(data, index, vocalized):
 
 def perek_names(index, table):
     """The tractate's perek names in order, from its index's [table] of contents."""
-    return [node["heTitle"].strip() for node in json.loads(index)["alts"][table]["nodes"]]
+    # Some indexes name them "פרק א"; the reader adds "פרק" itself.
+    return [re.sub(r"^פרק\s+", "", node["heTitle"].strip()) for node in json.loads(index)["alts"][table]["nodes"]]
 
 
 VILNA_PAGE = re.compile(r"<i data-overlay=\"Vilna Pages\" data-value=\"(\d+[ab])\"></i>")
@@ -324,6 +325,67 @@ def filled(chapter, segments, printed):
     if all(isinstance(segment, str) for segment in result):
         raise SystemExit(f"Rambam chapter {chapter}: a fill that fills nothing")
     return result
+
+
+SHEKALIM_PAGES = os.path.join(HERE, "shekalim-bavli-pages.tsv")
+
+
+def letters(text):
+    """A word or text reduced to its Hebrew letters: no nikud, no punctuation, no markup."""
+    return re.sub(r"[^א-ת]", "", re.sub(r"<[^>]*>", "", text))
+
+
+def shekalim_bavli_book(data, index):
+    """
+    Shekalim as the Vilna Shas prints it, amud by amud (2a-22b): Guggenheimer's Yerushalmi text, cut where
+    each Vilna page begins (shekalim-bavli-pages.tsv). A segment a page break falls in is split there.
+    """
+    pages = {}
+    with open(SHEKALIM_PAGES, encoding="utf-8") as table:
+        for row in table:
+            if row.startswith("#") or not row.strip():
+                continue
+            amud_key, address, opening = row.rstrip("\n").split("\t")
+            pages.setdefault(address, []).append((amud_key, opening.split()))
+    names = perek_names(index, "Vilna")
+    book = Book()
+    placed = 0
+    for chapter, halachot in enumerate(json.loads(data)["text"], start=1):
+        perek_line = len(book.lines)
+        for halacha, segments in enumerate(halachot, start=1):
+            for number, segment in enumerate(segments, start=1):
+                # A page mark between two words must not join them.
+                words = clean_talmud(re.sub(r"<i data-overlay=[^>]*></i>", " ", segment)).split(" ")
+                cuts = []
+                for amud_key, opening in pages.get(f"{chapter}:{halacha}:{number}", []):
+                    # The table's opening words leave out words of a single letter once ו and י are dropped
+                    # (as the scan's OCR was matched); they may run on into the next segment.
+                    kept = [i for i, w in enumerate(words) if len(re.sub("[וי]", "", letters(w))) >= 2]
+                    found = [
+                        kept[k] for k in range(len(kept))
+                        if min(len(opening), len(kept) - k) >= 2
+                        and [letters(words[i]) for i in kept[k:k + len(opening)]] == opening[:len(kept) - k]
+                    ]
+                    if len(found) != 1:
+                        raise SystemExit(f"Shekalim {amud_key}: its opening words occur {len(found)} times in {chapter}:{halacha}:{number}")
+                    cuts.append((found[0], amud_key))
+                start = 0
+                first_piece = True
+                for cut, amud_key in sorted(cuts) + [(len(words), None)]:
+                    if cut > start:
+                        if not book.index:
+                            raise SystemExit("Shekalim: text before 2a")
+                        book.line(finish(" ".join(words[start:cut])), continues=not first_piece)
+                        first_piece = False
+                    if amud_key is not None:
+                        book.section(amud_key)
+                        placed += 1
+                    start = cut
+        if chapter <= len(names):
+            book.perek(perek_line, names[chapter - 1])
+    if placed != 42:
+        raise SystemExit(f"Shekalim: {placed} of the 42 Vilna pages placed")
+    return book
 
 
 def chapters_book(data, clean, fills=None):
@@ -550,6 +612,8 @@ def build():
             yerushalmi_book(name, data, files[("yerushalmi-index", name)]).write(os.path.join(OUT, "yerushalmi"), name)
         elif collection == "tanakh":
             chapters_book(data, clean_tanakh).write(os.path.join(OUT, "tanakh"), name)
+    shekalim_bavli_book(files[("yerushalmi", "Shekalim")], files[("yerushalmi-index", "Shekalim")]).write(
+        os.path.join(OUT, "bavli"), "Shekalim")
     mishnah = by_app_name("mishnah", files, [row[0] for row in schedule_table("MishnahTractateTable")],
                           {"pirkeiavot": "avot"})
     named = 0

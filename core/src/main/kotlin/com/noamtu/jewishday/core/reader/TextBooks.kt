@@ -46,10 +46,11 @@ public data class TextBook(val collection: TextCollection, val name: String) {
     public val indexPath: String get() = "texts/${collection.directory}/$assetName.idx"
 }
 
-// The Bavli by KosherJava's masechta number. Shekalim (the Yerushalmi's, paged as the Vilna Shas prints
-// it), Kinnim and Middot (Mishnah alone) are not in this edition: null, read from other books (ReadingPlans.kt).
+// The Bavli by KosherJava's masechta number. Shekalim is the Yerushalmi's text, cut into the Vilna Shas's
+// pages (tools/learning-texts/shekalim-bavli-pages.tsv); Kinnim and Middot (Mishnah alone) are null, read
+// from the Mishnah (ReadingPlans.kt).
 internal val BavliBooks: List<String?> = listOf(
-    "Berakhot", "Shabbat", "Eruvin", "Pesachim", null, "Yoma", "Sukkah", "Beitzah", "Rosh Hashanah", "Taanit",
+    "Berakhot", "Shabbat", "Eruvin", "Pesachim", "Shekalim", "Yoma", "Sukkah", "Beitzah", "Rosh Hashanah", "Taanit",
     "Megillah", "Moed Katan", "Chagigah", "Yevamot", "Ketubot", "Nedarim", "Nazir", "Sotah", "Gittin", "Kiddushin",
     "Bava Kamma", "Bava Metzia", "Bava Batra", "Sanhedrin", "Makkot", "Shevuot", "Avodah Zarah", "Horayot",
     "Zevachim", "Menachot", "Chullin", "Bekhorot", "Arakhin", "Temurah", "Keritot", "Meilah", null, "Tamid", null,

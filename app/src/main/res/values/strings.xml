@@ -706,8 +706,6 @@
     <string name="reader_text_smaller">Smaller text</string>
     <!-- The reader's button that makes the text larger. -->
     <string name="reader_text_larger">Larger text</string>
-    <!-- Reader note on the Bavli's Shekalim days: the edition has no Vilna Bavli page breaks for this tractate. -->
-    <string name="reader_note_whole_chapters">This edition does not mark the Bavli\'s pages in Shekalim, so the whole perek the daf is in is shown (both perakim, where one ends on it).</string>
     <!-- About: credit line. Keep "Torat Emet" exact. -->
     <string name="about_texts_kitzur">Kitzur Shulchan Aruch, vocalized: the Torat Emet edition, marked public domain by Sefaria.</string>
     <!-- About: credit line. Keep "Torat Emet" and the licence name exact; it allows non-commercial use only. -->
@@ -730,4 +728,8 @@
     <string name="about_texts_font">Hebrew font: Noto Serif Hebrew, by the Noto Project Authors, licensed under the SIL Open Font License 1.1.</string>
     <!-- About row: open the CC BY-NC licence. -->
     <string name="about_texts_license_by_nc">CC BY-NC 4.0 licence</string>
+    <!-- Reader note on 15 Elul, when the Kitzur Yomi calendar's portion is "Klalim" (כללים). Keep "כללים" in Hebrew. -->
+    <string name="reader_note_kitzur_klalim">Today the Kitzur Yomi calendar has “כללים” (Klalim), on the day between finishing the book and starting the cycle again. It is not one of the Kitzur\'s 221 simanim, and the free edition the app carries does not include it.</string>
+    <!-- Reader note on the days of a leap year's Adar II, when the Kitzur Yomi calendar offers two tracks. -->
+    <string name="reader_note_kitzur_adar_ii">In a leap year\'s Adar II the calendar reads Hilchot Shmita and Terumot, an appendix printed at the back of the Blum edition, which the free edition the app carries does not include. Shown here is the calendar\'s other track for these days: a review of the laws of brachot and tefillah.</string>
 </resources>

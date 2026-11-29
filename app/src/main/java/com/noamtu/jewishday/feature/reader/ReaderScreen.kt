@@ -401,11 +401,16 @@ private fun PortionHeader(state: ReaderUiState) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Said plainly where the text shown is not exactly the day's daf.
-        if (state.portion?.plan?.note == ReadingNote.WholeChapters) {
+        // Said plainly where the text shown is not the day's scheduled reading.
+        val note = when (state.portion?.plan?.note) {
+            ReadingNote.KitzurKlalim -> R.string.reader_note_kitzur_klalim
+            ReadingNote.KitzurAdarII -> R.string.reader_note_kitzur_adar_ii
+            null -> null
+        }
+        if (note != null) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.reader_note_whole_chapters),
+                text = stringResource(note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )

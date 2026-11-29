@@ -98,11 +98,12 @@ public class TextLibrary(private val store: TextStore) {
             // The book ends here, unless the reading goes on into more of the same tractate (Yerushalmi
             // Niddah's last mishnayot, read from the Mishnah).
             val continues = plan.parts.getOrNull(position + 1)?.book?.name == part.book.name
-            if (lines.last == loaded.index.lineCount - 1 && !continues && !notesOnly && part.canFinish) {
+            if (lines.last == loaded.index.lineCount - 1 && !continues && !notesOnly) {
                 blocks += completions(plan.track, part.book).map(ReaderBlock::Finished)
             }
         }
-        return ReaderPortion(plan, blocks).takeIf { portion -> portion.blocks.any { it is ReaderBlock.Segment } }
+        // A day whose reading the edition does not have still opens, to say so (its note).
+        return ReaderPortion(plan, blocks).takeIf { portion -> plan.note != null || portion.blocks.any { it is ReaderBlock.Segment } }
     }
 
     private fun completions(track: OfflineLearningTrack, book: TextBook): List<Completion> = buildList {

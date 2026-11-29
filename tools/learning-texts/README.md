@@ -34,8 +34,12 @@ page starts, `C line` a line continues the segment above it, `N line` a line is 
 
 The Bavli cycle's tractates without a Bavli of their own are read from the other books: Kinnim and Middot
 from the Mishnah (each Vilna daf's mishnayot are listed in `core/.../reader/ReadingPlans.kt`), and Shekalim
-from the Yerushalmi, shown as the whole perek the daf is in, since no free edition marks the Bavli's pages
-there. Yerushalmi Niddah ends with mishnayot the edition leaves out (4:2-4:7, no gemara); they are read from
-the Kaufmann Mishnah, 13a starting at 4:6 as Sefaria's Mechon-Mamre Yerushalmi marks it.
-Not opened: the Kitzur's "Klalim" day; in Adar II the review offered beside Hilchot Shmita is shown (no free
-text of either exists).
+from the Guggenheimer Yerushalmi, cut into the Vilna Shas's own pages 2a-22b by `shekalim-bavli-pages.tsv`
+(each amud's opening words, read from a public-domain scan of the Vilna Shas on archive.org and checked
+against the page images; the scan is only a reference and nothing of it is shipped). Yerushalmi Niddah ends
+with mishnayot the edition leaves out (4:2-4:7, no gemara); they are read from the Kaufmann Mishnah, 13a
+starting at 4:6 as Sefaria's Mechon-Mamre Yerushalmi marks it.
+
+The Kitzur's 15 Elul "Klalim" and its leap-year Adar II Hilchot Shmita v'Terumot (the "הלכות תלויות בארץ" at
+the back of the Blum edition) have no free text; the reader opens on those days with a note, and in Adar II
+shows the review of the laws of brachot that the calendar offers beside it.
