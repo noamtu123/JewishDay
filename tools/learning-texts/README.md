@@ -74,21 +74,6 @@ gives those very bytes. Each zip carries `sources.txt`, every page and revision 
 attribution. A few Nach chapters number their verses as other editions do (I Samuel 24, Jeremiah 31); those
 verses' glosses are filed by their text under the bundled text's number, and the alignment report lists them.
 
-### A test build with the packs inside
-
-Before the packs are published, downloads have nothing to fetch. To try the commentary on a phone anyway, build a
-test APK with every pack inside it:
-
-```
-python3 -I tools/learning-texts/commentary.py
-./gradlew :app:assembleRelease -PbundleCommentaryPacks
-```
-
-The zips in `build/commentary-packs/` go into the APK under `assets/commentary-bundled/`; at its first start the app
-unpacks each into its packs folder, checked against the manifest's SHA-256 like a download. Settings shows them as
-built in, with no Remove. The property is off by default and never used for a release: without it the build has no
-extra task or asset, so the APK is the one F-Droid rebuilds. (The APK is about 60 MB larger.)
-
 ### Publishing (the owner runs this; nothing is uploaded by the build)
 
 The manifest points at the GitHub release `texts-1`. After building, from the repository root:

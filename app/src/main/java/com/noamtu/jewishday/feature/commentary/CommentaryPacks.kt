@@ -145,30 +145,12 @@ private fun copy(input: InputStream, output: OutputStream, start: Long, onBytes:
 }
 
 /**
- * Packs built into the APK: only a test build has any (built with -PbundleCommentaryPacks; see
- * tools/learning-texts/README.md), to try the reader's commentary before the packs are published.
- */
-interface BundledPacks {
-    /** The pack files (as the manifest names them, "bavli-rashi.zip") in the APK. */
-    val files: Set<String>
-
-    fun open(file: String): InputStream
-
-    object None : BundledPacks {
-        override val files: Set<String> = emptySet()
-
-        override fun open(file: String): InputStream = throw IOException("No packs are built in")
-    }
-}
-
-/**
  * The commentary packs on this phone: which are installed, downloading or failed, and getting, checking and
  * unpacking them. A pack is downloaded to a temporary file named by its SHA-256, checked against the manifest,
  * unpacked into a temporary folder, and only then renamed into place, so a pack is either whole or absent. A download
  * a lost connection or a process death cuts short keeps what it got and goes on from there next time; a cancelled
  * one, or one that turns out damaged, starts again. Work runs in the application's scope, so it goes on when the
- * reader or Settings is left. Packs built into a test build ([bundled]) are installed from the APK at start, the same
- * way, and cannot be removed.
+ * reader or Settings is left.
  */
 class CommentaryPackStore(
     val manifest: CommentaryManifest,
@@ -177,11 +159,7 @@ class CommentaryPackStore(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val baseUrl: () -> String,
-    private val bundled: BundledPacks = BundledPacks.None,
 ) {
-    /** The packs built into this (test) build. */
-    val bundledIds: Set<String> = manifest.packs.filter { it.file in bundled.files }.map { it.id }.toSet()
-
     /** Reads the installed packs (a pack's files are at "<id>/<book>.txt"). */
     val library = CommentaryLibrary { path -> File(root, path).takeIf(File::isFile)?.readText() }
 
@@ -202,32 +180,12 @@ class CommentaryPackStore(
             val resumable = manifest.packs.map { partialName(it) }.toSet()
             root.listFiles()?.filter { it.name.startsWith(TempPrefix) && it.name !in resumable }?.forEach { it.deleteRecursively() }
             measure()
-            installBundled()
         }
     }
 
     private fun measure() {
         _usedBytes.value = manifest.packs.filter { states.value[it.id] == PackState.Installed }
             .sumOf { pack -> File(root, pack.id).walkBottomUp().filter(File::isFile).sumOf(File::length) }
-    }
-
-    /** Unpacks each built-in pack that is not yet installed as this very file. */
-    private fun installBundled() {
-        manifest.packs.filter { it.id in bundledIds }.forEach { pack ->
-            val marker = File(File(root, pack.id), CompleteMarker)
-            if (marker.isFile && marker.readText() == pack.sha256) return@forEach
-            set(pack.id, PackState.Installing)
-            root.mkdirs()
-            val file = File(root, "${TempPrefix}bundled-${pack.id}.zip")
-            try {
-                bundled.open(pack.file).use { input -> file.outputStream().use { input.copyTo(it) } }
-                install(pack, file)
-            } catch (_: IOException) {
-                set(pack.id, PackState.Failed(PackFailure.Storage))
-            } finally {
-                file.delete()
-            }
-        }
     }
 
     private fun initialState(pack: CommentaryPack): PackState =
@@ -269,8 +227,6 @@ class CommentaryPackStore(
     private fun partialName(pack: CommentaryPack) = "$TempPrefix${pack.sha256}.zip"
 
     fun remove(id: String) {
-        // A built-in pack would only be unpacked again at the next start.
-        if (id in bundledIds) return
         jobs.remove(id)?.cancel()
         scope.launch(io) {
             File(root, id).deleteRecursively()
@@ -395,21 +351,9 @@ abstract class CommentaryModule {
                 baseUrl = {
                     settings.baseUrlOverride.ifBlank { manifest.baseUrl }.let { if (it.endsWith("/")) it else "$it/" }
                 },
-                bundled = AssetPacks(context),
             )
         }
 
         private const val ManifestAsset = "commentary-packs.tsv"
-    }
-}
-
-/** Packs in the APK's assets, under commentary-bundled/: none, unless the build was made with -PbundleCommentaryPacks. */
-private class AssetPacks(private val context: Context) : BundledPacks {
-    override val files: Set<String> = context.assets.list(Folder).orEmpty().toSet()
-
-    override fun open(file: String): InputStream = context.assets.open("$Folder/$file")
-
-    private companion object {
-        const val Folder = "commentary-bundled"
     }
 }

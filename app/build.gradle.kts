@@ -116,23 +116,6 @@ android {
     }
 }
 
-// A test build with every commentary pack inside the APK, to try the reader's commentary before the packs are
-// published: ./gradlew :app:assembleRelease -PbundleCommentaryPacks, after tools/learning-texts/commentary.py has
-// built them into build/commentary-packs/. Off by default and never used for releases: without the property the build
-// is exactly as it would be without this block (no task, no asset), so F-Droid's rebuild still matches.
-if (providers.gradleProperty("bundleCommentaryPacks").isPresent) {
-    val packs = rootProject.layout.projectDirectory.dir("build/commentary-packs")
-    val bundleCommentaryPacks = tasks.register<BundleCommentaryPacks>("bundleCommentaryPacks") {
-        this.packs.from(packs.asFileTree.matching { include("*.zip") })
-        outputDir.set(layout.buildDirectory.dir("generated/commentaryPacks"))
-    }
-    androidComponents {
-        onVariants(selector().withBuildType("release")) { variant ->
-            variant.sources.assets?.addGeneratedSourceDirectory(bundleCommentaryPacks, BundleCommentaryPacks::outputDir)
-        }
-    }
-}
-
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -203,25 +186,4 @@ fun resourceLocaleFilters(tags: List<String>): List<String> {
     return tags.flatMap { tag ->
         if ('-' in tag) listOf("b+" + tag.replace('-', '+')) else listOfNotNull(tag, legacy[tag])
     }.distinct()
-}
-
-/** Copies the built commentary packs to commentary-bundled/ in an assets folder (see -PbundleCommentaryPacks). */
-abstract class BundleCommentaryPacks : DefaultTask() {
-    @get:InputFiles
-    abstract val packs: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        val zips = packs.files.sortedBy { it.name }
-        if (zips.isEmpty()) {
-            throw GradleException("No commentary packs in build/commentary-packs/: run python3 -I tools/learning-texts/commentary.py first")
-        }
-        val folder = outputDir.get().asFile.resolve("commentary-bundled")
-        folder.deleteRecursively()
-        folder.mkdirs()
-        zips.forEach { it.copyTo(folder.resolve(it.name)) }
-    }
 }

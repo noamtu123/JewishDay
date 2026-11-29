@@ -755,8 +755,6 @@
     <string name="learning_texts_installing">Installing…</string>
     <!-- Learning texts: a pack that is downloaded and ready. -->
     <string name="learning_texts_installed">Downloaded</string>
-    <!-- Learning texts: a pack that came inside the app itself (only in a test build made before the packs are published), so it is ready and cannot be removed. -->
-    <string name="learning_texts_bundled">Built into this test build</string>
     <!-- Learning texts: a download that failed for lack of a connection. -->
     <string name="learning_texts_failed_network">The download failed. Check the connection and try again.</string>
     <!-- Learning texts: a download whose file did not match (corrupted on the way). -->

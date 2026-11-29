@@ -398,7 +398,6 @@
     <string name="learning_texts_downloading">מוריד… %1$d%%</string>
     <string name="learning_texts_installing">מתקין…</string>
     <string name="learning_texts_installed">הורד</string>
-    <string name="learning_texts_bundled">כלול בגרסת הניסיון הזו</string>
     <string name="learning_texts_failed_network">ההורדה נכשלה. כדאי לבדוק את החיבור ולנסות שוב.</string>
     <string name="learning_texts_failed_checksum">הקובץ שהורד נפגם. אפשר לנסות שוב.</string>
     <string name="learning_texts_failed_storage">לא ניתן לשמור את ההורדה. כדאי לבדוק שיש מקום פנוי בטלפון.</string>

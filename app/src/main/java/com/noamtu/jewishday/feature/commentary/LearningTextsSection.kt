@@ -126,7 +126,7 @@ fun PackRowView(
                 }
                 PackState.Installing -> Text(stringResource(R.string.learning_texts_installing), style = MaterialTheme.typography.bodySmall)
                 PackState.Installed -> Text(
-                    stringResource(if (row.bundled) R.string.learning_texts_bundled else R.string.learning_texts_installed),
+                    stringResource(R.string.learning_texts_installed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -140,8 +140,7 @@ fun PackRowView(
             when (row.state) {
                 is PackState.Downloading -> TextButton(onClick = onCancel) { Text(stringResource(R.string.learning_texts_cancel)) }
                 PackState.Installing -> Unit
-                // A pack built into a test build stays: it would only be unpacked again.
-                PackState.Installed -> if (!row.bundled) TextButton(onClick = onRemove) { Text(stringResource(R.string.learning_texts_remove)) }
+                PackState.Installed -> TextButton(onClick = onRemove) { Text(stringResource(R.string.learning_texts_remove)) }
                 PackState.NotInstalled, is PackState.Failed ->
                     OutlinedButton(onClick = onDownload) { Text(stringResource(R.string.learning_texts_download)) }
             }
