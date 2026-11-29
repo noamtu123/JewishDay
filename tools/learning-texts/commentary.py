@@ -3,6 +3,7 @@
 
     python3 -I tools/learning-texts/commentary.py          # build the packs into build/commentary-packs/
     python3 -I tools/learning-texts/commentary.py lock     # re-pin to the commentaries' current files, then build
+    python3 -I tools/learning-texts/commentary.py lock ID… # re-pin just those packs, then build
 
 Each pack is a zip of, per base book, <name>.txt (one comment per line, <b>…</b> kept) and <name>.idx (tab-separated
 "address first count": the base segment's address, as the reader numbers it, and its comments' lines), plus pack.txt
@@ -46,6 +47,12 @@ PACKS = [
      "Vilna edition (Romm, 1880-86); Rosh Hashanah from Wikisource. Via Sefaria.", "דפוס וילנא (ראם, תר״מ–תרמ״ו); ראש השנה מוויקיטקסט. דרך ספריא.", False),
     ("bavli-tosafot", "bavli", "Tosafot", "תוספות", "json/Talmud/Bavli/Rishonim on Talmud/Tosafot/", r"Tosafot on (.+)",
      ["Vilna Edition"], {"Public Domain", "CC-BY-SA"}, PUBLIC_DOMAIN, "Vilna edition (Romm, 1880-86). Via Sefaria.", "דפוס וילנא (ראם, תר״מ–תרמ״ו). דרך ספריא.", False),
+    ("bavli-mefaresh-tamid", "bavli", "Mefaresh on Tamid", "המפרש על תמיד", "json/Talmud/Bavli/Rishonim on Talmud/Mefaresh on Tamid/",
+     r"Mefaresh on (Tamid)", ["Vilna Edition"], {"Public Domain"}, PUBLIC_DOMAIN,
+     "The commentary the Vilna edition prints on Tamid in place of Rashi, without a name; ascribed to R. Baruch b. Yitzchak "
+     "(Sefer HaTerumah). Vilna edition (Romm, 1880-86). Via Sefaria.",
+     "הפירוש שנדפס בדפוס וילנא במסכת תמיד במקום רש״י, בלי שם מחברו; מיוחס לר׳ ברוך בר יצחק (בעל ספר התרומה). "
+     "דפוס וילנא (ראם, תר״מ–תרמ״ו). דרך ספריא.", False),
     ("bavli-steinsaltz", "bavli", "Steinsaltz", "שטיינזלץ", "json/Talmud/Bavli/Modern Commentary on Talmud/Steinsaltz/",
      r"Steinsaltz on (.+)", ["William Davidson Edition - Hebrew"], {"CC-BY-NC"}, CC_BY_NC,
      "Rabbi Adin Even-Israel Steinsaltz, William Davidson Edition (Koren). Via Sefaria.", "הרב עדין אבן־ישראל שטיינזלץ, מהדורת וויליאם דוידסון (קורן). דרך ספריא.", True),
@@ -161,11 +168,13 @@ def address(corpus, position):
 
 # ---- Locking ----
 
-def entries():
-    """(pack id, base book as Sefaria names it, export path) for every file of every pack."""
+def entries(only=()):
+    """(pack id, base book as Sefaria names it, export path) for every file of every pack (or of those in [only])."""
     found = []
     names_by_prefix = {}
     for pack in PACKS:
+        if only and pack[0] not in only:
+            continue
         pack_id, corpus, _, _, prefix, work_pattern, versions = pack[:7]
         if prefix not in names_by_prefix:
             names_by_prefix[prefix] = sources.sefaria_names(prefix)
@@ -193,13 +202,17 @@ def entries():
     return found
 
 
-def lock():
-    rows = []
-    for pack_id, book, path in entries():
+def lock(only=()):
+    """Pins every pack's files to their current versions; with [only], just those packs', keeping the rest as pinned."""
+    kept = [row for row in sources.read_lock(LOCK) if row[0] not in only] if only else []
+    rows = [(pack_id, book, url, size, digest) for pack_id, book, url, size, digest in kept]
+    for pack_id, book, path in entries(only):
         url = sources.SEFARIA_FILES + urllib.parse.quote(path)
         data = sources.fetch(url)
         rows.append((pack_id, book, url, len(data), sources.sha256(data)))
         print(pack_id, book, len(data))
+    order = {pack[0]: i for i, pack in enumerate(PACKS)}
+    rows.sort(key=lambda row: (order[row[0]], row[1]))
     with open(LOCK, "w", encoding="utf-8", newline="\n") as out:
         out.write("# pack\tbook\turl\tbytes\tsha256\n")
         for row in rows:
@@ -257,8 +270,8 @@ def clean_comment(text):
     return build.finish(build.bold_marks(text, ("b", "strong")))
 
 
-# The Vilna Rashi and Tosafot set the dibbur hamatchil off with a dash, not bold: "מאימתי קורין וכו' – …".
-DASHED_HEADWORDS = {"bavli-rashi", "bavli-tosafot"}
+# The Vilna Rashi, Tosafot and Mefaresh set the dibbur hamatchil off with a dash, not bold: "מאימתי קורין וכו' – …".
+DASHED_HEADWORDS = {"bavli-rashi", "bavli-tosafot", "bavli-mefaresh-tamid"}
 DASH = re.compile(r"^([^<]{2,120}?) ([–-]) ")
 
 
@@ -400,8 +413,11 @@ def build_packs():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["lock"]:
-        lock()
+    if sys.argv[1:2] == ["lock"]:
+        unknown = set(sys.argv[2:]) - {pack[0] for pack in PACKS}
+        if unknown:
+            raise SystemExit(f"No such pack: {', '.join(sorted(unknown))}")
+        lock(set(sys.argv[2:]))
         build_packs()
     elif not sys.argv[1:]:
         build_packs()

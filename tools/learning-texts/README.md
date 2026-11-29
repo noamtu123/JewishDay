@@ -53,6 +53,7 @@ Penei Moshe on the Yerushalmi, …). `commentary.py` builds them from the Sefari
 ```
 python3 -I tools/learning-texts/commentary.py         # build/commentary-packs/<pack>.zip (not committed)
 python3 -I tools/learning-texts/commentary.py lock    # re-pin to the current files, then build
+python3 -I tools/learning-texts/commentary.py lock ID… # re-pin just those packs (a new one, say), then build
 ```
 
 Each zip holds, per base book, `<book>.txt` (one comment per line, the dibbur hamatchil bold) and `<book>.idx`

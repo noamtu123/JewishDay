@@ -415,6 +415,7 @@
     <string name="commentary_corpus_tanakh">תנ״ך</string>
     <string name="commentary_pack_bavli_rashi">רש״י</string>
     <string name="commentary_pack_bavli_tosafot">תוספות</string>
+    <string name="commentary_pack_bavli_mefaresh_tamid">המפרש על תמיד</string>
     <string name="commentary_pack_bavli_steinsaltz">שטיינזלץ</string>
     <string name="commentary_pack_yerushalmi_penei_moshe">פני משה</string>
     <string name="commentary_pack_yerushalmi_korban_haedah">קרבן העדה</string>

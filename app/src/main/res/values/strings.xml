@@ -789,6 +789,8 @@
     <string name="commentary_pack_bavli_rashi">Rashi</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_bavli_tosafot">Tosafot</string>
+    <!-- Name of a downloadable commentary: the anonymous commentary printed on tractate Tamid in place of Rashi ("the explainer"), with the tractate it covers. -->
+    <string name="commentary_pack_bavli_mefaresh_tamid">Mefaresh on Tamid</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_bavli_steinsaltz">Steinsaltz</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->

@@ -20,6 +20,7 @@ val CommentaryPack.nameText: UiText
 private val PackNames: Map<String, Int> = mapOf(
     "bavli-rashi" to R.string.commentary_pack_bavli_rashi,
     "bavli-tosafot" to R.string.commentary_pack_bavli_tosafot,
+    "bavli-mefaresh-tamid" to R.string.commentary_pack_bavli_mefaresh_tamid,
     "bavli-steinsaltz" to R.string.commentary_pack_bavli_steinsaltz,
     "yerushalmi-penei-moshe" to R.string.commentary_pack_yerushalmi_penei_moshe,
     "yerushalmi-korban-haedah" to R.string.commentary_pack_yerushalmi_korban_haedah,

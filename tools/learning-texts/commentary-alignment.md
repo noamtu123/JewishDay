@@ -7,6 +7,7 @@ segment the bundled base text has. Written by commentary.py; do not edit.
 |---|---|---|---|---|---|
 | bavli-rashi | 36 | 115701 | 59466 | 100.00% | 5.6 MB |
 | bavli-tosafot | 36 | 25271 | 21080 | 100.00% | 5.3 MB |
+| bavli-mefaresh-tamid | 1 | 391 | 146 | 100.00% | 0.0 MB |
 | bavli-steinsaltz | 37 | 81484 | 81484 | 100.00% | 12.2 MB |
 | yerushalmi-penei-moshe | 39 | 56240 | 11674 | 99.98% | 4.1 MB |
 | yerushalmi-korban-haedah | 22 | 44287 | 7105 | 100.00% | 2.1 MB |
