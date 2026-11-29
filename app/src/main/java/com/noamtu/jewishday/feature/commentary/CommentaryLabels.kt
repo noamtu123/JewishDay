@@ -30,6 +30,7 @@ private val PackNames: Map<String, Int> = mapOf(
     "mishnah-bartenura" to R.string.commentary_pack_mishnah_bartenura,
     "mishnah-tosafot-yom-tov" to R.string.commentary_pack_mishnah_tosafot_yom_tov,
     "mishnah-mishnat-eretz-yisrael" to R.string.commentary_pack_mishnah_mishnat_eretz_yisrael,
+    "mishnah-mishnat-eretz-yisrael-avot" to R.string.commentary_pack_mishnah_mishnat_eretz_yisrael_avot,
     "mishnah-shinan-avot" to R.string.commentary_pack_mishnah_shinan_avot,
     "rambam-kessef-mishneh" to R.string.commentary_pack_rambam_kessef_mishneh,
     "rambam-maggid-mishneh" to R.string.commentary_pack_rambam_maggid_mishneh,

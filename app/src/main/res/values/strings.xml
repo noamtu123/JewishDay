@@ -809,6 +809,8 @@
     <string name="commentary_pack_mishnah_tosafot_yom_tov">Tosafot Yom Tov</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_mishnah_mishnat_eretz_yisrael">Mishnat Eretz Yisrael</string>
+    <!-- Name of a downloadable commentary (a proper name of a work), on tractate Avot only. -->
+    <string name="commentary_pack_mishnah_mishnat_eretz_yisrael_avot">Mishnat Eretz Yisrael on Avot</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_mishnah_shinan_avot">A New Israeli Commentary on Avot</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->

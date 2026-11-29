@@ -17,6 +17,7 @@ segment the bundled base text has. Written by commentary.py; do not edit.
 | mishnah-bartenura | 63 | 21204 | 4154 | 100.00% | 1.3 MB |
 | mishnah-tosafot-yom-tov | 62 | 15279 | 3972 | 100.00% | 2.5 MB |
 | mishnah-mishnat-eretz-yisrael | 25 | 19646 | 1345 | 100.00% | 4.5 MB |
+| mishnah-mishnat-eretz-yisrael-avot | 1 | 1350 | 108 | 100.00% | 0.3 MB |
 | mishnah-shinan-avot | 1 | 1540 | 107 | 100.00% | 0.3 MB |
 | rambam-kessef-mishneh | 72 | 18027 | 8466 | 100.00% | 2.3 MB |
 | rambam-maggid-mishneh | 26 | 9666 | 5276 | 100.00% | 1.4 MB |
@@ -32,7 +33,7 @@ segment the bundled base text has. Written by commentary.py; do not edit.
 
 Left out for their licence field:
 
-- mishnah-mishnat-eretz-yisrael: Eruvin (unknown); Pesachim (unknown); Pirkei Avot (CC-BY-NC); Shabbat (unknown); Shekalim (unknown); Sheviit (unknown)
+- mishnah-mishnat-eretz-yisrael: Eruvin (unknown); Pesachim (unknown); Pirkei Avot (CC-BY-NC; in mishnah-mishnat-eretz-yisrael-avot); Shabbat (unknown); Shekalim (unknown); Sheviit (unknown)
 
 First misses per pack:
 

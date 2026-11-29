@@ -82,6 +82,12 @@ PACKS = [
      "json/Mishnah/Modern Commentary on Mishnah/Mishnat Eretz Yisrael/", r"Mishnat Eretz Yisrael on (?:Mishnah )?(.+)",
      [r"Mishnat Eretz Yisrael, .+"], {"CC-BY"}, CC_BY,
      "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College). Via Sefaria.", "פרופ׳ שמואל ספראי, זאב ספראי, חנה ספראי ואחרים (מכללת ליפשיץ). דרך ספריא.", False),
+    # The one volume Sefaria licenses non-commercially, so its own pack, labelled like the other NC packs.
+    ("mishnah-mishnat-eretz-yisrael-avot", "mishnah", "Mishnat Eretz Yisrael on Avot", "משנת ארץ ישראל על אבות",
+     "json/Mishnah/Modern Commentary on Mishnah/Mishnat Eretz Yisrael/", r"Mishnat Eretz Yisrael on (?:Mishnah )?(Pirkei Avot)",
+     [r"Mishnat Eretz Yisrael, .+"], {"CC-BY-NC"}, CC_BY_NC,
+     "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College), Seder Nezikin, Jerusalem 2013. Via Sefaria.",
+     "פרופ׳ שמואל ספראי, זאב ספראי, חנה ספראי ואחרים (מכללת ליפשיץ), סדר נזיקין, ירושלים תשע״ג. דרך ספריא.", True),
     ("mishnah-shinan-avot", "mishnah", "A New Israeli Commentary on Avot", "פירוש ישראלי חדש למסכת אבות",
      "json/Mishnah/Modern Commentary on Mishnah/A New Israeli Commentary on Pirkei Avot/", r"A New Israeli Commentary on (Pirkei Avot)",
      [r"Pirke Avot, a New Israeli Commentary, .+"], {"CC-BY"}, CC_BY,
@@ -127,6 +133,8 @@ PREFERRED = {("bavli-rashi", "Rosh Hashanah"): "WikiSource Rashi"}
 
 # Works Sefaria licenses volume by volume: a volume without the pack's licence is left out (and reported).
 PARTLY_LICENSED = {"mishnah-mishnat-eretz-yisrael"}
+# Volumes so left out that another pack takes, under their own licence.
+TAKEN_ELSEWHERE = {("mishnah-mishnat-eretz-yisrael", "Pirkei Avot"): "mishnah-mishnat-eretz-yisrael-avot"}
 
 # Sefaria's licence fields, as the app shows them.
 LICENCE_LABELS = {"Public Domain": PUBLIC_DOMAIN, "PD": PUBLIC_DOMAIN, "CC0": ("CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"),
@@ -337,7 +345,9 @@ def build_packs():
             if version.get("license") not in licences:
                 if pack_id in PARTLY_LICENSED:
                     # A volume of a work licensed volume by volume: only those whose own field allows it go in.
-                    totals["excluded"].append(f"{sefaria_book} ({version.get('license')})")
+                    elsewhere = TAKEN_ELSEWHERE.get((pack_id, sefaria_book))
+                    totals["excluded"].append(f"{sefaria_book} ({version.get('license')}"
+                                              + (f"; in {elsewhere})" if elsewhere else ")"))
                     continue
                 raise SystemExit(f"{pack_id}/{sefaria_book}: licence {version.get('license')!r} is not {licences}")
             base = base_book_for(corpus, bases[corpus], sefaria_book)
