@@ -25,6 +25,9 @@ segment the bundled base text has. Written by commentary.py; do not edit.
 | rambam-raavad | 80 | 2039 | 1894 | 100.00% | 0.3 MB |
 | rambam-migdal-oz | 52 | 6971 | 4307 | 100.00% | 0.7 MB |
 | rambam-mishneh-lamelech | 82 | 2085 | 2080 | 100.00% | 1.9 MB |
+| rambam-maaseh-rokeach | 69 | 11544 | 7573 | 99.93% | 2.7 MB |
+| rambam-kiryat-sefer | 82 | 4884 | 4884 | 100.00% | 1.3 MB |
+| rambam-steinsaltz-introductions | 84 | 411 | 84 | 100.00% | 0.1 MB |
 | tanakh-rashi | 32 | 19239 | 10143 | 100.00% | 1.3 MB |
 | tanakh-metzudat-david | 31 | 28834 | 14765 | 100.00% | 1.2 MB |
 | tanakh-metzudat-zion | 31 | 17996 | 9211 | 100.00% | 0.4 MB |
@@ -51,3 +54,4 @@ First misses per pack:
 - yerushalmi-penei-moshe: Sheviit 1:6:5; Terumot 1:1:24
 - yerushalmi-sheyarei-korban: Moed_Katan 10:7:2; Shabbat 1:7:6; Shabbat 16:1:10; Yevamot 10:4:3
 - yerushalmi-mareh-hapanim: Niddah 4:2:1; Shekalim 4:2:9; Shekalim 4:3:4; Shekalim 7:3:30
+- rambam-maaseh-rokeach: Prayer_and_the_Priestly_Blessing 8:13; Sabbath 20:15; The_Chosen_Temple 5:25; Theft 3:33; Things_Forbidden_on_the_Altar 3:25

@@ -112,6 +112,20 @@ PACKS = [
     ("rambam-mishneh-lamelech", "rambam", "Mishneh LaMelech", "משנה למלך", "json/Halakhah/Mishneh Torah/Commentary/Mishneh LaMelech/",
      r"Mishneh LaMelech on Mishneh Torah, (.+)", ["Warsaw, 1881"], {"Public Domain"}, PUBLIC_DOMAIN,
      "R. Yehuda Rosanes; Warsaw edition (1881). Via Sefaria.", "ר׳ יהודה רוזאניס; דפוס ורשא (תרמ״א). דרך ספריא.", False),
+    ("rambam-maaseh-rokeach", "rambam", "Maaseh Rokeach", "מעשה רקח", "json/Halakhah/Mishneh Torah/Commentary/Maaseh Rokeach/",
+     r"Maaseh Rokeach on (.+)", ["Friedberg Edition"], {"Public Domain"}, PUBLIC_DOMAIN,
+     "R. Masud Hai Rokeach; the Friedberg edition. Via Sefaria.", "ר׳ מסעוד חי רקח; מהדורת פרידברג. דרך ספריא.", False),
+    ("rambam-kiryat-sefer", "rambam", "Kiryat Sefer", "קרית ספר", "json/Halakhah/Mishneh Torah/Commentary/Kiryat Sefer/",
+     r"Kiryat Sefer on Mishneh Torah, (.+)", ["Friedberg Edition"], {"Public Domain"}, PUBLIC_DOMAIN,
+     "R. Moshe of Trani (the Mabit), the mitzvot of each set of laws; the Friedberg edition. Via Sefaria.",
+     "ר׳ משה מטראני (המבי״ט), המצוות שבכל הלכות; מהדורת פרידברג. דרך ספריא.", False),
+    # An introduction to each set of laws, shown where it begins (INTRODUCTIONS), not on a halacha.
+    ("rambam-steinsaltz-introductions", "rambam", "Steinsaltz introductions", "הקדמות שטיינזלץ",
+     "json/Halakhah/Mishneh Torah/Commentary/Steinsaltz/", r"(Steinsaltz Introductions to Mishneh Torah)",
+     [r"Mishneh Torah with Commentary by Rabbi Adin Even-Israel Steinsaltz, Koren Publishers"], {"CC-BY-NC"}, CC_BY_NC,
+     "Rabbi Adin Even-Israel Steinsaltz, his introduction to each set of laws, from the Mishneh Torah with his "
+     "commentary (Koren). Via Sefaria.",
+     "הרב עדין אבן־ישראל שטיינזלץ, הקדמתו לכל הלכות, ממשנה תורה עם ביאורו (קורן). דרך ספריא.", True),
     ("tanakh-rashi", "tanakh", "Rashi", "רש״י", "json/Tanakh/Rishonim on Tanakh/Rashi/", r"Rashi on (.+)",
      ["Vocalized Edition", "On Your Way"], {"Public Domain", "CC0"}, PUBLIC_DOMAIN,
      "Sefaria's vocalized edition, else the On Your Way edition. Via Sefaria.", "המהדורה המנוקדת של ספריא, ובהיעדרה מהדורת On Your Way. דרך ספריא.", False),
@@ -139,6 +153,11 @@ PACKS = [
      [r"Tanakh im Beur Chadash, S\.L\. Gordon, 1933"], {"CC-BY-SA"}, CC_BY_SA,
      "S. L. Gordon, Tanakh im Beur Chadash (1933). Via Sefaria.", "ש״ל גורדון, תנ״ך עם ביאור חדש (תרצ״ג). דרך ספריא.", False),
 ]
+
+# Packs of introductions: one text per book, filed under the address "intro", which the reader shows where the book
+# begins. The manifest marks them (kind "introduction") so a line's sheet does not list them.
+INTRODUCTIONS = {"rambam-steinsaltz-introductions"}
+INTRODUCTION_ADDRESS = "intro"
 
 # Books where another version is the one to take: Sefaria's "Vilna Edition" Rashi on Rosh Hashanah has comments
 # on 3 of its 59 amudim (and no licence field); the full Rashi there is "WikiSource Rashi".
@@ -275,7 +294,7 @@ def base_books(corpus):
     return books
 
 
-ALIASES = {"pirkeiavot": "avot", "taanit": "taanit"}
+ALIASES = {"pirkeiavot": "avot", "taanit": "taanit", "deot": "humandispositions"}
 
 
 def base_book_for(corpus, books, sefaria_book):
@@ -332,6 +351,23 @@ def comments_by_position(text, depth):
                 walk(child, position + [i])
     walk(text, [])
     return out
+
+
+# A mark the edition's file leaves in the text, between two comments run together (">קש<" before "בכ"מ"), taken out.
+STRAY_MARKS = {"rambam-maaseh-rokeach": ">קש<"}
+
+# Packs whose books the app does not read are named as the build goes (none should be).
+REPORT_SKIPPED = {"rambam-maaseh-rokeach", "rambam-kiryat-sefer", "rambam-steinsaltz-introductions"}
+
+
+def introduction_versions(pack_id, files_of_pack):
+    """An introductions file ({book: [paragraphs]}) as one version per book, so each builds like a book."""
+    versions = []
+    for (_, _), raw in files_of_pack:
+        version = json.loads(raw)
+        for book, paragraphs in version["text"].items():
+            versions.append(((pack_id, book), {"license": version.get("license"), "text": paragraphs}))
+    return versions
 
 
 def biur_versions(pack_id, pages, files):
@@ -470,6 +506,8 @@ def build_packs():
         files_of_pack = sorted((key, value) for key, value in data.items() if key[0] == pack_id)
         if pack_id in biur.PAGES:
             files_of_pack = biur_versions(pack_id, files_of_pack, files)
+        if pack_id in INTRODUCTIONS:
+            files_of_pack = introduction_versions(pack_id, files_of_pack)
         for (row_pack, sefaria_book), raw in files_of_pack:
             version = raw if isinstance(raw, dict) else json.loads(raw)
             if version.get("license") not in licences:
@@ -483,6 +521,8 @@ def build_packs():
             base = base_book_for(corpus, bases[corpus], sefaria_book)
             if base is None:
                 # A book the app does not read (Rashi on the Torah, say).
+                if pack_id in REPORT_SKIPPED:
+                    print(f"  {pack_id}: no bundled book for {sefaria_book}")
                 continue
             name, addresses = base
             licence_by_book[name.replace("_", " ")] = version.get("license")
@@ -493,14 +533,23 @@ def build_packs():
             if corpus == "rambam" and not any(":" in a for a in addresses):
                 depth = 1  # the introductory books are one list
             groups = comments_by_position(text, depth)
+            if pack_id in INTRODUCTIONS:
+                # The whole text is the book's introduction, a paragraph a line; it belongs where a set of laws
+                # begins, so only to a book of chapters and halachot.
+                groups = {(): [clean_comment(c) for c in text if clean_comment(c)]}
+            if pack_id in STRAY_MARKS:
+                groups = {position: [re.sub(r"\s*" + re.escape(STRAY_MARKS[pack_id]) + r"\s*", " ", c).strip() for c in comments]
+                          for position, comments in groups.items()}
             if pack_id in DASHED_HEADWORDS:
                 groups = {position: [bold_headword(c) for c in comments] for position, comments in groups.items()}
             lines, index = [], []
             for position in sorted(groups):
                 where = address(corpus, position) if depth > 1 else str(position[0] + 1)
+                if pack_id in INTRODUCTIONS:
+                    where = INTRODUCTION_ADDRESS
                 totals["groups"] += 1
                 totals["comments"] += len(groups[position])
-                if where in addresses:
+                if where in addresses or (where == INTRODUCTION_ADDRESS and any(":" in a for a in addresses)):
                     totals["matched"] += 1
                 elif len(totals["unmatched"]) < 12:
                     totals["unmatched"].append(f"{name} {where}")
@@ -522,13 +571,14 @@ def build_packs():
             "licence": licence, "licenceUrl": licence_url, "nonCommercial": non_commercial,
             "file": file_name, "bytes": len(archive), "unpackedBytes": unpacked,
             "sha256": hashlib.sha256(archive).hexdigest(), "books": totals["books"],
+            "kind": "introduction" if pack_id in INTRODUCTIONS else "commentary",
         })
         share = totals["matched"] / totals["groups"] if totals["groups"] else 0
         report.append((pack_id, totals, share, len(archive)))
         print(f"{pack_id}: {totals['books']} books, {totals['comments']} comments, "
               f"{share:.2%} of their segments in the base text, {len(archive) / 1e6:.1f} MB")
     columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "file", "bytes",
-               "unpackedBytes", "sha256", "books", "credit", "creditHe"]
+               "unpackedBytes", "sha256", "books", "credit", "creditHe", "kind"]
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
         out.write("# The commentary packs (tools/learning-texts/commentary.py writes this file; do not edit).\n")
         out.write(f"#base\t{BASE_URL}\n")

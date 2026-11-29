@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
@@ -41,6 +42,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -139,6 +141,7 @@ fun ReaderScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val commented by viewModel.commented.collectAsStateWithLifecycle()
     val commentary by viewModel.commentary.collectAsStateWithLifecycle()
+    val introduced by viewModel.introduced.collectAsStateWithLifecycle()
     var sizeControlShown by rememberSaveable { mutableStateOf(false) }
 
     // Reading takes a while; the screen should not go dark in the middle of a daf.
@@ -158,6 +161,8 @@ fun ReaderScreen(
                 state = state,
                 listState = listState,
                 sizeControlShown = sizeControlShown,
+                introduced = introduced,
+                onOpenIntroduction = viewModel::openIntroduction,
                 onBack = onBack,
                 onShowPoints = viewModel::setShowPoints,
                 onToggleSizeControl = { sizeControlShown = !sizeControlShown },
@@ -189,7 +194,9 @@ fun ReaderScreen(
                             state = state,
                             listState = listState,
                             commented = commented,
+                            introduced = introduced,
                             onOpenCommentary = viewModel::openCommentary,
+                            onOpenIntroduction = viewModel::openIntroduction,
                             onScale = { zoom -> viewModel.setTextScale(state.textScale * zoom) },
                             onScaleDone = viewModel::commitTextScale,
                         )
@@ -226,10 +233,14 @@ internal fun readerBodyStyle(scale: Float): TextStyle = MaterialTheme.typography
     color = MaterialTheme.colorScheme.onSurface,
 )
 
-/** The headings a reader can jump to: every perek, section, page and book in the portion, by list position. */
-private fun ReaderUiState.contents(): List<Pair<Int, TextHeading>> =
+/**
+ * What the title's list offers, by list position: every perek, section, page and book in the portion to jump to, and
+ * the introduction of each book beginning in it (in [introduced]) to open.
+ */
+private fun ReaderUiState.contents(introduced: Set<CommentaryRef>): List<Pair<Int, ReaderBlock>> =
     portion?.blocks.orEmpty().mapIndexedNotNull { index, block ->
-        (block as? ReaderBlock.Heading)?.let { index + HeaderItems to it.heading }
+        val listed = block is ReaderBlock.Heading || (block is ReaderBlock.Introduction && block.ref in introduced)
+        if (listed) index + HeaderItems to block else null
     }
 
 @Composable
@@ -237,11 +248,13 @@ private fun ReaderTopBar(
     state: ReaderUiState,
     listState: LazyListState,
     sizeControlShown: Boolean,
+    introduced: Set<CommentaryRef>,
+    onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
     onBack: () -> Unit,
     onShowPoints: (Boolean) -> Unit,
     onToggleSizeControl: () -> Unit,
 ) {
-    val contents = remember(state.portion) { state.contents() }
+    val contents = remember(state.portion, introduced) { state.contents(introduced) }
     var contentsShown by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Row(
@@ -266,12 +279,20 @@ private fun ReaderTopBar(
                     .semantics { heading() },
             )
             DropdownMenu(expanded = contentsShown, onDismissRequest = { contentsShown = false }) {
-                contents.forEach { (index, heading) ->
+                contents.forEach { (index, block) ->
                     DropdownMenuItem(
-                        text = { Text(CalendarText.ReaderHeading(heading).asUiText().resolve()) },
+                        text = {
+                            Text(
+                                when (block) {
+                                    is ReaderBlock.Introduction -> introductionTitle(block.book).resolve()
+                                    is ReaderBlock.Heading -> CalendarText.ReaderHeading(block.heading).asUiText().resolve()
+                                    else -> ""
+                                },
+                            )
+                        },
                         onClick = {
                             contentsShown = false
-                            scope.launch { listState.scrollToItem(index) }
+                            if (block is ReaderBlock.Introduction) onOpenIntroduction(block) else scope.launch { listState.scrollToItem(index) }
                         },
                     )
                 }
@@ -344,7 +365,9 @@ private fun ReaderText(
     state: ReaderUiState,
     listState: LazyListState,
     commented: Set<CommentaryRef>,
+    introduced: Set<CommentaryRef>,
     onOpenCommentary: (ReaderBlock.Segment) -> Unit,
+    onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
     onScale: (Float) -> Unit,
     onScaleDone: () -> Unit,
 ) {
@@ -409,6 +432,14 @@ private fun ReaderText(
                             )
                         }
                         is ReaderBlock.Finished -> FinishedNote(block.completion, bodyStyle)
+                        // Where a set of laws begins: its introduction, a tap away.
+                        is ReaderBlock.Introduction -> if (block.ref in introduced) {
+                            DisableSelection {
+                                TextButton(onClick = { onOpenIntroduction(block) }, modifier = Modifier.padding(bottom = 8.dp)) {
+                                    Text(introductionTitle(block.book).resolve(), style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
                     }
                 }
             }

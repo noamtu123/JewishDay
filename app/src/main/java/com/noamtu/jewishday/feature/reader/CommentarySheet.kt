@@ -38,6 +38,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.reader.TextBook
+import com.noamtu.jewishday.core.reader.TextHeading
+import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.feature.commentary.PackState
 import com.noamtu.jewishday.feature.commentary.message
 import com.noamtu.jewishday.feature.commentary.nameText
@@ -47,7 +51,7 @@ import com.noamtu.jewishday.i18n.resolve
 import com.noamtu.jewishday.i18n.uiText
 
 /**
- * A tapped line's commentary: one tab per commentary on its text, the comments selectable like the text, the
+ * A tapped line's commentary (or a book's introduction): one tab per commentary on its text, the comments selectable like the text, the
  * dibbur hamatchil bold as the edition prints it; a commentary not on the phone yet offers itself for download.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,13 +65,13 @@ internal fun CommentarySheetView(
     onCancel: (String) -> Unit,
 ) {
     // Open on the first commentary that has something to say here, else the first one.
-    var selected by rememberSaveable(sheet.line.commentary) {
+    var selected by rememberSaveable(sheet.ref) {
         mutableIntStateOf(sheet.sources.indexOfFirst { it.comments.isNotEmpty() }.coerceAtLeast(0))
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.reader_commentary),
+                text = sheet.introducing?.let { introductionTitle(it).resolve() } ?: stringResource(R.string.reader_commentary),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -94,6 +98,7 @@ internal fun CommentarySheetView(
             }
             SourceContent(
                 source = sheet.sources[index],
+                introduction = sheet.introducing != null,
                 textStyle = textStyle,
                 showPoints = showPoints,
                 onDownload = onDownload,
@@ -106,6 +111,7 @@ internal fun CommentarySheetView(
 @Composable
 private fun SourceContent(
     source: SheetSource,
+    introduction: Boolean,
     textStyle: TextStyle,
     showPoints: Boolean,
     onDownload: (String) -> Unit,
@@ -115,7 +121,7 @@ private fun SourceContent(
     when (val state = source.state) {
         PackState.Installed -> if (source.comments.isEmpty()) {
             Text(
-                text = uiText(R.string.reader_commentary_none, name).resolve(),
+                text = uiText(if (introduction) R.string.reader_introduction_none else R.string.reader_commentary_none, name).resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
@@ -159,3 +165,7 @@ private fun SourceContent(
         }
     }
 }
+
+/** "Introduction to Hilchot Shabbat": what a book's introduction is called, in the sheet and where the book begins. */
+internal fun introductionTitle(book: TextBook): UiText =
+    uiText(R.string.reader_introduction, CalendarText.ReaderHeading(TextHeading.Book(book)).asUiText())

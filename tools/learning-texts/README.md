@@ -74,6 +74,11 @@ gives those very bytes. Each zip carries `sources.txt`, every page and revision 
 attribution. A few Nach chapters number their verses as other editions do (I Samuel 24, Jeremiah 31); those
 verses' glosses are filed by their text under the bundled text's number, and the alignment report lists them.
 
+One pack is not commentary on lines: `rambam-steinsaltz-introductions` holds Rabbi Steinsaltz's introduction to each
+set of laws, filed in each book under the address `intro`. The manifest's last column, `kind`, marks it
+`introduction` (every other pack is `commentary`). The reader offers it where a set of laws begins, and in the title's
+list of places, never in a line's sheet.
+
 ### Publishing (the owner runs this; nothing is uploaded by the build)
 
 The manifest points at the GitHub release `texts-1`. After building, from the repository root:

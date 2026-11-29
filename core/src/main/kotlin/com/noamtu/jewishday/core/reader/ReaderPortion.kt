@@ -53,6 +53,12 @@ public sealed interface ReaderBlock {
         val commentary: CommentaryRef? = null,
     ) : ReaderBlock
 
+    /**
+     * [book] begins here (a Rambam hilchot): its introduction, filed under [ref] in a pack of introductions, can be
+     * opened here.
+     */
+    public data class Introduction(val book: TextBook, val ref: CommentaryRef) : ReaderBlock
+
     /** The reading finishes a tractate, a book or a whole cycle, here. */
     public data class Finished(val completion: Completion) : ReaderBlock
 }
@@ -100,6 +106,7 @@ public class TextLibrary(private val store: TextStore) {
             val loaded = book(part.book) ?: return null
             val lines = loaded.index.lines(part.span) ?: return null
             if (crossesBooks) blocks += ReaderBlock.Heading(TextHeading.Book(part.book))
+            if (lines.first == 0) introductionRef(part.book, loaded.index)?.let { blocks += ReaderBlock.Introduction(part.book, it) }
             val notesOnly = part.span is TextSpan.Note
             blocks += partBlocks(part.book, loaded, lines, part.showPages, withNotes = part.withNotes || notesOnly)
             // The book ends here, unless the reading goes on into more of the same tractate (Yerushalmi
@@ -166,6 +173,15 @@ private val CycleEnds: Map<OfflineLearningTrack, String> by lazy {
         OfflineLearningTrack.TanakhYomi to "II Chronicles",
     )
 }
+
+// Books with introductions: the Rambam's sets of laws, and his introduction (books of chapters and halachot), not the
+// lists that open the work: the mitzvot, one by one, and the overview of its contents (in chapters, but no set of laws).
+internal fun introductionRef(book: TextBook, index: TextIndex): CommentaryRef? {
+    if (book.collection != TextCollection.Rambam || ':' !in index.address(0) || book.name == RambamOverview) return null
+    return CommentaryRef.introduction(CommentaryCorpus.Rambam, book.assetName)
+}
+
+private const val RambamOverview = "Overview of Mishneh Torah Contents"
 
 // Bavli Shekalim is the Yerushalmi's text: its commentary is the Yerushalmi's, at the line's Yerushalmi address.
 internal fun commentaryRef(book: TextBook, index: TextIndex, line: Int): CommentaryRef? {

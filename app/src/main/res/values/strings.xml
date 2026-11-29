@@ -771,6 +771,10 @@
     <string name="reader_commentary_none">%1$s has nothing on this line.</string>
     <!-- Commentary sheet: the line has no commentary in any downloadable pack. -->
     <string name="reader_commentary_unavailable">There is no commentary to download for this text.</string>
+    <!-- Where a set of laws begins in the reader, and the heading of the sheet it opens: an introduction to those laws. %1$s: their name as the reader's headings give it, e.g. "Hilchot Shabbat". -->
+    <string name="reader_introduction">Introduction to %1$s</string>
+    <!-- Introduction sheet: a downloaded pack of introductions with none for these laws. %1$s: its name, e.g. "Steinsaltz introductions". -->
+    <string name="reader_introduction_none">%1$s has no introduction to these laws.</string>
     <!-- About: heading of the credits for the downloadable commentaries. -->
     <string name="about_commentary_title">Commentaries (downloaded separately)</string>
     <!-- About: one commentary's credit. %1$s: its name; %2$s: its edition and source; %3$s: its licence. -->
@@ -827,6 +831,12 @@
     <string name="commentary_pack_rambam_migdal_oz">Migdal Oz</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_rambam_mishneh_lamelech">Mishneh LaMelech</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_maaseh_rokeach">Maaseh Rokeach</string>
+    <!-- Name of a downloadable commentary (a proper name of a work). -->
+    <string name="commentary_pack_rambam_kiryat_sefer">Kiryat Sefer</string>
+    <!-- Name of a downloadable pack: Rabbi Steinsaltz's introductions, one to each set of laws of the Mishneh Torah. -->
+    <string name="commentary_pack_rambam_steinsaltz_introductions">Steinsaltz introductions</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->
     <string name="commentary_pack_tanakh_rashi">Rashi</string>
     <!-- Name of a downloadable commentary (a proper name of a work). -->

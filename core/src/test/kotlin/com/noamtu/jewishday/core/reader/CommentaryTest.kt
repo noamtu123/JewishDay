@@ -80,17 +80,45 @@ class CommentaryTest {
     fun theManifestListsEveryPack() {
         val manifest = CommentaryManifest.parse(
             "# comment\n#base\thttps://example.org/texts-1/\n# id\tcorpus\n" +
-                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\tדפוס וילנא.\n" +
-                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\tקורן.\n",
+                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
+                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\tקורן.\tcommentary\n" +
+                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\tx.zip\t1\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
         )
         assertEquals("https://example.org/texts-1/", manifest.baseUrl)
         assertEquals(listOf("bavli-rashi", "bavli-steinsaltz"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
         assertTrue(manifest.pack("bavli-steinsaltz")!!.nonCommercial)
+        // Introductions are offered where a book begins, never among a line's commentaries.
+        assertTrue(manifest.packsFor(CommentaryCorpus.Rambam).isEmpty())
+        assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.introductionsFor(CommentaryCorpus.Rambam).map { it.id })
         assertEquals(5_300_000L, manifest.pack("bavli-rashi")!!.bytes)
         // The credit in the app's language.
         val credit = CalendarText.CommentaryCredit(manifest.pack("bavli-rashi")!!)
         assertEquals("דפוס וילנא.", HebrewLanguageFormatter().format(credit))
         assertEquals("Vilna edition.", EnglishLanguageFormatter().format(credit))
+    }
+
+    @Test
+    fun aHilchotOffersItsIntroductionWhereItBegins() {
+        val sabbath = library.portion(
+            ReadingPlan(OfflineLearningTrack.RambamYomi, date, listOf(ReadingPart(TextBook(TextCollection.Rambam, "Sabbath"), TextSpan.Segments(SegmentRef("1", 1), SegmentRef("1", 3))))),
+        )!!
+        assertEquals(
+            listOf(CommentaryRef(CommentaryCorpus.Rambam, "Sabbath", CommentaryRef.IntroductionAddress)),
+            sabbath.blocks.filterIsInstance<ReaderBlock.Introduction>().map { it.ref },
+        )
+        // Not mid-way, and not in the lists that open the work.
+        val later = library.portion(
+            ReadingPlan(OfflineLearningTrack.RambamYomi, date, listOf(ReadingPart(TextBook(TextCollection.Rambam, "Sabbath"), TextSpan.Segments(SegmentRef("2", 1), SegmentRef("2", 3))))),
+        )!!
+        assertTrue(later.blocks.none { it is ReaderBlock.Introduction })
+        val mitzvot = library.portion(
+            ReadingPlan(OfflineLearningTrack.RambamYomi, date, listOf(ReadingPart(TextBook(TextCollection.Rambam, "Positive Mitzvot"), TextSpan.Segments(SegmentRef("", 1), SegmentRef("", 3))))),
+        )!!
+        assertTrue(mitzvot.blocks.none { it is ReaderBlock.Introduction })
+        val overview = library.portion(
+            ReadingPlan(OfflineLearningTrack.RambamYomi, date, listOf(ReadingPart(TextBook(TextCollection.Rambam, "Overview of Mishneh Torah Contents"), TextSpan.Segments(SegmentRef("1", 1), SegmentRef("1", 1))))),
+        )!!
+        assertTrue(overview.blocks.none { it is ReaderBlock.Introduction })
     }
 
     @Test
@@ -100,5 +128,6 @@ class CommentaryTest {
         assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/"))
         assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
         assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 && it.creditHe.isNotBlank() })
+        assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.packs.filter { it.kind == PackKind.Introduction }.map { it.id })
     }
 }

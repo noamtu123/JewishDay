@@ -24,7 +24,21 @@ public enum class CommentaryCorpus(public val id: String) {
 
 /** Where a base segment's commentary is filed: the corpus, the book (as its files are named), the address. */
 @Immutable
-public data class CommentaryRef(val corpus: CommentaryCorpus, val book: String, val address: String)
+public data class CommentaryRef(val corpus: CommentaryCorpus, val book: String, val address: String) {
+    public companion object {
+        /** The address a book's introduction is filed under, in a pack of introductions. */
+        public const val IntroductionAddress: String = "intro"
+
+        /** Where [book]'s introduction is filed. */
+        public fun introduction(corpus: CommentaryCorpus, book: String): CommentaryRef = CommentaryRef(corpus, book, IntroductionAddress)
+    }
+}
+
+/** What a pack holds: comments on the text's segments, or an introduction to each book, shown where it begins. */
+public enum class PackKind(public val id: String) {
+    Commentary("commentary"),
+    Introduction("introduction"),
+}
 
 /** One downloadable pack, as the manifest lists it. */
 @Immutable
@@ -45,6 +59,7 @@ public data class CommentaryPack(
     // CalendarText.CommentaryCredit, which picks by language).
     val credit: String,
     val creditHe: String,
+    val kind: PackKind = PackKind.Commentary,
 )
 
 /** Every pack, and where they are published. */
@@ -52,10 +67,16 @@ public data class CommentaryPack(
 public data class CommentaryManifest(val baseUrl: String, val packs: List<CommentaryPack>) {
     public fun pack(id: String): CommentaryPack? = packs.firstOrNull { it.id == id }
 
-    public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> = packs.filter { it.corpus == corpus }
+    /** The commentaries on [corpus]'s segments. */
+    public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> =
+        packs.filter { it.corpus == corpus && it.kind == PackKind.Commentary }
+
+    /** The introductions to [corpus]'s books. */
+    public fun introductionsFor(corpus: CommentaryCorpus): List<CommentaryPack> =
+        packs.filter { it.corpus == corpus && it.kind == PackKind.Introduction }
 
     public companion object {
-        private const val Columns = 14
+        private const val Columns = 15
 
         /** Reads commentary-packs.tsv. */
         public fun parse(text: String): CommentaryManifest {
@@ -83,6 +104,7 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
                             books = fields[11].toInt(),
                             credit = fields[12],
                             creditHe = fields[13],
+                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[14] }) { "Unknown kind ${fields[14]}" },
                         )
                     }
                 }

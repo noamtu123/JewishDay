@@ -406,6 +406,8 @@
     <string name="reader_commentary_download">הורדת %1$s · \u2066%2$s\u2069</string>
     <string name="reader_commentary_none">ב%1$s אין דבר על שורה זו.</string>
     <string name="reader_commentary_unavailable">אין מפרשים להורדה לטקסט הזה.</string>
+    <string name="reader_introduction">הקדמה ל%1$s</string>
+    <string name="reader_introduction_none">ב%1$s אין הקדמה להלכות אלו.</string>
     <string name="about_commentary_title">מפרשים (להורדה בנפרד)</string>
     <string name="about_commentary_credit">%1$s: %2$s %3$s.</string>
     <string name="commentary_corpus_bavli">תלמוד בבלי</string>
@@ -434,6 +436,9 @@
     <string name="commentary_pack_rambam_raavad">השגות הראב״ד</string>
     <string name="commentary_pack_rambam_migdal_oz">מגדל עוז</string>
     <string name="commentary_pack_rambam_mishneh_lamelech">משנה למלך</string>
+    <string name="commentary_pack_rambam_maaseh_rokeach">מעשה רקח</string>
+    <string name="commentary_pack_rambam_kiryat_sefer">קרית ספר</string>
+    <string name="commentary_pack_rambam_steinsaltz_introductions">הקדמות שטיינזלץ</string>
     <string name="commentary_pack_tanakh_rashi">רש״י</string>
     <string name="commentary_pack_tanakh_metzudat_david">מצודת דוד</string>
     <string name="commentary_pack_tanakh_metzudat_zion">מצודת ציון</string>

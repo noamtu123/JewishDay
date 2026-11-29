@@ -13,6 +13,7 @@ import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReaderPortion
+import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.readingPlan
 import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
@@ -51,9 +52,12 @@ object ReaderRoute {
 @Immutable
 data class SheetSource(val pack: CommentaryPack, val state: PackState, val comments: List<String>)
 
-/** The sheet of a tapped line: the line, and each commentary that could speak to it. */
+/**
+ * The sheet of a tapped line, or of a book's introduction: where its texts are filed, the book whose introduction it
+ * is (null for a line), and each pack that could speak to it.
+ */
 @Immutable
-data class CommentarySheet(val line: ReaderBlock.Segment, val sources: List<SheetSource>)
+data class CommentarySheet(val ref: CommentaryRef, val introducing: TextBook?, val sources: List<SheetSource>)
 
 /** Whether the day's text is still being read, is there, or is missing from the bundle. */
 enum class ReaderLoad { Loading, Ready, Missing }
@@ -103,20 +107,39 @@ class ReaderViewModel @Inject constructor(
     /** The lines of this portion that have commentary in a pack on the phone: they carry a quiet mark. */
     val commented: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, packStates ->
         val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Segment)?.commentary }
-        val installed = packs.manifest.packs.filter { packStates[it.id] == PackState.Installed }
         refs.filterTo(mutableSetOf()) { ref ->
-            installed.any { pack -> pack.corpus == ref.corpus && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null }
+            packs.manifest.packsFor(ref.corpus).any { pack ->
+                packStates[pack.id] == PackState.Installed && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+            }
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    private val openLine = MutableStateFlow<ReaderBlock.Segment?>(null)
+    /**
+     * The books beginning in this portion whose introduction can be opened: there is a pack of introductions to their
+     * corpus, and it is either still to download or has one for the book.
+     */
+    val introduced: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, packStates ->
+        val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Introduction)?.ref }
+        refs.filterTo(mutableSetOf()) { ref ->
+            packs.manifest.introductionsFor(ref.corpus).any { pack ->
+                packStates[pack.id] != PackState.Installed || packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+            }
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    /** The commentary sheet of the line tapped, or null when none is open. */
-    val commentary: StateFlow<CommentarySheet?> = combine(openLine, packs.states) { line, packStates ->
-        val ref = line?.commentary ?: return@combine null
+    private val opened = MutableStateFlow<Opened?>(null)
+
+    /** What a sheet is open on: a line's commentary, or a book's introduction. */
+    private data class Opened(val ref: CommentaryRef, val introducing: TextBook?)
+
+    /** The sheet open now (a line's commentary, or a book's introduction), or null when none is. */
+    val commentary: StateFlow<CommentarySheet?> = combine(opened, packs.states) { open, packStates ->
+        val ref = open?.ref ?: return@combine null
+        val candidates = if (open.introducing != null) packs.manifest.introductionsFor(ref.corpus) else packs.manifest.packsFor(ref.corpus)
         CommentarySheet(
-            line = line,
-            sources = packs.manifest.packsFor(ref.corpus).map { pack ->
+            ref = ref,
+            introducing = open.introducing,
+            sources = candidates.map { pack ->
                 val packState = packStates[pack.id] ?: PackState.NotInstalled
                 SheetSource(pack, packState, if (packState == PackState.Installed) packs.library.comments(pack.id, ref) else emptyList())
             },
@@ -124,11 +147,15 @@ class ReaderViewModel @Inject constructor(
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun openCommentary(line: ReaderBlock.Segment) {
-        if (line.commentary != null) openLine.value = line
+        line.commentary?.let { opened.value = Opened(it, introducing = null) }
+    }
+
+    fun openIntroduction(introduction: ReaderBlock.Introduction) {
+        opened.value = Opened(introduction.ref, introducing = introduction.book)
     }
 
     fun closeCommentary() {
-        openLine.value = null
+        opened.value = null
     }
 
     fun downloadPack(id: String) = packs.download(id)
