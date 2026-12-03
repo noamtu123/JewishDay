@@ -44,6 +44,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.feature.about.AboutScreen
+import com.noamtu.jewishday.feature.about.TextSourcesScreen
+import com.noamtu.jewishday.feature.commentary.LearningTextsScreen
 import com.noamtu.jewishday.feature.dafpage.DafPageRoute
 import com.noamtu.jewishday.feature.dafpage.DafPageScreen
 import com.noamtu.jewishday.feature.developer.DeveloperScreen
@@ -205,12 +207,17 @@ private fun JewishDayNavHost(
                                 DafPageScreen(onBack = { navController.popBackStack() })
                             }
                             composable(AppDestination.Mizrach.route) { MizrachScreen() }
-                            composable(AppDestination.Settings.route) { SettingsScreen() }
+                            composable(AppDestination.Settings.route) {
+                                SettingsScreen(onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) })
+                            }
+                            composable(LearningTextsRoute) { LearningTextsScreen() }
                             composable(AppDestination.About.route) {
                                 AboutScreen(
                                     onOpenDeveloperTools = { navController.navigateSecondaryTo(AppDestination.Developer.route) },
+                                    onOpenTextSources = { navController.navigateSecondaryTo(TextSourcesRoute) },
                                 )
                             }
+                            composable(TextSourcesRoute) { TextSourcesScreen() }
                             composable(AppDestination.Developer.route) {
                                 DeveloperScreen(
                                     onExit = { navController.popBackStack() },
@@ -234,3 +241,7 @@ private fun android.content.Context.openFeedbackEmail() {
     }
     runCatching { startActivity(intent) }
 }
+
+// Screens opened from Settings and About, below them rather than in the bar.
+private const val LearningTextsRoute = "learning-texts"
+private const val TextSourcesRoute = "text-sources"

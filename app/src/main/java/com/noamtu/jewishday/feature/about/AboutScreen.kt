@@ -17,33 +17,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
-import com.noamtu.jewishday.core.i18n.CalendarText
-import com.noamtu.jewishday.core.reader.CommentaryCorpus
-import com.noamtu.jewishday.feature.commentary.GroupHeader
-import com.noamtu.jewishday.feature.commentary.LearningTextsViewModel
-import com.noamtu.jewishday.feature.commentary.nameText
-import com.noamtu.jewishday.feature.commentary.orderedPacks
-import com.noamtu.jewishday.feature.commentary.title
-import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.ProvideLanguage
-import com.noamtu.jewishday.i18n.asUiText
-import com.noamtu.jewishday.i18n.resolve
-import com.noamtu.jewishday.i18n.uiText
-import com.noamtu.jewishday.i18n.verbatim
 import com.noamtu.jewishday.ui.components.InfoCard
 import com.noamtu.jewishday.ui.components.ScreenPaddingValues
 import com.noamtu.jewishday.ui.components.ScreenSurface
@@ -52,16 +36,12 @@ import com.noamtu.jewishday.ui.components.readableWidth
 private const val GithubUrl = "https://github.com/noamtu123/JewishDay"
 private const val ContactEmail = "jewishdayapp@gmail.com"
 private const val TapsToUnlockDeveloperMode = 7
-private const val CcBySaUrl = "https://creativecommons.org/licenses/by-sa/4.0/"
-private const val CcByUrl = "https://creativecommons.org/licenses/by/4.0/"
-private const val CcByNcUrl = "https://creativecommons.org/licenses/by-nc/4.0/"
-private const val CcByNcSaUrl = "https://creativecommons.org/licenses/by-nc-sa/2.5/"
-private const val ToratEmetTermsUrl = "https://www.toratemetfreeware.com/online/a_rights.html"
 
 @Composable
 fun AboutScreen(
     modifier: Modifier = Modifier,
     onOpenDeveloperTools: () -> Unit = {},
+    onOpenTextSources: () -> Unit = {},
     viewModel: AboutViewModel = hiltViewModel(),
 ) {
     val uriHandler = LocalUriHandler.current
@@ -120,10 +100,13 @@ fun AboutScreen(
                 }
             }
             item {
-                TextCreditsCard(onOpen = uriHandler::openUri)
-            }
-            item {
-                CommentaryCreditsCard()
+                // Where the learning texts come from, and their licences: one quiet line, like the version's.
+                Text(
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenTextSources),
+                    text = stringResource(R.string.about_text_sources),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (developerModeUnlocked) {
                 item {
@@ -205,107 +188,6 @@ private fun AboutLinkRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-    }
-}
-
-/**
- * Who the learning reader's texts are by and under which licence: CC BY-SA asks for the authors, the
- * licence with a link, and a word that the text was changed; CC BY the same less the share-alike.
- */
-@Composable
-private fun TextCreditsCard(onOpen: (String) -> Unit) {
-    InfoCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.about_texts_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        listOf(
-            R.string.about_texts_bavli,
-            R.string.about_texts_yerushalmi,
-            R.string.about_texts_tanakh,
-            R.string.about_texts_mishnah,
-            R.string.about_texts_kitzur,
-            R.string.about_texts_shemirat_halashon,
-            R.string.about_texts_note,
-            R.string.about_texts_font,
-            R.string.about_texts_page_fonts,
-            R.string.about_texts_page_margins,
-        ).forEach { line ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(line),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        AboutLinkRow(
-            label = stringResource(R.string.about_texts_license_by_sa),
-            value = "creativecommons.org/licenses/by-sa/4.0",
-            onClick = { onOpen(CcBySaUrl) },
-        )
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        AboutLinkRow(
-            label = stringResource(R.string.about_texts_license_by),
-            value = "creativecommons.org/licenses/by/4.0",
-            onClick = { onOpen(CcByUrl) },
-        )
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        AboutLinkRow(
-            label = stringResource(R.string.about_texts_license_by_nc),
-            value = "creativecommons.org/licenses/by-nc/4.0",
-            onClick = { onOpen(CcByNcUrl) },
-        )
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        AboutLinkRow(
-            label = stringResource(R.string.about_texts_license_by_nc_sa),
-            value = "creativecommons.org/licenses/by-nc-sa/2.5",
-            onClick = { onOpen(CcByNcSaUrl) },
-        )
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        AboutLinkRow(
-            label = stringResource(R.string.about_texts_torat_emet_terms),
-            value = "toratemetfreeware.com",
-            onClick = { onOpen(ToratEmetTermsUrl) },
-        )
-    }
-}
-
-/** Who each downloadable commentary is by, the edition it comes in, and its licence, whether downloaded or not. */
-@Composable
-private fun CommentaryCreditsCard(viewModel: LearningTextsViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    InfoCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.about_commentary_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        // One group per body of text, closed until opened: there are a great many.
-        var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
-        val locale = AppLocales.displayLocale(LocalConfiguration.current)
-        CommentaryCorpus.entries.forEach { corpus ->
-            val rows = state.rows.filter { it.pack.corpus == corpus }
-            if (rows.isEmpty()) return@forEach
-            GroupHeader(
-                title = stringResource(corpus.title),
-                subtitle = pluralStringResource(R.plurals.learning_texts_count, rows.size, rows.size),
-                expanded = corpus.id in open,
-                onToggle = { open = if (corpus.id in open) open - corpus.id else open + corpus.id },
-            )
-            if (corpus.id in open) {
-                val names = rows.associate { it.pack.id to it.pack.nameText.resolve() }
-                orderedPacks(rows, { it.pack }, { names.getValue(it.pack.id) }, locale).forEach { row ->
-                    Text(
-                        text = uiText(R.string.about_commentary_credit, row.pack.nameText, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(row.pack.licence)).resolve(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-            }
-        }
     }
 }
 

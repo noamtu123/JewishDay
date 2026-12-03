@@ -3,6 +3,8 @@
 package com.noamtu.jewishday.feature.reader
 
 import android.content.Context
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import com.noamtu.jewishday.core.reader.TextLibrary
@@ -27,6 +29,16 @@ class AssetTextStore @Inject constructor(@ApplicationContext private val context
     }
 }
 
+/**
+ * How much room the reader leaves between lines ([lineHeight], in ems of the text) and between one verse of Nach
+ * ([verseGap]) or one paragraph ([paragraphGap]) and the next. The same in the commentary sheet.
+ */
+enum class LineSpacing(val lineHeight: Float, val verseGap: Dp, val paragraphGap: Dp) {
+    Compact(1.45f, 2.dp, 8.dp),
+    Normal(1.6f, 5.dp, 12.dp),
+    Airy(1.85f, 10.dp, 18.dp),
+}
+
 /** Where the reader was left in one day's portion: the first item showing, and how far into it. */
 data class ReaderScroll(val date: LocalDate, val item: Int, val offset: Int)
 
@@ -34,6 +46,7 @@ data class ReaderScroll(val date: LocalDate, val item: Int, val offset: Int)
 interface ReaderPreferences {
     var textScale: Float
     var showPoints: Boolean
+    var lineSpacing: LineSpacing
     fun scroll(track: OfflineLearningTrack): ReaderScroll?
     fun saveScroll(track: OfflineLearningTrack, scroll: ReaderScroll)
 }
@@ -53,6 +66,10 @@ class SharedPreferencesReaderPreferences @Inject constructor(
         get() = preferences.getBoolean(ShowPointsKey, true)
         set(value) = preferences.edit { putBoolean(ShowPointsKey, value) }
 
+    override var lineSpacing: LineSpacing
+        get() = LineSpacing.entries.firstOrNull { it.name == preferences.getString(LineSpacingKey, null) } ?: LineSpacing.Normal
+        set(value) = preferences.edit { putString(LineSpacingKey, value.name) }
+
     // One remembered place per track: "date|item|offset". Another day's portion starts at the top.
     override fun scroll(track: OfflineLearningTrack): ReaderScroll? {
         val stored = preferences.getString(scrollKey(track), null)?.split('|') ?: return null
@@ -70,6 +87,7 @@ class SharedPreferencesReaderPreferences @Inject constructor(
         const val PreferencesName = "reader"
         const val TextScaleKey = "text_scale"
         const val ShowPointsKey = "show_points"
+        const val LineSpacingKey = "line_spacing"
     }
 }
 

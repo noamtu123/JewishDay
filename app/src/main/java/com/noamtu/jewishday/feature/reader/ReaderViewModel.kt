@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.ReaderBlock
@@ -16,11 +17,10 @@ import com.noamtu.jewishday.core.reader.ReaderPortion
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.readingPlan
+import com.noamtu.jewishday.feature.commentary.BundleRow
 import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
-import com.noamtu.jewishday.feature.commentary.PackRow
 import com.noamtu.jewishday.feature.commentary.PackState
-import com.noamtu.jewishday.feature.commentary.canDownload
-import com.noamtu.jewishday.feature.commentary.inProgress
+import com.noamtu.jewishday.feature.commentary.bundleRows
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.title
@@ -51,25 +51,21 @@ object ReaderRoute {
     fun of(track: OfflineLearningTrack, date: LocalDate): String = "reader/${track.type.storageValue}/$date"
 }
 
-/**
- * One commentary in the sheet: the pack, where it stands, and (once on the phone) its comments on the line, and
- * those it files under the line's amud as a whole (shown after them, under "On this amud").
- */
+/** One commentary in the sheet: the pack, and its comments on the line and on the line's whole amud or chapter. */
 @Immutable
-data class SheetSource(val pack: CommentaryPack, val state: PackState, val comments: List<String>, val amudComments: List<String> = emptyList())
+data class SheetSource(val pack: CommentaryPack, val comments: List<String>, val sectionComments: List<String> = emptyList())
 
 /**
  * The sheet of a tapped line, or of a book's introduction: where its texts are filed, the book whose introduction it
- * is (null for a line), and what it shows. For a line, [sources] are the downloaded commentaries that have something
- * on it, and [more] every commentary on its text, to get others; for an introduction, [sources] is the pack of
- * introductions, downloaded or not, and [more] is empty.
+ * is (null for a line), the commentaries on the phone that have something there, and the text's download of the
+ * others ([more]; null when it has none).
  */
 @Immutable
 data class CommentarySheet(
     val ref: CommentaryRef,
     val introducing: TextBook?,
     val sources: List<SheetSource>,
-    val more: List<PackRow> = emptyList(),
+    val more: BundleRow? = null,
 )
 
 /** Whether the day's text is still being read, is there, or is missing from the bundle. */
@@ -86,6 +82,7 @@ data class ReaderUiState(
     val portion: ReaderPortion? = null,
     val showPoints: Boolean = true,
     val textScale: Float = 1f,
+    val lineSpacing: LineSpacing = LineSpacing.Normal,
     // Where to open the list: the remembered place in this day's portion, or the top.
     val scroll: ReaderScroll? = null,
     val previousDay: LocalDate? = null,
@@ -117,12 +114,29 @@ class ReaderViewModel @Inject constructor(
 
     private var loading: Job? = null
 
-    /** The lines of this portion that have commentary in a pack on the phone: they carry a quiet mark. */
-    val commented: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, packStates ->
+    /** The lines of this portion that have commentary on the phone on the line itself: they carry a quiet mark. */
+    val commented: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, bundleStates ->
         val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Segment)?.commentary }
         refs.filterTo(mutableSetOf()) { ref ->
             packs.manifest.packsFor(ref.corpus).any { pack ->
-                packStates[pack.id] == PackState.Installed && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+                packs.stateOf(pack, bundleStates) == PackState.Installed && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+            }
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /**
+     * The lines of this portion a tap opens: some commentary on the phone has something on the line or on its whole
+     * amud or chapter. A tap on any other line does nothing.
+     */
+    val tappable: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, bundleStates ->
+        val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Segment)?.commentary }
+        val installed = { corpus: CommentaryCorpus ->
+            packs.manifest.packsFor(corpus).filter { packs.stateOf(it, bundleStates) == PackState.Installed }
+        }
+        refs.filterTo(mutableSetOf()) { ref ->
+            installed(ref.corpus).any { pack ->
+                val index = packs.library.book(pack.id, ref.book)?.index
+                index != null && (index.lines(ref.address) != null || ref.section?.let(index::lines) != null)
             }
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -131,11 +145,11 @@ class ReaderViewModel @Inject constructor(
      * The books beginning in this portion whose introduction can be opened: there is a pack of introductions to their
      * corpus, and it is either still to download or has one for the book.
      */
-    val introduced: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, packStates ->
+    val introduced: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, bundleStates ->
         val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Introduction)?.ref }
         refs.filterTo(mutableSetOf()) { ref ->
             packs.manifest.introductionsFor(ref.corpus).any { pack ->
-                packStates[pack.id] != PackState.Installed || packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+                packs.stateOf(pack, bundleStates) != PackState.Installed || packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
             }
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -146,24 +160,14 @@ class ReaderViewModel @Inject constructor(
     private data class Opened(val ref: CommentaryRef, val introducing: TextBook?)
 
     /** The sheet open now (a line's commentary, or a book's introduction), or null when none is. */
-    val commentary: StateFlow<CommentarySheet?> = combine(opened, packs.states) { open, packStates ->
+    val commentary: StateFlow<CommentarySheet?> = combine(opened, packs.states) { open, bundleStates ->
         val ref = open?.ref ?: return@combine null
-        fun source(pack: CommentaryPack): SheetSource {
-            val packState = packStates[pack.id] ?: PackState.NotInstalled
-            if (packState != PackState.Installed) return SheetSource(pack, packState, emptyList())
-            return SheetSource(pack, packState, packs.library.comments(pack.id, ref), packs.library.amudComments(pack.id, ref))
-        }
-        if (open.introducing != null) {
-            CommentarySheet(ref, open.introducing, packs.manifest.introductionsFor(ref.corpus).map(::source))
-        } else {
-            val all = packs.manifest.packsFor(ref.corpus)
-            CommentarySheet(
-                ref = ref,
-                introducing = null,
-                sources = all.filter { packStates[it.id] == PackState.Installed }.map(::source).filter { it.comments.isNotEmpty() || it.amudComments.isNotEmpty() },
-                more = all.map { PackRow(it, packStates[it.id] ?: PackState.NotInstalled) },
-            )
-        }
+        val candidates = if (open.introducing != null) packs.manifest.introductionsFor(ref.corpus) else packs.manifest.packsFor(ref.corpus)
+        val sources = candidates.filter { packs.stateOf(it, bundleStates) == PackState.Installed }.map { pack ->
+            SheetSource(pack, packs.library.comments(pack.id, ref), if (open.introducing == null) packs.library.sectionComments(pack.id, ref) else emptyList())
+        }.filter { it.comments.isNotEmpty() || it.sectionComments.isNotEmpty() }
+        val more = bundleRows(packs.manifest, bundleStates).firstOrNull { it.bundle.corpus == ref.corpus }
+        CommentarySheet(ref, open.introducing, sources, more)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun openCommentary(line: ReaderBlock.Segment) {
@@ -178,21 +182,10 @@ class ReaderViewModel @Inject constructor(
         opened.value = null
     }
 
+    /** Downloads the text's commentaries not built in ([id] is the download's). */
     fun downloadPack(id: String) = packs.download(id)
 
     fun cancelPack(id: String) = packs.cancel(id)
-
-    fun removePack(id: String) = packs.remove(id)
-
-    /** Downloads every commentary on the open sheet's text that is not on the phone yet. */
-    fun downloadAllPacks() {
-        commentary.value?.more?.filter { it.state.canDownload }?.forEach { packs.download(it.pack.id) }
-    }
-
-    /** Stops every download of the open sheet's commentaries. */
-    fun cancelAllPacks() {
-        commentary.value?.more?.filter { it.state.inProgress }?.forEach { packs.cancel(it.pack.id) }
-    }
 
     init {
         load(_state.value.date)
@@ -206,6 +199,7 @@ class ReaderViewModel @Inject constructor(
         hebrewDate = CalendarText.HebrewDate(date).asUiText(),
         showPoints = preferences.showPoints,
         textScale = preferences.textScale,
+        lineSpacing = preferences.lineSpacing,
         scroll = preferences.scroll(track)?.takeIf { it.date == date },
     )
 
@@ -245,6 +239,12 @@ class ReaderViewModel @Inject constructor(
     fun setShowPoints(show: Boolean) {
         preferences.showPoints = show
         _state.update { it.copy(showPoints = show) }
+    }
+
+    /** Remembers how much room to leave between lines and verses, for the text and the sheet. */
+    fun setLineSpacing(spacing: LineSpacing) {
+        preferences.lineSpacing = spacing
+        _state.update { it.copy(lineSpacing = spacing) }
     }
 
     fun setTextScale(scale: Float) {

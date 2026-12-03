@@ -151,7 +151,7 @@ fun DafPageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             }
         }
         if (portalFailed) Notice(stringResource(R.string.dafpage_no_browser))
-        if (state.columnsMissing && state.load == DafPageLoad.Ready) {
+        if (state.marginsDownload != null && state.load == DafPageLoad.Ready) {
             PacksNotice(state, onDownload = viewModel::downloadPacks)
         }
         // The page sits on the reader's calm, solid surface: light by day, dark by night, as the theme is.
@@ -195,7 +195,8 @@ private fun Notice(text: String) {
     )
 }
 
-// Rashi and Tosafot are downloads: until they are on the phone the page shows the Gemara and its margins only.
+// Rashi and Tosafot come with the app; the margins' commentaries (Rabbeinu Chananel, Gilyon HaShas …) are in the
+// Bavli's download, and appear once it is on the phone.
 @Composable
 private fun PacksNotice(state: DafPageUiState, onDownload: () -> Unit) {
     Row(
@@ -208,13 +209,12 @@ private fun PacksNotice(state: DafPageUiState, onDownload: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        when {
-            state.downloading -> CircularProgressIndicator(modifier = Modifier.padding(12.dp).padding(2.dp), strokeWidth = 2.dp)
-            state.downloadable.isNotEmpty() -> {
-                val bytes = state.downloadable.sumOf { it.bytes }
-                TextButton(onClick = onDownload) {
-                    Text(uiText(R.string.dafpage_download_packs, sizeText(bytes)).resolve())
-                }
+        val download = state.marginsDownload ?: return@Row
+        if (state.downloading) {
+            CircularProgressIndicator(modifier = Modifier.padding(12.dp).padding(2.dp), strokeWidth = 2.dp)
+        } else {
+            TextButton(onClick = onDownload) {
+                Text(uiText(R.string.dafpage_download_packs, sizeText(download.bytes)).resolve())
             }
         }
     }

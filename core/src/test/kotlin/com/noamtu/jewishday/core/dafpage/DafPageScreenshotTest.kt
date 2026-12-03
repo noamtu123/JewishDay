@@ -25,7 +25,8 @@ import org.junit.Test
  *     ./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun \
  *         -PdafPageScreenshots=/some/folder -PdafPagePacks=/folder/of/unpacked/packs
  *
- * The packs folder holds each pack unpacked into a folder of its id (bavli-rashi/Berakhot.txt, …), as the app keeps them.
+ * Rashi and Tosafot come from the app's built-in commentaries; the packs folder holds the margins' commentaries, each in a
+ * folder of its id (bavli-rabbeinu-chananel/Berakhot.txt, …), as the Bavli's download unpacks them.
  * Skipped unless asked for.
  */
 class DafPageScreenshotTest {
@@ -39,7 +40,10 @@ class DafPageScreenshotTest {
         val assets = File(System.getProperty("learningTexts"))
         val store = TextStore { path -> File(assets, path).takeIf(File::exists)?.readText() }
         val packs = System.getProperty("dafPagePacks")?.let(::File)
-        val commentary = CommentaryLibrary { path -> packs?.let { File(it, path) }?.takeIf(File::exists)?.readText() }
+        // Rashi and Tosafot are built in (assets/commentary/); the margins' commentaries are read from the folder given.
+        val commentary = CommentaryLibrary { path ->
+            listOfNotNull(File(assets, "commentary/$path"), packs?.let { File(it, path) }).firstOrNull(File::exists)?.readText()
+        }
         val source = DafPageSource(TextLibrary(store), commentary, store)
         val fonts = File(System.getProperty("dafPageFonts"))
         val square = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "frank_ruhl_libre.ttf"))

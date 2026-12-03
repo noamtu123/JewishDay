@@ -41,6 +41,9 @@ MIN_PLACED = 0.90
 # are the Gemara's own (its linked comments' links are on the amud it files them under, AMUD_AGREEMENT of the time
 # and at least AMUD_TRIALS of them), and it is made a pack if then AMUD_MIN of its comments are placed one way or
 # the other.
+# The same for the Mishnah, the Tanakh and the Mishneh Torah, by chapter (the address "12"; the reader shows those
+# under "On this chapter"). Not the Yerushalmi, whose segments are numbered within each halacha.
+SECTIONED = {"bavli", "mishnah", "tanakh", "rambam"}
 AMUD_AGREEMENT = 0.98
 AMUD_TRIALS = 50
 AMUD_MIN = 0.98
@@ -72,8 +75,14 @@ def glosses(out):
                             found[book][address][source].append(words)
     return found
 
-# Freest first. Torat Emet's texts are the non-commercial terms of Torat Emet, whatever their field says.
+# Freest first. Torat Emet's texts are the non-commercial terms of Torat Emet, whatever their field says. A version
+# whose field is "unknown" or empty is taken last, as CC BY-NC: Sefaria's guidance (developers.sefaria.org, "Copyright
+# and Data Use") is that unknown licences "should be treated as CC-BY-NC unless clarified otherwise".
 LICENCE_RANK = {"Public Domain": 0, "PD": 0, "CC0": 0, "CC-BY": 1, "CC-BY-SA": 2, "CC-BY-NC": 3}
+UNSTATED = "unknown"
+
+# Works held back whatever their licence field, with the reason.
+HELD = {"yerushalmi-steinsaltz": "Steinsaltz's commentaries other than the Bavli wait for the Steinsaltz Center"}
 TORAT_EMET = re.compile(r"Torat[ -]?Emet", re.IGNORECASE)
 
 
@@ -85,9 +94,10 @@ def works():
         for line in file:
             if line.startswith("#") or not line.strip():
                 continue
-            pack_id, corpus, name_en, name_he, patterns = line.rstrip("\n").split("\t")
+            fields = line.rstrip("\n").split("\t")
+            pack_id, corpus, name_en, name_he, patterns = fields[:5]
             found.append({"id": pack_id, "corpus": corpus, "name_en": name_en, "name_he": name_he,
-                          "patterns": patterns.split("|")})
+                          "patterns": patterns.split("|"), "of": fields[5] if len(fields) > 5 else ""})
     return found
 
 
@@ -126,6 +136,8 @@ def licence_of(version):
     field = version.get("license") or ""
     if TORAT_EMET.search(version.get("versionTitle", "")):
         return 3, "Torat Emet", True
+    if field in ("", "unknown"):
+        return 4, UNSTATED, True
     if field not in LICENCE_RANK:
         return None
     return LICENCE_RANK[field], field, field == "CC-BY-NC"
@@ -151,16 +163,21 @@ def fetch_all(urls):
 def lock_rows(only):
     """Lock rows for the works in [only] (every work when it is empty), and for the links and the Torah."""
     listing = sources.sefaria_names("json/")
+    pinned = collections.defaultdict(set)
+    for row in sources.read_lock(os.path.join(HERE, "commentary.lock.tsv")):
+        pinned[row[0]].add(row[1])
     chosen_rows, unknown = [], []
     for work in works():
-        if only and work["id"] not in only:
+        if (only and work["id"] not in only) or work["id"] in HELD:
             continue
         rules = [matcher(pattern) for pattern in work["patterns"]]
         by_title = collections.defaultdict(list)
         for path in listing:
             parts = path.split("/")
             if parts[-2] == "Hebrew" and parts[-1] != "merged.json" and any(rule.match(path) for rule in rules):
-                by_title[parts[-3]].append(path)
+                # A pack that adds books to a published one takes only the books that one lacks.
+                if not (work["of"] and parts[-3] in pinned[work["of"]]):
+                    by_title[parts[-3]].append(path)
         url_of = {path: sources.SEFARIA_FILES + urllib.parse.quote(path) for paths in by_title.values() for path in paths}
         fetched = fetch_all(sorted(url_of.values()))
         schema_url = {title: sources.SEFARIA_FILES + urllib.parse.quote(f"schemas/{title.replace(' ', '_')}.json")
@@ -173,8 +190,9 @@ def lock_rows(only):
                 version = json.loads(data)
                 licence = licence_of(version)
                 if licence is None:
-                    unknown.append((work["id"], title, version.get("versionTitle", ""), version.get("license") or "(empty)", path))
                     continue
+                if licence[1] == UNSTATED:
+                    unknown.append((work["id"], title, version.get("versionTitle", ""), version.get("license") or "(empty)", path))
                 candidates.append((licence[0], -leaves(version.get("text")), path))
             if candidates:
                 chosen[title] = min(candidates)[2]
@@ -207,8 +225,9 @@ def write_unknown(unknown, only):
         kept = [row for row in kept if row[0] not in only]
     rows = sorted(set(kept) | set(unknown))
     with open(UNKNOWN, "w", encoding="utf-8", newline="\n") as out:
-        out.write("# Versions of commentaries not taken because Sefaria's licence field for them is \"unknown\" or empty "
-                  "(works.py writes this file).\n# pack\tbook\tversion\tlicence field\texport path\n")
+        out.write("# Versions of commentaries whose licence field Sefaria gives as \"unknown\" or empty: taken, when no "
+                  "freer version of the book exists, as CC BY-NC per Sefaria's guidance (works.py writes this file).\n"
+                  "# pack\tbook\tversion\tlicence field\texport path\n")
         for row in rows:
             out.write("\t".join(row) + "\n")
 
@@ -353,6 +372,8 @@ def build_work(work, rows, base, links, clean, gloss=None):
     The pack's files ({name: bytes}) and its report: {"comments", "placed", "how": Counter, "books", "licences":
     {book: field}, "non_commercial", "credit", "credit_he", "excluded": reason or None, "dh": (right, tried)}.
     """
+    if work["id"] in HELD:
+        return {}, {"comments": 0, "placed": 0, "how": collections.Counter(), "books": 0, "excluded": HELD[work["id"]]}
     titles = [row for row in rows if not row[1].startswith(SCHEMA)]
     schemas = {row[1].removeprefix(SCHEMA): row for row in rows if row[1].startswith(SCHEMA)}
     how = collections.Counter()
@@ -387,11 +408,11 @@ def build_work(work, rows, base, links, clean, gloss=None):
             if comment.how:
                 placed[comment.book][comment.address].append(text)
                 books.add(comment.book)
-            if work["corpus"] != "bavli":
+            if work["corpus"] not in SECTIONED:
                 continue
             node, path = comment.node
             own = None
-            if placement.section_keyed("bavli", node) and comment.parts:
+            if placement.section_keyed(work["corpus"], node) and comment.parts:
                 own = comment.parts[0]
                 if comment.how == "link":
                     for check in (amud_check, title_check):
@@ -416,7 +437,7 @@ def build_work(work, rows, base, links, clean, gloss=None):
     share = (total - how["unplaced"]) / total if total else 0
     by_amud = False
     neighbours = [0, 0]
-    if share < MIN_PLACED and work["corpus"] == "bavli":
+    if share < MIN_PLACED and work["corpus"] in SECTIONED:
         by_amud = True
         filed = amud_fallback(sequences, amud_check, neighbours)
         for book, amud, text, row in filed:
@@ -456,7 +477,7 @@ def build_work(work, rows, base, links, clean, gloss=None):
                     "on the amud alone)")
     elif share < MIN_PLACED and not by_amud:
         excluded = f"places only {share:.1%} of its comments"
-        if work["corpus"] == "bavli":
+        if work["corpus"] in SECTIONED:
             excluded += ", and none of the rest can be filed under its amud for sure"
     credit, credit_he = credits(used_schemas, versions) if versions else ("", "")
     return files, {"comments": total, "placed": share, "how": how, "books": len(placed), "licences": licences,

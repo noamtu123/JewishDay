@@ -9,14 +9,12 @@ import androidx.lifecycle.viewModelScope
 import com.noamtu.jewishday.core.dafpage.Amud
 import com.noamtu.jewishday.core.dafpage.DafPageContent
 import com.noamtu.jewishday.core.dafpage.DafPageSource
-import com.noamtu.jewishday.core.dafpage.InnerPacks
-import com.noamtu.jewishday.core.dafpage.OuterPacks
-import com.noamtu.jewishday.core.dafpage.PagePacks
 import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.VilnaShas
 import com.noamtu.jewishday.core.dafpage.nextPage
 import com.noamtu.jewishday.core.dafpage.previousPage
-import com.noamtu.jewishday.core.reader.CommentaryPack
+import com.noamtu.jewishday.core.reader.CommentaryBundle
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.TextStore
 import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
@@ -59,10 +57,9 @@ data class DafPageUiState(
     val page: ShasPage,
     val load: DafPageLoad = DafPageLoad.Loading,
     val content: DafPageContent? = null,
-    // Rashi or Tosafot (the page's columns) is not on the phone.
-    val columnsMissing: Boolean = false,
-    // The page's packs that can be downloaded now, and how many bytes they take.
-    val downloadable: List<CommentaryPack> = emptyList(),
+    // The Bavli's download, which holds the margins' commentaries (Rashi and Tosafot are built in), when it is not on
+    // the phone: what it is, and whether it is on its way.
+    val marginsDownload: CommentaryBundle? = null,
     val downloading: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
@@ -82,20 +79,19 @@ class DafPageViewModel @Inject constructor(
         },
     )
 
-    // The installed packs the page reads: a download finishing redraws it.
-    private val pageStates = packs.states.map { states -> PagePacks.associate { it.id to (states[it.id] ?: PackState.NotInstalled) } }.distinctUntilChanged()
+    // Rashi and Tosafot come with the app; the margins' commentaries are in the Bavli's one download. Its state
+    // finishing redraws the page.
+    private val bundle = packs.manifest.bundleFor(CommentaryCorpus.Bavli)
+    private val bundleState = packs.states.map { states -> bundle?.let { states[it.id] } ?: PackState.NotInstalled }.distinctUntilChanged()
 
-    val state: StateFlow<DafPageUiState> = combine(page, pageStates) { page, states ->
+    val state: StateFlow<DafPageUiState> = combine(page, bundleState) { page, bundleState ->
         val content = source.content(page)
-        val installed = states.filterValues { it == PackState.Installed }.keys
-        val ofPage = PagePacks.mapNotNull { packs.manifest.pack(it.id) }
         DafPageUiState(
             page = page,
             load = if (content == null) DafPageLoad.Missing else DafPageLoad.Ready,
             content = content,
-            columnsMissing = InnerPacks.first().id !in installed || OuterPacks.first().id !in installed,
-            downloadable = ofPage.filter { states[it.id]?.canDownload == true },
-            downloading = ofPage.any { states[it.id]?.inProgress == true },
+            marginsDownload = bundle?.takeIf { bundleState != PackState.Installed },
+            downloading = bundleState.inProgress,
             hasPrevious = previousPage(page) != null,
             hasNext = nextPage(page) != null,
         )
@@ -109,9 +105,9 @@ class DafPageViewModel @Inject constructor(
         previousPage(page.value)?.let { page.value = it }
     }
 
-    /** Downloads the page's commentaries not on the phone yet: Rashi, Tosafot, and the margins'. */
+    /** Downloads the Bavli's commentaries, the margins' among them. */
     fun downloadPacks() {
-        state.value.downloadable.forEach { packs.download(it.id) }
+        state.value.marginsDownload?.takeIf { packs.states.value[it.id]?.canDownload != false }?.let { packs.download(it.id) }
     }
 }
 

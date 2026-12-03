@@ -122,13 +122,13 @@ public val OuterPacks: List<PagePack> = listOf(PagePack("bavli-tosafot", "תוס
 /** The commentaries the page sets in its margins, as the Vilna page does, wherever a pack has them. */
 public val MarginPacks: List<PagePack> = listOf(
     PagePack("bavli-rabbeinu-chananel", "רבינו חננאל"),
+    // The tractates Sefaria has in another edition: the same work, under the same title.
+    PagePack("bavli-rabbeinu-chananel-more", "רבינו חננאל"),
     PagePack("bavli-rabbeinu-gershom", "רבינו גרשום"),
     PagePack("bavli-tosafot-yeshanim", "תוספות ישנים"),
     PagePack("bavli-gilyon-hashas", "גליון הש״ס"),
 )
 
-/** Every pack the page can show. */
-public val PagePacks: List<PagePack> = InnerPacks + OuterPacks + MarginPacks
 
 /**
  * Gathers an amud's page: the Gemara from [texts], the commentaries from the packs [commentary] reads (those not on the
@@ -220,7 +220,9 @@ public class DafPageSource(
             val blocks = (segments + amudKey).flatMap { address ->
                 loadedPack.comments(address).map { PageBlock(BlockKind.MarginCommentary, commentRuns(it, margin = true), pack.title, address) }
             }
-            if (blocks.isNotEmpty()) marginWorks += MarginWork(pack.title, blocks)
+            if (blocks.isEmpty()) return@forEach
+            val same = marginWorks.indexOfFirst { it.title == pack.title }
+            if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks)
         }
 
         val tractate = page.tractate.hebrew

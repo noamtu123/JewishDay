@@ -44,6 +44,8 @@ tasks.test {
     inputs.dir(texts).withPropertyName("learningTexts").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(layout.projectDirectory.file("../app/src/main/assets/commentary-packs.tsv"))
         .withPropertyName("commentaryManifest").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.projectDirectory.dir("../app/src/main/assets/commentary"))
+        .withPropertyName("builtInCommentary").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("learningTexts", texts.asFile.parentFile.absolutePath)
     // The page view's margins, and its fonts for the screenshots DafPageScreenshotTest draws when asked to
     // (-PdafPageScreenshots=<folder>, with -PdafPagePacks=<folder of unpacked commentary packs> for Rashi and Tosafot).

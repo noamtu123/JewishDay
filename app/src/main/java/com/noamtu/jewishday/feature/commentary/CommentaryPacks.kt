@@ -5,10 +5,13 @@ package com.noamtu.jewishday.feature.commentary
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
+import com.noamtu.jewishday.core.reader.CommentaryBundle
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
 import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.CommentaryPack
+import com.noamtu.jewishday.core.reader.TextStore
 import com.noamtu.jewishday.di.ApplicationScope
+import com.noamtu.jewishday.feature.reader.AssetTextStore
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -150,72 +153,85 @@ private fun copy(input: InputStream, output: OutputStream, start: Long, onBytes:
 }
 
 /**
- * The commentary packs on this phone: which are installed, downloading or failed, and getting, checking and
- * unpacking them. A pack is downloaded to a temporary file named by its SHA-256, checked against the manifest,
- * unpacked into a temporary folder, and only then renamed into place, so a pack is either whole or absent. A download
- * a lost connection or a process death cuts short keeps what it got and goes on from there next time; a cancelled
- * one, or one that turns out damaged, starts again. Work runs in the application's scope, so it goes on when the
- * reader or Settings is left.
+ * The commentaries on this phone: those built into the app, read from its assets ([builtIn], at
+ * "commentary/<pack>/<book>.txt"), and each corpus's one download, which is installed, downloading or failed. A
+ * download goes to a temporary file named by its SHA-256, is checked against the manifest, unpacked into a temporary
+ * folder (a folder per commentary) and only then renamed into place, so it is either whole or absent. One a lost
+ * connection or a process death cuts short keeps what it got and goes on from there next time; a cancelled one, or one
+ * that turns out damaged, starts again. Work runs in the application's scope, so it goes on when the reader or the
+ * screen it was started from is left.
  */
 class CommentaryPackStore(
     val manifest: CommentaryManifest,
     private val root: File,
+    private val builtIn: TextStore,
     private val downloader: PackDownloader,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val baseUrl: () -> String,
 ) {
-    /** Reads the installed packs (a pack's files are at "<id>/<book>.txt"). */
-    val library = CommentaryLibrary { path -> File(root, path).takeIf(File::isFile)?.readText() }
+    /** Reads the commentaries, wherever each is ("<pack>/<book>.txt"). */
+    val library = CommentaryLibrary { path -> read(path) }
 
-    private val _states = MutableStateFlow(manifest.packs.associate { it.id to initialState(it) })
+    private fun read(path: String): String? {
+        val pack = manifest.pack(path.substringBefore('/')) ?: return null
+        return if (pack.builtIn) builtIn.read("$BuiltInFolder/$path") else File(File(root, pack.location), path).takeIf(File::isFile)?.readText()
+    }
+
+    private val _states = MutableStateFlow(manifest.bundles.associate { it.id to initialState(it) })
+
+    /** Where each download (by its id) stands. */
     val states: StateFlow<Map<String, PackState>> = _states.asStateFlow()
 
     private val _usedBytes = MutableStateFlow(0L)
 
-    /** Bytes the installed packs take on this phone. */
+    /** Bytes the installed downloads take on this phone (the built-in commentaries are part of the app). */
     val usedBytes: StateFlow<Long> = _usedBytes.asStateFlow()
 
     private val jobs = mutableMapOf<String, Job>()
 
-    // A whole group asked for at once goes a few at a time, not all together.
+    // Downloads asked for at once go a few at a time.
     private val slots = Semaphore(MaxDownloads)
 
     init {
         scope.launch(io) {
-            // Unpacking a process death cut short leaves a folder; a download, the file it got so far, which is kept
-            // to resume, unless it belongs to no pack of this manifest.
-            val resumable = manifest.packs.map { partialName(it) }.toSet()
-            root.listFiles()?.filter { it.name.startsWith(TempPrefix) && it.name !in resumable }?.forEach { it.deleteRecursively() }
+            // Kept: each download's folder, and the start of one cut short. Anything else is left from an earlier
+            // version (a pack per commentary) or a process death in the middle of unpacking.
+            val keep = manifest.bundles.flatMap { listOf(it.id, partialName(it)) }.toSet()
+            root.listFiles()?.filter { it.name !in keep }?.forEach { it.deleteRecursively() }
             measure()
         }
     }
 
+    /** Where [pack] stands: a built-in one is always there; another is wherever its download is. */
+    fun stateOf(pack: CommentaryPack, states: Map<String, PackState> = this.states.value): PackState =
+        if (pack.builtIn) PackState.Installed else states[pack.location] ?: PackState.NotInstalled
+
     private fun measure() {
-        _usedBytes.value = manifest.packs.filter { states.value[it.id] == PackState.Installed }
-            .sumOf { pack -> File(root, pack.id).walkBottomUp().filter(File::isFile).sumOf(File::length) }
+        _usedBytes.value = manifest.bundles.filter { states.value[it.id] == PackState.Installed }
+            .sumOf { bundle -> File(root, bundle.id).walkBottomUp().filter(File::isFile).sumOf(File::length) }
     }
 
-    private fun initialState(pack: CommentaryPack): PackState =
-        if (File(File(root, pack.id), CompleteMarker).isFile) PackState.Installed else PackState.NotInstalled
+    private fun initialState(bundle: CommentaryBundle): PackState =
+        if (File(File(root, bundle.id), CompleteMarker).isFile) PackState.Installed else PackState.NotInstalled
 
-    /** Downloads a pack; it waits its turn when [MaxDownloads] are already under way. */
+    /** Downloads a corpus's commentaries; it waits its turn when [MaxDownloads] are already under way. */
     fun download(id: String) {
-        val pack = manifest.pack(id) ?: return
+        val bundle = manifest.bundle(id) ?: return
         if (jobs[id]?.isActive == true || states.value[id] == PackState.Installed) return
-        val file = File(root, partialName(pack))
+        val file = File(root, partialName(bundle))
         set(id, PackState.Queued)
         jobs[id] = scope.launch(io) {
             try {
                 slots.withPermit {
-                    set(id, PackState.Downloading(if (file.isFile) file.length() else 0, pack.bytes))
+                    set(id, PackState.Downloading(if (file.isFile) file.length() else 0, bundle.bytes))
                     root.mkdirs()
                     val job = coroutineContext[Job]
-                    downloader.download(baseUrl() + pack.file, file, { received -> set(id, PackState.Downloading(received, pack.bytes)) }) {
+                    downloader.download(baseUrl() + bundle.file, file, { received -> set(id, PackState.Downloading(received, bundle.bytes)) }) {
                         job?.isActive != false
                     }
                     ensureActive()
-                    install(pack, file)
+                    install(bundle, file)
                     file.delete()
                 }
             } catch (cancelled: CancellationException) {
@@ -232,25 +248,27 @@ class CommentaryPackStore(
 
     fun cancel(id: String) {
         jobs.remove(id)?.cancel()
-        manifest.pack(id)?.let { File(root, partialName(it)).delete() }
+        manifest.bundle(id)?.let { File(root, partialName(it)).delete() }
         set(id, PackState.NotInstalled)
     }
 
-    private fun partialName(pack: CommentaryPack) = "$TempPrefix${pack.sha256}.zip"
+    private fun partialName(bundle: CommentaryBundle) = "$TempPrefix${bundle.sha256}.zip"
 
     fun remove(id: String) {
         jobs.remove(id)?.cancel()
         scope.launch(io) {
             File(root, id).deleteRecursively()
-            library.forget(id)
+            forget(id)
             set(id, PackState.NotInstalled)
             measure()
         }
     }
 
+    private fun forget(bundleId: String) = manifest.packs.filter { it.location == bundleId }.forEach { library.forget(it.id) }
+
     /**
-     * Installs a pack from a file the developer picked: it must be one of the manifest's packs, byte for byte. Returns
-     * the pack's id, or null if it matches none.
+     * Installs a download from a file the developer picked: it must be one of the manifest's, byte for byte. Returns
+     * its id, or null if it matches none.
      */
     suspend fun installFromStream(input: InputStream): String? = withContext(io) {
         root.mkdirs()
@@ -258,54 +276,63 @@ class CommentaryPackStore(
         try {
             input.use { source -> file.outputStream().use { output -> source.copyTo(output) } }
             val digest = sha256(file)
-            val pack = manifest.packs.firstOrNull { it.sha256 == digest } ?: return@withContext null
-            set(pack.id, PackState.Installing)
-            install(pack, file)
-            pack.id
+            val bundle = manifest.bundles.firstOrNull { it.sha256 == digest } ?: return@withContext null
+            set(bundle.id, PackState.Installing)
+            install(bundle, file)
+            bundle.id
         } finally {
             file.delete()
         }
     }
 
-    private fun install(pack: CommentaryPack, file: File) {
-        set(pack.id, PackState.Installing)
-        if (sha256(file) != pack.sha256) {
+    private fun install(bundle: CommentaryBundle, file: File) {
+        set(bundle.id, PackState.Installing)
+        if (sha256(file) != bundle.sha256) {
             // Damaged, or resumed onto something else: the next try starts from nothing.
             file.delete()
-            set(pack.id, PackState.Failed(PackFailure.Checksum))
+            set(bundle.id, PackState.Failed(PackFailure.Checksum))
             return
         }
-        val unpacked = File(root, "$TempPrefix${pack.id}")
+        val folders = manifest.packs.filter { it.location == bundle.id }.map { it.id }.toSet()
+        val unpacked = File(root, "$TempPrefix${bundle.id}")
         try {
             unpacked.deleteRecursively()
             unpacked.mkdirs()
             ZipInputStream(file.inputStream().buffered()).use { zip ->
                 generateSequence { zip.nextEntry }.forEach { entry ->
-                    // Flat names only: nothing in a pack may write outside its folder.
-                    require(!entry.isDirectory && '/' !in entry.name && '\\' !in entry.name && entry.name != "..") { "Bad entry ${entry.name}" }
-                    File(unpacked, entry.name).outputStream().use { zip.copyTo(it) }
+                    // "pack.txt", or "<commentary>/<file>" for one of this download's commentaries: nothing may
+                    // write anywhere else.
+                    val parts = entry.name.split('/')
+                    val safe = !entry.isDirectory && '\\' !in entry.name && parts.none { it.isEmpty() || it == "." || it == ".." } &&
+                        (parts == listOf("pack.txt") || (parts.size == 2 && parts[0] in folders))
+                    require(safe) { "Bad entry ${entry.name}" }
+                    val target = File(unpacked, entry.name)
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { zip.copyTo(it) }
                 }
             }
-            require(File(unpacked, "pack.txt").readText().trim() == pack.id) { "The archive is another pack" }
-            File(unpacked, CompleteMarker).writeText(pack.sha256)
-            val target = File(root, pack.id)
+            require(File(unpacked, "pack.txt").readText().trim() == bundle.id) { "The archive is another download" }
+            File(unpacked, CompleteMarker).writeText(bundle.sha256)
+            val target = File(root, bundle.id)
             target.deleteRecursively()
-            if (!unpacked.renameTo(target)) throw IOException("Could not move ${pack.id} into place")
-            library.forget(pack.id)
-            set(pack.id, PackState.Installed)
+            if (!unpacked.renameTo(target)) throw IOException("Could not move ${bundle.id} into place")
+            forget(bundle.id)
+            set(bundle.id, PackState.Installed)
             measure()
         } catch (failure: Exception) {
             if (failure is CancellationException) throw failure
             unpacked.deleteRecursively()
-            set(pack.id, PackState.Failed(PackFailure.Storage))
+            set(bundle.id, PackState.Failed(PackFailure.Storage))
         }
     }
 
     private fun set(id: String, state: PackState) = _states.update { it + (id to state) }
 
     companion object {
-        /** How many packs download at once; the others queue. */
+        /** How many downloads run at once; the others queue. */
         const val MaxDownloads = 2
+        /** The assets folder the built-in commentaries are in. */
+        const val BuiltInFolder = "commentary"
         private const val TempPrefix = ".partial-"
         private const val CompleteMarker = ".complete"
 
@@ -353,12 +380,14 @@ abstract class CommentaryModule {
             downloader: PackDownloader,
             @ApplicationScope scope: CoroutineScope,
             settings: CommentarySettings,
+            assets: AssetTextStore,
         ): CommentaryPackStore {
             val manifest = CommentaryManifest.parse(context.assets.open(ManifestAsset).bufferedReader().use { it.readText() })
             return CommentaryPackStore(
                 manifest = manifest,
                 // Not backed up: packs are downloads, fetched again on a new phone.
                 root = File(context.noBackupFilesDir, "commentary"),
+                builtIn = assets,
                 downloader = downloader,
                 scope = scope,
                 io = Dispatchers.IO,
