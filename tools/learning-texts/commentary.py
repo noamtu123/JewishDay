@@ -44,6 +44,8 @@ CC_BY_SA = ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 CC_BY_NC = ("CC BY-NC 4.0", "https://creativecommons.org/licenses/by-nc/4.0/")
 TORAT_EMET = ("CC BY-NC-SA 2.5", "https://creativecommons.org/licenses/by-nc-sa/2.5/")
 PUBLIC_DOMAIN = ("Public domain", "")
+# A licence field "unknown" or empty: Sefaria's guidance is to treat it as CC BY-NC unless clarified otherwise.
+UNSTATED = ("Licence not stated by Sefaria; treated as CC BY-NC per Sefaria's guidance", CC_BY_NC[1])
 
 # id, corpus, English name, Hebrew name, export prefix, work-folder pattern (its book in group 1), versions in order of
 # preference, the licence fields accepted, the licence shown, the credit shown (English, Hebrew), non-commercial.
@@ -94,6 +96,13 @@ PACKS = [
      [r"Mishnat Eretz Yisrael, .+"], {"CC-BY-NC"}, CC_BY_NC,
      "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College), Seder Nezikin, Jerusalem 2013. Via Sefaria.",
      "פרופ׳ שמואל ספראי, זאב ספראי, חנה ספראי ואחרים (מכללת ליפשיץ), סדר נזיקין, ירושלים תשע״ג. דרך ספריא.", True),
+    # The volumes whose licence field is "unknown": CC BY-NC by Sefaria's guidance, so their own pack.
+    ("mishnah-mishnat-eretz-yisrael-more", "mishnah", "Mishnat Eretz Yisrael, more tractates", "משנת ארץ ישראל, מסכתות נוספות",
+     "json/Mishnah/Modern Commentary on Mishnah/Mishnat Eretz Yisrael/", r"Mishnat Eretz Yisrael on (?:Mishnah )?(.+)",
+     [r"Mishnat Eretz Yisrael, .+"], {"unknown", "", None}, UNSTATED,
+     "Prof. Shmuel and Ze'ev Safrai, Chana Safrai and others (Lifshitz College): the tractates whose licence Sefaria does "
+     "not state. Via Sefaria.",
+     "פרופ׳ שמואל ספראי, זאב ספראי, חנה ספראי ואחרים (מכללת ליפשיץ): המסכתות שספריא אינה מציינת את רישיונן. דרך ספריא.", True),
     ("mishnah-shinan-avot", "mishnah", "A New Israeli Commentary on Avot", "פירוש ישראלי חדש למסכת אבות",
      "json/Mishnah/Modern Commentary on Mishnah/A New Israeli Commentary on Pirkei Avot/", r"A New Israeli Commentary on (Pirkei Avot)",
      [r"Pirke Avot, a New Israeli Commentary, .+"], {"CC-BY"}, CC_BY,
@@ -168,9 +177,11 @@ INTRODUCTION_ADDRESS = "intro"
 PREFERRED = {("bavli-rashi", "Rosh Hashanah"): "WikiSource Rashi"}
 
 # Works Sefaria licenses volume by volume: a volume without the pack's licence is left out (and reported).
-PARTLY_LICENSED = {"mishnah-mishnat-eretz-yisrael"}
+PARTLY_LICENSED = {"mishnah-mishnat-eretz-yisrael", "mishnah-mishnat-eretz-yisrael-more"}
 # Volumes so left out that another pack takes, under their own licence.
-TAKEN_ELSEWHERE = {("mishnah-mishnat-eretz-yisrael", "Pirkei Avot"): "mishnah-mishnat-eretz-yisrael-avot"}
+TAKEN_ELSEWHERE = {("mishnah-mishnat-eretz-yisrael", "Pirkei Avot"): "mishnah-mishnat-eretz-yisrael-avot",
+                  **{("mishnah-mishnat-eretz-yisrael", book): "mishnah-mishnat-eretz-yisrael-more"
+                     for book in ("Eruvin", "Pesachim", "Shabbat", "Shekalim", "Sheviit")}}
 
 # Sefaria's licence fields, as the app shows them.
 LICENCE_LABELS = {"Public Domain": PUBLIC_DOMAIN, "PD": PUBLIC_DOMAIN, "CC0": ("CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"),
@@ -641,7 +652,7 @@ def build_packs():
 TORAH_ONLY = "torah-only"
 
 # A work's licence as the app shows it, by the field of the versions its books come in.
-WORK_LICENCES = dict(LICENCE_LABELS, **{"Torat Emet": TORAT_EMET})
+WORK_LICENCES = dict(LICENCE_LABELS, **{"Torat Emet": TORAT_EMET, works.UNSTATED: UNSTATED})
 
 
 def build_works(work_rows, manifest):
@@ -663,7 +674,9 @@ def build_works(work_rows, manifest):
     for work in works.works():
         rows = [row for row in work_rows if row[0] == work["id"]]
         if not rows:
-            left_out.append((work["id"], work["name_en"], work["corpus"], "no version with a licence field it may be taken under"))
+            reason = works.HELD.get(work["id"]) or (
+                f"no book that {work['of']} lacks" if work["of"] else "no version with a licence field it may be taken under")
+            left_out.append((work["id"], work["name_en"], work["corpus"], reason))
             continue
         files, totals = works.build_work(work, rows, base[work["corpus"]], links, clean_comment, gloss)
         if totals["excluded"]:

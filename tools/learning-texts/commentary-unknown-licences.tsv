@@ -1,4 +1,4 @@
-# Versions of commentaries not taken because Sefaria's licence field for them is "unknown" or empty (works.py writes this file).
+# Versions of commentaries whose licence field Sefaria gives as "unknown" or empty: taken, when no freer version of the book exists, as CC BY-NC per Sefaria's guidance (works.py writes this file).
 # pack	book	version	licence field	export path
 bavli-arukh-laner	Arukh LaNer on Rosh Hashanah	Warsaw, 1873	unknown	json/Talmud/Bavli/Acharonim on Talmud/Arukh LaNer on Rosh Hashanah/Hebrew/Warsaw, 1873.json
 bavli-arukh-laner	Arukh LaNer on Sanhedrin	Warsaw, 1873	unknown	json/Talmud/Bavli/Acharonim on Talmud/Arukh LaNer on Sanhedrin/Hebrew/Warsaw, 1873.json
@@ -15,10 +15,85 @@ bavli-benayahu	Benayahu on Shabbat	Senlake edition 2019 based on Benayahu, Jerus
 bavli-benayahu	Benayahu on Sukkah	Senlake edition 2019 based on Benayahu, Jerusalem, 1905	unknown	json/Talmud/Bavli/Acharonim on Talmud/Benayahu/Benayahu on Sukkah/Hebrew/Senlake edition 2019 based on Benayahu, Jerusalem, 1905.json
 bavli-benayahu	Benayahu on Taanit	Senlake edition 2019 based on Benayahu, Jerusalem, 1905	unknown	json/Talmud/Bavli/Acharonim on Talmud/Benayahu/Benayahu on Taanit/Hebrew/Senlake edition 2019 based on Benayahu, Jerusalem, 1905.json
 bavli-benayahu	Benayahu on Yoma	Senlake edition 2019 based on Benayahu, Jerusalem, 1905	unknown	json/Talmud/Bavli/Acharonim on Talmud/Benayahu/Benayahu on Yoma/Hebrew/Senlake edition 2019 based on Benayahu, Jerusalem, 1905.json
+bavli-chidushei-agadot-more	Chidushei Agadot on Rosh Hashanah	Vilna Edition - new	unknown	json/Talmud/Bavli/Acharonim on Talmud/Chidushei Agadot/Seder Moed/Chidushei Agadot on Rosh Hashanah/Hebrew/Vilna Edition - new.json
 bavli-dor-revii	Dor Revi'i on Chullin	Cluj-Napoca, 1921	(empty)	json/Talmud/Bavli/Acharonim on Talmud/Dor Revi'i on Chullin/Hebrew/Cluj-Napoca, 1921.json
+bavli-ein-ayah	Ein Ayah	Ein Ayah Wikitext	unknown	json/Talmud/Bavli/Acharonim on Talmud/Ein Ayah/Hebrew/Ein Ayah Wikitext.json
+bavli-ein-ayah	Ein Ayah	Rav Kook Digitized Texts	unknown	json/Talmud/Bavli/Acharonim on Talmud/Ein Ayah/Hebrew/Rav Kook Digitized Texts.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Arakhin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Arakhin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Avodah Zarah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Avodah Zarah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Bava Batra	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Bava Batra/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Bava Kamma	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Bava Kamma/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Bava Metzia	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Bava Metzia/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Beitzah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Beitzah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Bekhorot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Bekhorot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Berakhot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Zeraim/Haggahot Ya'avetz on Berakhot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Chagigah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Chagigah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Chullin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Chullin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Eruvin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Eruvin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Gittin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Gittin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Horayot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Horayot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Keritot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Keritot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Ketubot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Ketubot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Kiddushin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Kiddushin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Makkot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Makkot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Megillah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Megillah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Meilah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Meilah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Menachot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Menachot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Moed Katan	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Moed Katan/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Nazir	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Nazir/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Nedarim	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Nedarim/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Niddah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Tahorot/Haggahot Ya'avetz on Niddah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Pesachim	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Pesachim/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Rosh Hashanah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Rosh Hashanah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Sanhedrin	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Sanhedrin/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Shabbat	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Shabbat/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Shevuot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nezikin/Haggahot Ya'avetz on Shevuot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Sukkah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Sukkah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Taanit	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Taanit/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Tamid	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Tamid/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Temurah	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Temurah/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Yevamot	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Nashim/Haggahot Ya'avetz on Yevamot/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Yoma	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Moed/Haggahot Ya'avetz on Yoma/Hebrew/Vilna Edition.json
+bavli-haggahot-yaavetz	Haggahot Ya'avetz on Zevachim	Vilna Edition	unknown	json/Talmud/Bavli/Acharonim on Talmud/Haggahot Ya'avetz/Seder Kodashim/Haggahot Ya'avetz on Zevachim/Hebrew/Vilna Edition.json
 bavli-hilkhot-haramban-on-nedarim	Hilkhot HaRamban on Nedarim	Vilna, 1884	unknown	json/Talmud/Bavli/Rishonim on Talmud/Chiddushei Ramban/Seder Nashim/Hilkhot HaRamban on Nedarim/Hebrew/Vilna, 1884.json
+bavli-meiri-more	Meiri on Avodah Zarah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Avodah Zarah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Bava Batra	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Bava Batra/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Bava Kamma	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Bava Kamma/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Bava Metzia	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Bava Metzia/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Beitzah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Beitzah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Berakhot	Wikisource	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Zeraim/Meiri on Berakhot/Hebrew/Wikisource.json
+bavli-meiri-more	Meiri on Chagigah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Chagigah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Chullin	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Kodashim/Meiri on Chullin/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Gittin	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Gittin/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Horayot	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Horayot/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Ketubot	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Ketubot/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Kiddushin	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Kiddushin/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Makkot	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Makkot/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Megillah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Megillah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Moed Katan	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Moed Katan/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Nazir	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Nazir/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Nedarim	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Nedarim/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Niddah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Tahorot/Meiri on Niddah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Pesachim	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Pesachim/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Rosh Hashanah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Rosh Hashanah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Sanhedrin	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Sanhedrin/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Shabbat	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Shabbat/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Shevuot	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nezikin/Meiri on Shevuot/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Sotah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Sotah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Sukkah	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Sukkah/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Taanit	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Taanit/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Tamid	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Kodashim/Meiri on Tamid/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Yevamot	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Nashim/Meiri on Yevamot/Hebrew/Meiri on Shas.json
+bavli-meiri-more	Meiri on Yoma	Meiri on Shas	unknown	json/Talmud/Bavli/Rishonim on Talmud/Meiri/Seder Moed/Meiri on Yoma/Hebrew/Meiri on Shas.json
+bavli-pilpula-charifta	Pilpula Charifta on Bava Metzia	Vilna. Romm, 1880	unknown	json/Talmud/Bavli/Rishonim on Talmud/Rosh/Commentary/Pilpula Charifta/Seder Nezikin/Pilpula Charifta on Bava Metzia/Hebrew/Vilna. Romm, 1880.json
 bavli-raah	Chiddushei HaRa'ah on Berakhot	Perush ha-halachot masekhet berakhot, Jerusalem 2007	unknown	json/Talmud/Bavli/Rishonim on Talmud/Rif/Commentary/Chiddushei HaRa'ah on Berakhot/Hebrew/Perush ha-halachot masekhet berakhot, Jerusalem 2007.json
 bavli-rabbeinu-chananel	Rabbeinu Chananel on Shabbat	Vilna Edition	(empty)	json/Talmud/Bavli/Rishonim on Talmud/Rabbeinu Chananel/Seder Moed/Rabbeinu Chananel on Shabbat/Hebrew/Vilna Edition.json
+bavli-rabbeinu-chananel-more	Rabbeinu Chananel on Shabbat	Vilna Edition	(empty)	json/Talmud/Bavli/Rishonim on Talmud/Rabbeinu Chananel/Seder Moed/Rabbeinu Chananel on Shabbat/Hebrew/Vilna Edition.json
+bavli-rav-nissim-gaon	Rav Nissim Gaon on Eruvin	Wien, 1847	unknown	json/Talmud/Bavli/Rishonim on Talmud/Rav Nissim Gaon/Rav Nissim Gaon on Eruvin/Hebrew/Wien, 1847.json
+bavli-reshimot-shiurim-more	Reshimot Shiurim on Horayot	Reshimot Shiurim, Kiddushin, New York, 2022	unknown	json/Talmud/Bavli/Modern Commentary on Talmud/Reshimot Shiurim/Reshimot Shiurim on Horayot/Hebrew/Reshimot Shiurim, Kiddushin, New York, 2022.json
+bavli-reshimot-shiurim-more	Reshimot Shiurim on Kiddushin	Reshimot Shiurim, Kiddushin, New York, 2022	unknown	json/Talmud/Bavli/Modern Commentary on Talmud/Reshimot Shiurim/Seder Nashim/Reshimot Shiurim on Kiddushin/Hebrew/Reshimot Shiurim, Kiddushin, New York, 2022.json
+bavli-reshimot-shiurim-more	Reshimot Shiurim on Sanhedrin	Reshimot Shiurim, Kiddushin, New York, 2022	unknown	json/Talmud/Bavli/Modern Commentary on Talmud/Reshimot Shiurim/Reshimot Shiurim on Sanhedrin/Hebrew/Reshimot Shiurim, Kiddushin, New York, 2022.json
+bavli-ritva-more	Ritva on Nedarim	Vilna, 1884	unknown	json/Talmud/Bavli/Rishonim on Talmud/Ritva/Seder Nashim/Ritva on Nedarim/Hebrew/Vilna, 1884.json
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Arakhin	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Seder Kodashim/Sha'arei Torat Bavel on Arakhin/Hebrew/Jerusalem, 1961.json
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Avodah Zarah	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Seder Nezikin/Sha'arei Torat Bavel on Avodah Zarah/Hebrew/Jerusalem, 1961.json
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Avot DeRabbi Natan	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Minor Tractates/Sha'arei Torat Bavel on Avot DeRabbi Natan/Hebrew/Jerusalem, 1961.json
@@ -65,6 +140,8 @@ bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Tractate Soferim	Jerusalem, 19
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Yevamot	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Seder Nashim/Sha'arei Torat Bavel on Yevamot/Hebrew/Jerusalem, 1961.json
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Yoma	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Seder Moed/Sha'arei Torat Bavel on Yoma/Hebrew/Jerusalem, 1961.json
 bavli-shaarei-torat-bavel	Sha'arei Torat Bavel on Zevachim	Jerusalem, 1961	unknown	json/Talmud/Bavli/Acharonim on Talmud/Sha'arei Torat Bavel/Seder Kodashim/Sha'arei Torat Bavel on Zevachim/Hebrew/Jerusalem, 1961.json
+bavli-shita-mekubetzet	Shita Mekubetzet on Ketubot	Shita Mekubetzet on Ketubot	unknown	json/Talmud/Bavli/Acharonim on Talmud/Shita Mekubetzet/Seder Nashim/Shita Mekubetzet on Ketubot/Hebrew/Shita Mekubetzet on Ketubot.json
+bavli-tosafot-harosh	Tosafot HaRosh on Berakhot	Warsaw, 1863	unknown	json/Talmud/Bavli/Rishonim on Talmud/Tosafot HaRosh/Tosafot HaRosh on Berakhot/Hebrew/Warsaw, 1863.json
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Berakhot	Prague, 1791	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Berakhot/Hebrew/Prague, 1791.json
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Chagigah	Warsaw, 1901	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Chagigah/Hebrew/Warsaw, 1901.json
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Eruvin	Warsaw, 1901	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Eruvin/Hebrew/Warsaw, 1901.json
@@ -72,6 +149,7 @@ bavli-tzelach	Tziyyun LeNefesh Chayyah on Megillah	Warsaw, 1901	unknown	json/Tal
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Rosh Hashanah	Warsaw, 1901	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Rosh Hashanah/Hebrew/Warsaw, 1901.json
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Shabbat	Warsaw, 1901	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Shabbat/Hebrew/Warsaw, 1901.json
 bavli-tzelach	Tziyyun LeNefesh Chayyah on Taanit	Warsaw, 1901	unknown	json/Talmud/Bavli/Acharonim on Talmud/Tziyyun LeNefesh Chayyah/Tziyyun LeNefesh Chayyah on Taanit/Hebrew/Warsaw, 1901.json
+bavli-yad-ramah	Yad Ramah on Bava Batra	Yad Ramah on Bava Batra	unknown	json/Talmud/Bavli/Rishonim on Talmud/Yad Ramah/Yad Ramah on Bava Batra/Hebrew/Yad Ramah on Bava Batra.json
 bavli-yam-shel-shelomoh	Yam shel Shelomoh on Beitzah	Shtettin, 1861	(empty)	json/Talmud/Bavli/Acharonim on Talmud/Yam shel Shelomoh/Yam shel Shelomoh on Beitzah/Hebrew/Shtettin, 1861.json
 bavli-yam-shel-shelomoh	Yam shel Shelomoh on Chullin	Shtettin, 1861	(empty)	json/Talmud/Bavli/Acharonim on Talmud/Yam shel Shelomoh/Yam shel Shelomoh on Chullin/Hebrew/Shtettin, 1861.json
 bavli-yam-shel-shelomoh	Yam shel Shelomoh on Gittin	Shtettin, 1861	(empty)	json/Talmud/Bavli/Acharonim on Talmud/Yam shel Shelomoh/Yam shel Shelomoh on Gittin/Hebrew/Shtettin, 1861.json
@@ -101,7 +179,10 @@ mishnah-haggahot-yaavetz	Haggahot Ya'avetz on Mishnah Peah	Vilna Edition	unknown
 mishnah-haggahot-yaavetz	Haggahot Ya'avetz on Mishnah Sheviit	Vilna Edition	unknown	json/Mishnah/Acharonim on Mishnah/Haggahot Ya'avetz/Seder Zeraim/Haggahot Ya'avetz on Mishnah Sheviit/Hebrew/Vilna Edition.json
 mishnah-haggahot-yaavetz	Haggahot Ya'avetz on Mishnah Terumot	Vilna Edition	unknown	json/Mishnah/Acharonim on Mishnah/Haggahot Ya'avetz/Seder Zeraim/Haggahot Ya'avetz on Mishnah Terumot/Hebrew/Vilna Edition.json
 mishnah-petach-einayim	Petach Einayim on Mishnah Oktzin	Petach Einayim, Jerusalem 1959	unknown	json/Mishnah/Acharonim on Mishnah/Petach Einayim/Seder Tahorot/Petach Einayim on Mishnah Oktzin/Hebrew/Petach Einayim, Jerusalem 1959.json
+mishnah-petach-einayim-more	Petach Einayim on Mishnah Oktzin	Petach Einayim, Jerusalem 1959	unknown	json/Mishnah/Acharonim on Mishnah/Petach Einayim/Seder Tahorot/Petach Einayim on Mishnah Oktzin/Hebrew/Petach Einayim, Jerusalem 1959.json
 mishnah-pirkei-moshe	Pirkei Moshe on Avot	Thessalonikē, 1563	unknown	json/Mishnah/Acharonim on Mishnah/Pirkei Moshe on Avot/Hebrew/Thessalonikē, 1563.json
+mishnah-raavad-more	Ra'avad on Mishnah Demai	Vilna, 1897	unknown	json/Mishnah/Rishonim on Mishnah/Ra'avad on Mishnah Demai/Hebrew/Vilna, 1897.json
+mishnah-raavad-more	Ra'avad on Mishnah Kinnim	Vilna, 1897	unknown	json/Mishnah/Rishonim on Mishnah/Ra'avad on Mishnah Kinnim/Hebrew/Vilna, 1897.json
 mishnah-shaarei-torat-bavel	Sha'arei Torat Bavel on Mishnah Bikkurim	Jerusalem, 1961	unknown	json/Mishnah/Modern Commentary on Mishnah/Sha'arei Torat Bavel/Seder Zeraim/Sha'arei Torat Bavel on Mishnah Bikkurim/Hebrew/Jerusalem, 1961.json
 mishnah-shaarei-torat-bavel	Sha'arei Torat Bavel on Mishnah Challah	Jerusalem, 1961	unknown	json/Mishnah/Modern Commentary on Mishnah/Sha'arei Torat Bavel/Seder Zeraim/Sha'arei Torat Bavel on Mishnah Challah/Hebrew/Jerusalem, 1961.json
 mishnah-shaarei-torat-bavel	Sha'arei Torat Bavel on Mishnah Demai	Jerusalem, 1961	unknown	json/Mishnah/Modern Commentary on Mishnah/Sha'arei Torat Bavel/Seder Zeraim/Sha'arei Torat Bavel on Mishnah Demai/Hebrew/Jerusalem, 1961.json
@@ -129,10 +210,58 @@ mishnah-shaarei-torat-bavel	Sha'arei Torat Bavel on Mishnah Zavim	Jerusalem, 196
 mishnah-shaarei-torat-bavel	Sha'arei Torat Bavel on Pirkei Avot	Jerusalem, 1961	unknown	json/Mishnah/Modern Commentary on Mishnah/Sha'arei Torat Bavel/Seder Nezikin/Sha'arei Torat Bavel on Pirkei Avot/Hebrew/Jerusalem, 1961.json
 rambam-ben-aryeh	Ben Aryeh on Mishneh Torah, Defilement by Leprosy	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Ben Aryeh/Sefer Taharah/Ben Aryeh on Mishneh Torah, Defilement by Leprosy/Hebrew/Friedberg Edition.json
 rambam-ben-aryeh	Ben Aryeh on Mishneh Torah, Heave Offerings	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Ben Aryeh/Sefer Zeraim/Ben Aryeh on Mishneh Torah, Heave Offerings/Hebrew/Friedberg Edition.json
+rambam-ben-aryeh-more	Ben Aryeh on Mishneh Torah, Defilement by Leprosy	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Ben Aryeh/Sefer Taharah/Ben Aryeh on Mishneh Torah, Defilement by Leprosy/Hebrew/Friedberg Edition.json
+rambam-ben-aryeh-more	Ben Aryeh on Mishneh Torah, Heave Offerings	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Ben Aryeh/Sefer Zeraim/Ben Aryeh on Mishneh Torah, Heave Offerings/Hebrew/Friedberg Edition.json
 rambam-melekhet-shelomoh	Melekhet Shelomoh on Mishneh Torah, Murderer and the Preservation of Life	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Melekhet Shelomoh/Sefer Nezikim/Melekhet Shelomoh on Mishneh Torah, Murderer and the Preservation of Life/Hebrew/Friedberg Edition.json
+rambam-melekhet-shelomoh-more	Melekhet Shelomoh on Mishneh Torah, Murderer and the Preservation of Life	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Melekhet Shelomoh/Sefer Nezikim/Melekhet Shelomoh on Mishneh Torah, Murderer and the Preservation of Life/Hebrew/Friedberg Edition.json
 rambam-tzafnat-paneach	Tzafnat Pa'neach on Mishneh Torah, Transmission of the Oral Law	Tzafnat Pa'neach on Mishneh Torah, Warsaw-Piotrków, 1903-1908	unknown	json/Halakhah/Mishneh Torah/Commentary/Tzafnat Pa'neach/Introduction/Tzafnat Pa'neach on Mishneh Torah, Transmission of the Oral Law/Hebrew/Tzafnat Pa'neach on Mishneh Torah, Warsaw-Piotrków, 1903-1908.json
+rambam-tzafnat-paneach-more	Tzafnat Pa'neach on Mishneh Torah, Transmission of the Oral Law	Tzafnat Pa'neach on Mishneh Torah, Warsaw-Piotrków, 1903-1908	unknown	json/Halakhah/Mishneh Torah/Commentary/Tzafnat Pa'neach/Introduction/Tzafnat Pa'neach on Mishneh Torah, Transmission of the Oral Law/Hebrew/Tzafnat Pa'neach on Mishneh Torah, Warsaw-Piotrków, 1903-1908.json
 rambam-yad-eitan	Yad Eitan on Mishneh Torah, Foreign Worship and Customs of the Nations	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Yad Eitan/Sefer Madda/Yad Eitan on Mishneh Torah, Foreign Worship and Customs of the Nations/Hebrew/Friedberg Edition.json
+rambam-yad-eitan-more	Yad Eitan on Mishneh Torah, Foreign Worship and Customs of the Nations	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Yad Eitan/Sefer Madda/Yad Eitan on Mishneh Torah, Foreign Worship and Customs of the Nations/Hebrew/Friedberg Edition.json
+rambam-yekar-tiferet-more	Yekar Tiferet on Mishneh Torah, Agents and Partners	Friedberg Edition	unknown	json/Halakhah/Mishneh Torah/Commentary/Yekar Tiferet/Sefer Kinyan/Yekar Tiferet on Mishneh Torah, Agents and Partners/Hebrew/Friedberg Edition.json
+tanakh-abarbanel	Abarbanel on Amos	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Amos/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Ezekiel	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Ezekiel/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Habakkuk	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Habakkuk/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Haggai	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Haggai/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Hosea	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Hosea/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on I Kings	Abarbanel Chapter 3 - Orim Gedolim	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on I Kings/Hebrew/Abarbanel Chapter 3 - Orim Gedolim.json
+tanakh-abarbanel	Abarbanel on I Kings	Abarbanel on I Kings temp	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on I Kings/Hebrew/Abarbanel on I Kings temp.json
+tanakh-abarbanel	Abarbanel on I Kings	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on I Kings/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on I Samuel	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on I Samuel/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on II Kings	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on II Kings/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on II Samuel	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on II Samuel/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Isaiah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Isaiah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Jeremiah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Jeremiah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Joel	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Joel/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Jonah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Jonah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Joshua	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Joshua/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Judges	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Judges/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Judges	nhhu	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Judges/Hebrew/nhhu.json
+tanakh-abarbanel	Abarbanel on Malachi	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Malachi/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Micah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Micah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Nahum	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Nahum/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Obadiah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Obadiah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Torah	Venice, 1579	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Abarbanel on Torah/Hebrew/Venice, 1579.json
+tanakh-abarbanel	Abarbanel on Zechariah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Zechariah/Hebrew/Abarbanel, Tel Aviv 1960.json
+tanakh-abarbanel	Abarbanel on Zephaniah	Abarbanel, Tel Aviv 1960	unknown	json/Tanakh/Rishonim on Tanakh/Abarbanel/Prophets/Abarbanel on Zephaniah/Hebrew/Abarbanel, Tel Aviv 1960.json
 tanakh-alon-bakhut	Alon Bakhut on Lamentations	Warsaw, 1871	unknown	json/Tanakh/Acharonim on Tanakh/Alon Bakhut on Lamentations/Hebrew/Warsaw, 1871.json
+tanakh-alshich-more	Marot HaTzoveot on I Kings	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on I Kings/Hebrew/Warsaw, 1862.json
+tanakh-alshich-more	Marot HaTzoveot on I Samuel	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on I Samuel/Hebrew/Warsaw, 1862.json
+tanakh-alshich-more	Marot HaTzoveot on II Kings	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on II Kings/Hebrew/Warsaw, 1862.json
+tanakh-alshich-more	Marot HaTzoveot on II Samuel	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on II Samuel/Hebrew/Warsaw, 1862.json
+tanakh-alshich-more	Marot HaTzoveot on Joshua	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on Joshua/Hebrew/Warsaw, 1862.json
+tanakh-alshich-more	Marot HaTzoveot on Judges	Warsaw, 1862	unknown	json/Tanakh/Acharonim on Tanakh/Alshich/Prophets/Marot HaTzoveot on Judges/Hebrew/Warsaw, 1862.json
+tanakh-baal-haturim	Ba'al HaTurim on Genesis	Baal HaTurim 44Ñ18	unknown	json/Tanakh/Rishonim on Tanakh/Ba'al HaTurim/Torah/Ba'al HaTurim on Genesis/Hebrew/Baal HaTurim 44Ñ18.json
+tanakh-baal-haturim	Ba'al HaTurim on Genesis	Baal Haturim Gen 16:8	unknown	json/Tanakh/Rishonim on Tanakh/Ba'al HaTurim/Torah/Ba'al HaTurim on Genesis/Hebrew/Baal Haturim Gen 168.json
+tanakh-baal-haturim	Ba'al HaTurim on Genesis	Unknown	unknown	json/Tanakh/Rishonim on Tanakh/Ba'al HaTurim/Torah/Ba'al HaTurim on Genesis/Hebrew/Unknown.json
+tanakh-baal-haturim	Ba'al HaTurim on Genesis	bal haturim ber 16:8	unknown	json/Tanakh/Rishonim on Tanakh/Ba'al HaTurim/Torah/Ba'al HaTurim on Genesis/Hebrew/bal haturim ber 168.json
+tanakh-baal-haturim	Ba'al HaTurim on Genesis	בעל הטורים	unknown	json/Tanakh/Rishonim on Tanakh/Ba'al HaTurim/Torah/Ba'al HaTurim on Genesis/Hebrew/בעל הטורים.json
+tanakh-bekhor-shor	Bekhor Shor	Bekhor Shor temp	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/Bekhor Shor temp.json
+tanakh-bekhor-shor	Bekhor Shor	Bekhor Shor, Jerusalem, 1960	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/Bekhor Shor, Jerusalem, 1960.json
+tanakh-bekhor-shor	Bekhor Shor	Bekhor Shor, Jerusalem, 1994	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/Bekhor Shor, Jerusalem, 1994.json
+tanakh-bekhor-shor	Bekhor Shor	Bekhor Shor, London, 1959	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/Bekhor Shor, London, 1959.json
+tanakh-bekhor-shor	Bekhor Shor	MS Munich 52 (Al HaTorah)	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/MS Munich 52 Al HaTorah.json
+tanakh-bekhor-shor	Bekhor Shor	http://primo.nli.org.il/primo_library/libweb/action/dlDisplay.do?vid=NLI&docId=NNL_ALEPH002062194	unknown	json/Tanakh/Rishonim on Tanakh/Bekhor Shor/Bekhor Shor/Hebrew/httpprimo.nli.org.ilprimo_librarylibwebactiondlDisplay.dovid=NLI&docId=NNL_ALEPH002062194.json
 tanakh-cassuto	Cassuto on Exodus	Jerusalem, 1951	unknown	json/Tanakh/Modern Commentary on Tanakh/Cassuto on Exodus/Hebrew/Jerusalem, 1951.json
 tanakh-cassuto	Cassuto on Genesis	Jerusalem, 1953	unknown	json/Tanakh/Modern Commentary on Tanakh/Cassuto on Genesis/Hebrew/Jerusalem, 1953.json
 tanakh-chomat-anakh	Chomat Anakh on Amos	Chomat Anakh, Jerusalem 1965	unknown	json/Tanakh/Acharonim on Tanakh/Chida/Chomat Anakh/Prophets/Chomat Anakh on Amos/Hebrew/Chomat Anakh, Jerusalem 1965.json
@@ -172,19 +301,47 @@ tanakh-chomat-anakh	Chomat Anakh on Zechariah	Chomat Anakh, Jerusalem 1965	unkno
 tanakh-chomat-anakh	Chomat Anakh on Zephaniah	Chomat Anakh, Jerusalem 1965	unknown	json/Tanakh/Acharonim on Tanakh/Chida/Chomat Anakh/Prophets/Chomat Anakh on Zephaniah/Hebrew/Chomat Anakh, Jerusalem 1965.json
 tanakh-david-zvi-hoffmann	David Zvi Hoffmann on Leviticus	Mossad Harav Kook, Jerusalem, 2022	unknown	json/Tanakh/Modern Commentary on Tanakh/David Zvi Hoffmann on Leviticus/Hebrew/Mossad Harav Kook, Jerusalem, 2022.json
 tanakh-eretz-chemdah	Eretz Chemdah	Vilna, 1913	unknown	json/Tanakh/Acharonim on Tanakh/Eretz Chemdah/Hebrew/Vilna, 1913.json
+tanakh-immanuel-of-rome-more	Immanuel of Rome on Proverbs	Naples, 1487	unknown	json/Tanakh/Rishonim on Tanakh/Immanuel of Rome/Immanuel of Rome on Proverbs/Hebrew/Naples, 1487.json
 tanakh-imrei-daat	Imrei Da'at on Proverbs	Vienna, 1871	(empty)	json/Tanakh/Rishonim on Tanakh/Imrei Da'at on Proverbs/Hebrew/Vienna, 1871.json
 tanakh-keli-chemdah	Keli Chemdah on Torah	Piotrkow, 1906-1939	unknown	json/Tanakh/Acharonim on Tanakh/Keli Chemdah on Torah/Hebrew/Piotrkow, 1906-1939.json
+tanakh-kitzur-baal-haturim	Kitzur Ba'al HaTurim on Genesis	Kitzur Baal HaTurim	unknown	json/Tanakh/Rishonim on Tanakh/Kitzur Ba'al HaTurim/Torah/Kitzur Ba'al HaTurim on Genesis/Hebrew/Kitzur Baal HaTurim.json
 tanakh-malbim	Malbim on I Samuel	On Your Way	unknown	json/Tanakh/Acharonim on Tanakh/Malbim/Prophets/Malbim on I Samuel/Hebrew/On Your Way.json
+tanakh-malbim-beur-hamilot-more	Malbim Beur Hamilot on Psalms	On Your Way - new	unknown	json/Tanakh/Acharonim on Tanakh/Malbim/Malbim Beur Hamilot/Writings/Malbim Beur Hamilot on Psalms/Hebrew/On Your Way - new.json
+tanakh-malbim-more	Malbim on Isaiah	On Your Way - new	unknown	json/Tanakh/Acharonim on Tanakh/Malbim/Prophets/Malbim on Isaiah/Hebrew/On Your Way - new.json
 tanakh-menot-halevi	Menot HaLevi on Esther	Lemberg, 1911	unknown	json/Tanakh/Acharonim on Tanakh/Menot HaLevi on Esther/Hebrew/Lemberg, 1911.json
 tanakh-minchat-ani	Minchat Ani on Torah	Altona, 1873	(empty)	json/Tanakh/Acharonim on Tanakh/Minchat Ani on Torah/Hebrew/Altona, 1873.json
 tanakh-od-yosef-chai-derashot	Od Yosef Chai; Derashot	Jerusalem, 1910	unknown	json/Tanakh/Acharonim on Tanakh/Od Yosef Chai; Derashot/Hebrew/Jerusalem, 1910.json
 tanakh-ohel-yaakov-on-torah	Ohel Ya'akov on Torah	Jerusalem, 2009	unknown	json/Tanakh/Acharonim on Tanakh/Ohel Ya'akov on Torah/Hebrew/Jerusalem, 2009.json
-tanakh-or-hachaim	Or HaChaim on Genesis	On Your Way	(empty)	json/Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Genesis/Hebrew/On Your Way.json
+tanakh-or-hachaim	Or HaChaim on Genesis	On Your Way 	unknown	json/Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Genesis/Hebrew/On Your Way .json
 tanakh-paaneach-raza	Paaneach Raza	Paaneach Raza, Warsaw 1932	unknown	json/Tanakh/Rishonim on Tanakh/Paaneach Raza/Hebrew/Paaneach Raza, Warsaw 1932.json
 tanakh-pardes-yosef	Pardes Yosef	Piotrkow, 1930	unknown	json/Tanakh/Acharonim on Tanakh/Pardes Yosef/Hebrew/Piotrkow, 1930.json
+tanakh-rabbeinu-bahya	Rabbeinu Bahya	Al alazar hakohen 	unknown	json/Tanakh/Rishonim on Tanakh/Rabbeinu Bahya/Rabbeinu Bahya/Hebrew/Al alazar hakohen .json
+tanakh-rabbeinu-bahya	Rabbeinu Bahya	Rabbeinu Behaye, Rimini, 1524	unknown	json/Tanakh/Rishonim on Tanakh/Rabbeinu Bahya/Rabbeinu Bahya/Hebrew/Rabbeinu Behaye, Rimini, 1524.json
 tanakh-radak	Radak on I Chronicles	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Writings/Radak on I Chronicles/Hebrew/Radak on Nach.json
 tanakh-radak	Radak on II Chronicles	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Writings/Radak on II Chronicles/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Amos	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Amos/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Ezekiel	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Ezekiel/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Habakkuk	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Habakkuk/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Haggai	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Haggai/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Hosea	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Hosea/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on I Kings	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on I Kings/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on I Samuel	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on I Samuel/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on II Kings	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on II Kings/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on II Samuel	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on II Samuel/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Isaiah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Isaiah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Jeremiah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Jeremiah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Joel	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Joel/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Jonah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Jonah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Joshua	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Joshua/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Judges	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Judges/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Malachi	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Malachi/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Micah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Micah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Nahum	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Nahum/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Obadiah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Obadiah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Zechariah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Zechariah/Hebrew/Radak on Nach.json
+tanakh-radak-more	Radak on Zephaniah	Radak on Nach	unknown	json/Tanakh/Rishonim on Tanakh/Radak/Prophets/Radak on Zephaniah/Hebrew/Radak on Nach.json
 tanakh-rav-hirsch	Rav Hirsch on Torah	try hebrew	unknown	json/Tanakh/Acharonim on Tanakh/Rav Hirsch on Torah/Hebrew/try hebrew.json
+tanakh-tafsir-rasag	Tafsir Rasag	Tafsir Rasag temp	unknown	json/Tanakh/Targum/Tafsir Rasag/Tafsir Rasag/Hebrew/Tafsir Rasag temp.json
 tanakh-targum-neofiti	Targum Neofiti	The Vatican Manuscript of the Targum Neofiti	unknown	json/Tanakh/Targum/Targum Neofiti/Targum Neofiti/Hebrew/The Vatican Manuscript of the Targum Neofiti.json
 tanakh-targum-sheni	Targum Sheni on Esther	Berlin, 1898	unknown	json/Tanakh/Targum/Aramaic Targum/Writings/Targum Sheni on Esther/Hebrew/Berlin, 1898.json
 tanakh-tiferet-yehonatan	Tiferet Yehonatan on Torah	Warsaw, 1873	(empty)	json/Tanakh/Acharonim on Tanakh/Tiferet Yehonatan on Torah/Hebrew/Warsaw, 1873.json

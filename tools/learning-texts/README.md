@@ -116,10 +116,17 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
 
 - **Versions.** For each book a work comments on, the lock takes the version with the freest licence (public domain
   or CC0, then CC BY, then CC BY-SA, then non-commercial; Torat Emet's texts count as non-commercial whatever their
-  field says), the fullest of those. A version whose licence field is "unknown" or empty is never taken; the lock lists
-  it in `commentary-unknown-licences.tsv`, to ask Sefaria about. It pins the version, the book's index
+  field says), the fullest of those. A version whose licence field is "unknown" or empty comes last: Sefaria's guidance
+  (developers.sefaria.org, "Copyright and Data Use") is that unknown licences "should be treated as CC-BY-NC unless
+  clarified otherwise", so it is taken only for a book no other version has, and the pack is non-commercial, its
+  licence shown as "Licence not stated by Sefaria; treated as CC BY-NC per Sefaria's guidance".
+  `commentary-unknown-licences.tsv` lists every such version. It pins the version, the book's index
   (`schemas/…`: how the work is keyed and what it comments on), Sefaria's links (`links/links*.csv`, 700 MB) and the
   Torah's text.
+- **More books for a published pack.** A published pack never changes. When books turn up for one (a book only an
+  unknown-licence version has, say), they go into a pack of their own beside it, `<id>-more` ("Radak, more books"),
+  named in the last column of `commentary-works.tsv`; its lock takes only the books the published pack lacks.
+- **Held.** `works.HELD` keeps a work out whatever its licence (Steinsaltz on the Yerushalmi, for now).
 - **Placing.** Each comment goes on a segment of the bundled text by the first of these that works (`placement.py`):
   1. its own address, when the work is keyed as the base text is (chapter, mishnah, comment). A work whose addresses
      and links mostly disagree is not keyed as its index says (Marit HaAyin's "10b:2" is its second note on 10b), and
@@ -135,9 +142,9 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
      all three. Abbreviations (דר״ע for דרבי עקיבא) and plene spelling are allowed for, and each source is kept in
      order only among comments on that source, since these works go through a daf's Gemara, Rashi and Tosafot in turn.
      The same 95% check decides whether it is used.
-- **On the amud.** A Bavli work that places under 90% of its comments on a line files the rest under their amud
-  (the address `12b` in its `.idx`), which the reader shows below a line's own comments, under "On this amud", on
-  every line of that amud. Only where the amud is sure: by the comment's own daf in a tractate whose linked comments
+- **On the amud or chapter.** A work on the Bavli, the Mishnah, the Tanakh or the Mishneh Torah that places under
+  90% of its comments on a line files the rest under their amud (the address `12b` in its `.idx`) or chapter (`12`),
+  which the reader shows below a line's own comments, under "On this amud" or "On this chapter", on every line of it. Only where the amud is sure: by the comment's own daf in a tractate whose linked comments
   are on the amud they are filed under 98% of the time (at least 50 of them), else by its neighbours, a comment
   between two that lines place on one amud being on that amud, used only if that rule gives the right amud for
   98% of the comments lines place. Such a work is a pack when 98% of its comments are placed on a line or an amud.
