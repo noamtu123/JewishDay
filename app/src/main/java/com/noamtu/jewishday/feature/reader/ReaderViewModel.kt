@@ -82,6 +82,7 @@ data class ReaderUiState(
     val portion: ReaderPortion? = null,
     val showPoints: Boolean = true,
     val textScale: Float = 1f,
+    val lineSpacing: LineSpacing = LineSpacing.Normal,
     // Where to open the list: the remembered place in this day's portion, or the top.
     val scroll: ReaderScroll? = null,
     val previousDay: LocalDate? = null,
@@ -198,6 +199,7 @@ class ReaderViewModel @Inject constructor(
         hebrewDate = CalendarText.HebrewDate(date).asUiText(),
         showPoints = preferences.showPoints,
         textScale = preferences.textScale,
+        lineSpacing = preferences.lineSpacing,
         scroll = preferences.scroll(track)?.takeIf { it.date == date },
     )
 
@@ -237,6 +239,12 @@ class ReaderViewModel @Inject constructor(
     fun setShowPoints(show: Boolean) {
         preferences.showPoints = show
         _state.update { it.copy(showPoints = show) }
+    }
+
+    /** Remembers how much room to leave between lines and verses, for the text and the sheet. */
+    fun setLineSpacing(spacing: LineSpacing) {
+        preferences.lineSpacing = spacing
+        _state.update { it.copy(lineSpacing = spacing) }
     }
 
     fun setTextScale(scale: Float) {

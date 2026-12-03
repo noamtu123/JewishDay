@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.noamtu.jewishday.R
@@ -62,6 +63,7 @@ import com.noamtu.jewishday.i18n.uiText
 internal fun CommentarySheetView(
     sheet: CommentarySheet,
     textStyle: TextStyle,
+    commentGap: Dp,
     showPoints: Boolean,
     onDismiss: () -> Unit,
     onDownload: (String) -> Unit,
@@ -101,7 +103,7 @@ internal fun CommentarySheetView(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                 }
-                Comments(sources[index], textStyle, showPoints, Modifier.weight(1f, fill = false))
+                Comments(sources[index], textStyle, commentGap, showPoints, Modifier.weight(1f, fill = false))
             }
             sheet.more?.takeIf { it.state != PackState.Installed }?.let { row ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -125,11 +127,11 @@ internal fun CommentarySheetView(
 
 /** A commentary's comments on the line, then those on its whole amud or chapter, in Hebrew whatever the app's language. */
 @Composable
-private fun Comments(source: SheetSource, textStyle: TextStyle, showPoints: Boolean, modifier: Modifier = Modifier) {
+private fun Comments(source: SheetSource, textStyle: TextStyle, gap: Dp, showPoints: Boolean, modifier: Modifier = Modifier) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         SelectionContainer(modifier = modifier) {
             LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp)) {
-                items(source.comments) { comment -> Comment(comment, textStyle, showPoints) }
+                items(source.comments) { comment -> Comment(comment, textStyle, gap, showPoints) }
                 if (source.sectionComments.isNotEmpty()) {
                     item {
                         Text(
@@ -143,7 +145,7 @@ private fun Comments(source: SheetSource, textStyle: TextStyle, showPoints: Bool
                                 .semantics { heading() },
                         )
                     }
-                    items(source.sectionComments) { comment -> Comment(comment, textStyle, showPoints) }
+                    items(source.sectionComments) { comment -> Comment(comment, textStyle, gap, showPoints) }
                 }
             }
         }
@@ -151,9 +153,9 @@ private fun Comments(source: SheetSource, textStyle: TextStyle, showPoints: Bool
 }
 
 @Composable
-private fun Comment(comment: String, textStyle: TextStyle, showPoints: Boolean) {
+private fun Comment(comment: String, textStyle: TextStyle, gap: Dp, showPoints: Boolean) {
     val text = remember(comment, showPoints) { segmentText(comment, showPoints) }
-    Text(text = text, style = textStyle.copy(textDirection = TextDirection.Rtl), modifier = Modifier.padding(bottom = 14.dp))
+    Text(text = text, style = textStyle.copy(textDirection = TextDirection.Rtl), modifier = Modifier.padding(bottom = gap))
 }
 
 /** "Introduction to Hilchot Shabbat": what a book's introduction is called, in the sheet and where the book begins. */

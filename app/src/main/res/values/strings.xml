@@ -802,4 +802,12 @@
     <string name="reader_commentary_more_on">More commentaries on the %1$s</string>
     <!-- About: the small link to where the learning texts come from and their licences. -->
     <string name="about_text_sources">Text sources</string>
+    <!-- Reader: spoken name of the button that changes the space between lines. -->
+    <string name="reader_line_spacing">Line spacing</string>
+    <!-- Reader: spoken state of the line spacing button: lines close together. -->
+    <string name="reader_line_spacing_compact">Compact</string>
+    <!-- Reader: spoken state of the line spacing button: the usual space. -->
+    <string name="reader_line_spacing_normal">Normal</string>
+    <!-- Reader: spoken state of the line spacing button: lines far apart. -->
+    <string name="reader_line_spacing_airy">Airy</string>
 </resources>

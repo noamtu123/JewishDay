@@ -4,6 +4,7 @@ package com.noamtu.jewishday.feature.reader
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -74,6 +76,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -99,6 +102,7 @@ import com.noamtu.jewishday.core.reader.Completion
 import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReadingNote
 import com.noamtu.jewishday.core.reader.TextBook
+import com.noamtu.jewishday.core.reader.TextCollection
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
 import com.noamtu.jewishday.i18n.DateStyle
@@ -169,7 +173,13 @@ fun ReaderScreen(
                 onToggleSizeControl = { sizeControlShown = !sizeControlShown },
             )
             if (sizeControlShown) {
-                TextSizeControl(scale = state.textScale, onScale = viewModel::setTextScale, onDone = viewModel::commitTextScale)
+                TextSizeControl(
+                    scale = state.textScale,
+                    spacing = state.lineSpacing,
+                    onScale = viewModel::setTextScale,
+                    onDone = viewModel::commitTextScale,
+                    onSpacing = viewModel::setLineSpacing,
+                )
             }
             // The text sits on a calm, solid page; the sky (under the Glass theme) shows only around it.
             Surface(
@@ -211,7 +221,8 @@ fun ReaderScreen(
     commentary?.let { sheet ->
         CommentarySheetView(
             sheet = sheet,
-            textStyle = readerBodyStyle(state.textScale * CommentaryScale),
+            textStyle = readerBodyStyle(state.textScale * CommentaryScale, state.lineSpacing),
+            commentGap = state.lineSpacing.paragraphGap,
             showPoints = state.showPoints,
             onDismiss = viewModel::closeCommentary,
             onDownload = viewModel::downloadPack,
@@ -225,10 +236,10 @@ private const val CommentaryScale = 0.85f
 
 /** The reader's Hebrew body text at [scale]. */
 @Composable
-internal fun readerBodyStyle(scale: Float): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+internal fun readerBodyStyle(scale: Float, spacing: LineSpacing): TextStyle = MaterialTheme.typography.bodyLarge.copy(
     fontFamily = ReaderFont,
     fontSize = BaseTextSize * scale,
-    lineHeight = 1.8.em,
+    lineHeight = spacing.lineHeight.em,
     textDirection = TextDirection.Rtl,
     // Read aloud as Hebrew, whatever language the app is in.
     localeList = LocaleList("he"),
@@ -331,7 +342,13 @@ private fun ReaderTopBar(
 }
 
 @Composable
-private fun TextSizeControl(scale: Float, onScale: (Float) -> Unit, onDone: () -> Unit) {
+private fun TextSizeControl(
+    scale: Float,
+    spacing: LineSpacing,
+    onScale: (Float) -> Unit,
+    onDone: () -> Unit,
+    onSpacing: (LineSpacing) -> Unit,
+) {
     fun step(by: Float) {
         onScale(scale + by)
         onDone()
@@ -357,6 +374,38 @@ private fun TextSizeControl(scale: Float, onScale: (Float) -> Unit, onDone: () -
             modifier = Modifier.semantics { contentDescription = larger },
         ) {
             Text(text = "א", fontSize = 26.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurface)
+        }
+        Spacer(Modifier.width(32.dp))
+        LineSpacingButton(spacing = spacing, onSpacing = onSpacing)
+    }
+}
+
+/** Line spacing, one tap to the next of compact, normal and airy: three lines drawn as far apart as it is. */
+@Composable
+private fun LineSpacingButton(spacing: LineSpacing, onSpacing: (LineSpacing) -> Unit) {
+    val label = stringResource(R.string.reader_line_spacing)
+    val state = stringResource(
+        when (spacing) {
+            LineSpacing.Compact -> R.string.reader_line_spacing_compact
+            LineSpacing.Normal -> R.string.reader_line_spacing_normal
+            LineSpacing.Airy -> R.string.reader_line_spacing_airy
+        },
+    )
+    val color = MaterialTheme.colorScheme.onSurface
+    IconButton(
+        onClick = { onSpacing(LineSpacing.entries[(spacing.ordinal + 1) % LineSpacing.entries.size]) },
+        modifier = Modifier.semantics {
+            contentDescription = label
+            stateDescription = state
+        },
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val gap = size.height * (0.16f + 0.1f * spacing.ordinal)
+            val middle = size.height / 2
+            for (line in -1..1) {
+                val y = middle + line * gap
+                drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+            }
         }
     }
 }
@@ -384,7 +433,7 @@ private fun ReaderText(
     val shareLabel = stringResource(R.string.reader_share)
     val reference = "${state.title.resolve()} · ${state.reading.resolve()}"
     val selection = rememberSelectionState()
-    val bodyStyle = readerBodyStyle(state.textScale)
+    val bodyStyle = readerBodyStyle(state.textScale, state.lineSpacing)
     val noteStyle = bodyStyle.copy(fontSize = bodyStyle.fontSize * 0.85f, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // The text is Hebrew whatever language the app is in, so it is laid out right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -419,7 +468,11 @@ private fun ReaderText(
                                 text = text,
                                 style = if (block.note) noteStyle else bodyStyle,
                                 modifier = Modifier
-                                    .padding(start = if (block.note) 16.dp else 0.dp, bottom = 16.dp)
+                                    // A verse of Nach is short, a line or two: it keeps close to the next.
+                                    .padding(
+                                        start = if (block.note) 16.dp else 0.dp,
+                                        bottom = if (block.book.collection == TextCollection.Tanakh) state.lineSpacing.verseGap else state.lineSpacing.paragraphGap,
+                                    )
                                     // A quiet mark at the line's start: there is commentary on it on the phone.
                                     .then(if (hasCommentary) Modifier.startMark(markColor) else Modifier)
                                     .then(

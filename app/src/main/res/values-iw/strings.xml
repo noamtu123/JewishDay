@@ -424,4 +424,8 @@
     <string name="learning_texts_built_in">כלולים באפליקציה: %1$s</string>
     <string name="reader_commentary_more_on">מפרשים נוספים על %1$s</string>
     <string name="about_text_sources">מקורות הטקסטים</string>
+    <string name="reader_line_spacing">ריווח שורות</string>
+    <string name="reader_line_spacing_compact">צפוף</string>
+    <string name="reader_line_spacing_normal">רגיל</string>
+    <string name="reader_line_spacing_airy">מרווח</string>
 </resources>
