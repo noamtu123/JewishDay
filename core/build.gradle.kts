@@ -45,4 +45,11 @@ tasks.test {
     inputs.file(layout.projectDirectory.file("../app/src/main/assets/commentary-packs.tsv"))
         .withPropertyName("commentaryManifest").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("learningTexts", texts.asFile.parentFile.absolutePath)
+    // The page view's margins, and its fonts for the screenshots DafPageScreenshotTest draws when asked to
+    // (-PdafPageScreenshots=<folder>, with -PdafPagePacks=<folder of unpacked commentary packs> for Rashi and Tosafot).
+    inputs.dir(layout.projectDirectory.dir("../app/src/main/assets/tzurat-hadaf"))
+        .withPropertyName("pageMargins").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("dafPageFonts", layout.projectDirectory.dir("../app/src/main/res/font").asFile.absolutePath)
+    providers.gradleProperty("dafPageScreenshots").orNull?.let { systemProperty("dafPageScreenshots", it) }
+    providers.gradleProperty("dafPagePacks").orNull?.let { systemProperty("dafPagePacks", it) }
 }

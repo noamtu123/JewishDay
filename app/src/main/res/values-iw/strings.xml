@@ -434,4 +434,16 @@
     <string name="commentary_corpus_mishnah">משנה</string>
     <string name="commentary_corpus_rambam">משנה תורה</string>
     <string name="commentary_corpus_tanakh">תנ״ך</string>
+    <string name="dafpage_experimental">צורת הדף (ניסיוני)</string>
+    <string name="dafpage_open_portal">פתיחה בפורטל הדף היומי</string>
+    <string name="dafpage_no_browser">אין בטלפון אפליקציה שיכולה לפתוח את הקישור.</string>
+    <string name="dafpage_missing">בקנים ובמדות אין גמרא, ולכן אין להן צורת הדף. הדפים שלהן נמצאים בפורטל הדף היומי.</string>
+    <string name="dafpage_packs_missing">רש״י, תוספות והפירושים שבשולי הדף יופיעו כאן לאחר שיורדו.</string>
+    <string name="dafpage_download_packs">הורדה (%1$s)</string>
+    <string name="dafpage_previous_amud">העמוד הקודם</string>
+    <string name="dafpage_next_amud">העמוד הבא</string>
+    <string name="dafpage_gemara">גמרא</string>
+    <string name="dafpage_block_title">%1$s · %2$s</string>
+    <string name="about_texts_page_fonts">גופני צורת הדף: Frank Ruhl Libre, מאת Frank Ruhl Libre Project Authors, ו־Noto Rashi Hebrew, מאת Noto Project Authors, שניהם ברישיון SIL Open Font License 1.1.</string>
+    <string name="about_texts_page_margins">שולי צורת הדף (עין משפט נר מצוה, מסורת הש״ס, תורה אור): נבנו מן הקישורים שבין הטקסטים בספריא, ברישיון CC BY-NC.</string>
 </resources>

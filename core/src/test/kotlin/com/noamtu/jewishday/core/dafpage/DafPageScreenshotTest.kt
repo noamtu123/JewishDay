@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.noamtu.jewishday.core.dafpage
+
+import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.TextLibrary
+import com.noamtu.jewishday.core.reader.TextStore
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.font.FontRenderContext
+import java.awt.font.TextAttribute
+import java.awt.font.TextLayout
+import java.awt.geom.Rectangle2D
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+/**
+ * Draws a few amudim as PNGs, with the app's own fonts and the same layout code, to look at on a computer:
+ *
+ *     ./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun \
+ *         -PdafPageScreenshots=/some/folder -PdafPagePacks=/folder/of/unpacked/packs
+ *
+ * The packs folder holds each pack unpacked into a folder of its id (bavli-rashi/Berakhot.txt, …), as the app keeps them.
+ * Skipped unless asked for.
+ */
+class DafPageScreenshotTest {
+    private val out = System.getProperty("dafPageScreenshots")?.let(::File)
+
+    @Test
+    fun drawPages() {
+        assumeTrue(out != null)
+        val output = out!!.also { it.mkdirs() }
+        System.setProperty("java.awt.headless", "true")
+        val assets = File(System.getProperty("learningTexts"))
+        val store = TextStore { path -> File(assets, path).takeIf(File::exists)?.readText() }
+        val packs = System.getProperty("dafPagePacks")?.let(::File)
+        val commentary = CommentaryLibrary { path -> packs?.let { File(it, path) }?.takeIf(File::exists)?.readText() }
+        val source = DafPageSource(TextLibrary(store), commentary, store)
+        val fonts = File(System.getProperty("dafPageFonts"))
+        val square = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "frank_ruhl_libre.ttf"))
+        val rashi = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "noto_rashi_hebrew.ttf"))
+        val spec = DafPageSpec()
+        val frc = FontRenderContext(null, RenderingHints.VALUE_TEXT_ANTIALIAS_ON, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+        val cache = mutableMapOf<RunStyle, Font>()
+        fun font(style: RunStyle): Font = cache.getOrPut(style) {
+            val base = when (style) {
+                RunStyle.Comment, RunStyle.Margin -> rashi
+                else -> square
+            }
+            val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.Folio)
+            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else TextAttribute.WEIGHT_REGULAR))
+        }
+        val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
+
+        val pages = listOf("Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Shabbat" to "21b", "Bava Metzia" to "59b", "Arakhin" to "12a", "Tamid" to "26a")
+        for ((tractate, amud) in pages) {
+            val content = source.content(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!)) ?: continue
+            val page = layOutDafPage(content, spec, measure)
+            for (night in listOf(false, true)) {
+                if (night && amud != "2a") continue
+                val scale = 2.4f
+                val image = BufferedImage((page.width * scale).toInt(), (page.height * scale).toInt(), BufferedImage.TYPE_INT_RGB)
+                val g = image.createGraphics()
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                g.color = if (night) Color(0x1C, 0x1B, 0x1F) else Color(0xFB, 0xF8, 0xF1)
+                g.fillRect(0, 0, image.width, image.height)
+                g.scale(scale.toDouble(), scale.toDouble())
+                val ink = if (night) Color(0xE6, 0xE1, 0xE5) else Color(0x1C, 0x1B, 0x1F)
+                g.color = ink
+                g.stroke = BasicStroke(0.8f)
+                page.frames.forEach { g.draw(Rectangle2D.Float(it.left, it.top, it.right - it.left, it.bottom - it.top)) }
+                page.runs.forEach { run ->
+                    g.font = font(run.style)
+                    g.drawString(run.text, run.x, run.baseline)
+                }
+                g.dispose()
+                val name = "${tractate.replace(" ", "_")}-$amud${if (night) "-night" else ""}.png"
+                ImageIO.write(image, "png", File(output, name))
+            }
+        }
+    }
+}

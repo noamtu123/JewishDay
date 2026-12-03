@@ -229,6 +229,8 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             R.string.about_texts_shemirat_halashon,
             R.string.about_texts_note,
             R.string.about_texts_font,
+            R.string.about_texts_page_fonts,
+            R.string.about_texts_page_margins,
         ).forEach { line ->
             Spacer(Modifier.height(8.dp))
             Text(

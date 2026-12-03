@@ -44,6 +44,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.feature.about.AboutScreen
+import com.noamtu.jewishday.feature.dafpage.DafPageRoute
+import com.noamtu.jewishday.feature.dafpage.DafPageScreen
 import com.noamtu.jewishday.feature.developer.DeveloperScreen
 import com.noamtu.jewishday.feature.mizrach.MizrachScreen
 import com.noamtu.jewishday.feature.reader.ReaderRoute
@@ -95,7 +97,7 @@ private fun JewishDayNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     // The reader is full screen: no app bar, no navigation.
-    val reading = currentDestination?.route == ReaderRoute.Pattern
+    val reading = currentDestination?.route == ReaderRoute.Pattern || currentDestination?.route == DafPageRoute.Pattern
     val currentAppDestination = remember(currentDestination) {
         AppDestination.entries.firstOrNull { destination ->
             currentDestination?.hierarchy?.any { it.route == destination.route } == true
@@ -194,7 +196,13 @@ private fun JewishDayNavHost(
                                 )
                             }
                             composable(ReaderRoute.Pattern) {
-                                ReaderScreen(onBack = { navController.popBackStack() })
+                                ReaderScreen(
+                                    onBack = { navController.popBackStack() },
+                                    onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
+                                )
+                            }
+                            composable(DafPageRoute.Pattern) {
+                                DafPageScreen(onBack = { navController.popBackStack() })
                             }
                             composable(AppDestination.Mizrach.route) { MizrachScreen() }
                             composable(AppDestination.Settings.route) { SettingsScreen() }
@@ -207,6 +215,7 @@ private fun JewishDayNavHost(
                                 DeveloperScreen(
                                     onExit = { navController.popBackStack() },
                                     onShowZmanim = { navController.navigateTopLevelTo(AppDestination.Zmanim.route) },
+                                    onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
                                 )
                             }
                         }

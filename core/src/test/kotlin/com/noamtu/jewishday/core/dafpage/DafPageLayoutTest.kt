@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package com.noamtu.jewishday.core.dafpage
+
+import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.TextBook
+import com.noamtu.jewishday.core.reader.TextCollection
+import com.noamtu.jewishday.core.reader.TextLibrary
+import com.noamtu.jewishday.core.reader.TextStore
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The page view's content and layout, with a stand-in for the fonts: every letter the same width in its style. */
+class DafPageLayoutTest {
+    private val assets = File(System.getProperty("learningTexts"))
+    private val store = TextStore { path -> File(assets, path).takeIf(File::exists)?.readText() }
+    private val texts = TextLibrary(store)
+    private val spec = DafPageSpec()
+    private val measure = TextMeasure { text, style -> text.length * spec.size(style) * 0.5f }
+
+    // Packs are downloaded, not bundled: here a fake Rashi and Tosafot, a comment on each of the amud's lines.
+    private fun fakePacks(rashiWords: Int, tosafotWords: Int) = CommentaryLibrary { path ->
+        val (pack, file) = path.split('/')
+        val words = when (pack) {
+            "bavli-rashi" -> rashiWords
+            "bavli-tosafot" -> tosafotWords
+            else -> return@CommentaryLibrary null
+        }
+        val book = file.substringBeforeLast('.')
+        val loaded = texts.book(TextBook(TextCollection.Bavli, book.replace('_', ' '))) ?: return@CommentaryLibrary null
+        val addresses = (0 until loaded.index.lineCount).map(loaded.index::address).distinct()
+        if (file.endsWith(".txt")) {
+            addresses.joinToString("\n") { "<b>דבור המתחיל</b> – " + List(words) { "מלה" }.joinToString(" ") }
+        } else {
+            addresses.withIndex().joinToString("\n") { (i, address) -> "$address\t$i\t1" }
+        }
+    }
+
+    private fun page(tractate: String, amud: String, rashi: Int = 0, tosafot: Int = 0): Pair<DafPageContent, DafPage> {
+        val source = DafPageSource(texts, fakePacks(rashi, tosafot), store)
+        val content = source.content(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!))
+        assertNotNull("$tractate $amud", content)
+        return content!! to layOutDafPage(content, spec, measure)
+    }
+
+    private fun wordsOf(blocks: List<PageBlock>) = blocks.sumOf { block -> block.runs.joinToString("") { it.text }.split(' ').count(String::isNotEmpty) }
+
+    @Test
+    fun everyWordIsSetOnceAndInsideThePage() {
+        for ((rashi, tosafot) in listOf(0 to 0, 40 to 40, 5 to 120, 120 to 5, 200 to 200)) {
+            val (content, page) = page("Berakhot", "2a", rashi, tosafot)
+            val all = content.gemara + content.inner + content.outer + content.margins.flatMap { it.blocks }
+            // Runs joined into one word (a headword and its full stop) count as one.
+            val placedWords = page.runs.filter { it.block >= 0 }.groupBy { it.block to it.baseline }.values.sumOf { line ->
+                line.sortedByDescending { it.x }.zipWithNext().count { (a, b) -> b.x + b.width < a.x - 0.01f } + 1
+            }
+            assertEquals("rashi $rashi, tosafot $tosafot", wordsOf(all), placedWords)
+            page.runs.forEach { run ->
+                assertTrue(run.text, run.x >= -0.01f && run.x + run.width <= page.width + 0.01f)
+                assertTrue(run.text, run.baseline in 0f..page.height)
+            }
+        }
+    }
+
+    @Test
+    fun noTwoWordsOverlap() {
+        for ((rashi, tosafot) in listOf(40 to 40, 5 to 120, 120 to 5, 200 to 200)) {
+            val (_, page) = page("Berakhot", "2b", rashi, tosafot)
+            val boxes = page.runs.map { run ->
+                val size = spec.size(run.style)
+                floatArrayOf(run.x, run.baseline - size * 0.75f, run.x + run.width, run.baseline)
+            }
+            for (i in boxes.indices) for (j in i + 1 until boxes.size) {
+                val a = boxes[i]
+                val b = boxes[j]
+                val overlap = a[0] < b[2] - 0.01f && b[0] < a[2] - 0.01f && a[1] < b[3] - 0.01f && b[1] < a[3] - 0.01f
+                assertFalse("${page.runs[i]} and ${page.runs[j]} (rashi $rashi, tosafot $tosafot)", overlap)
+            }
+        }
+    }
+
+    @Test
+    fun rashiIsOnTheBindingSideAndTosafotOnTheOuter() {
+        for ((amud, rashiOnRight) in listOf("2a" to true, "2b" to false)) {
+            val (_, page) = page("Berakhot", amud, 120, 120)
+            val middle = page.width / 2
+            val inner = page.runs.filter { page.blocks.getOrNull(it.block)?.kind == BlockKind.Inner }
+            val outer = page.runs.filter { page.blocks.getOrNull(it.block)?.kind == BlockKind.Outer }
+            assertTrue(inner.isNotEmpty() && outer.isNotEmpty())
+            // Their first lines (the opening) sit each on its own half.
+            val innerFirst = inner.minBy { it.baseline }
+            val outerFirst = outer.minBy { it.baseline }
+            assertEquals(rashiOnRight, innerFirst.x > middle)
+            assertEquals(!rashiOnRight, outerFirst.x > middle)
+        }
+    }
+
+    @Test
+    fun aPerekOpeningAtTheTopStartsWithItsWordInAFrame() {
+        val (content, page) = page("Berakhot", "2a")
+        assertTrue(content.gemara.first().opensPerek)
+        assertEquals(1, page.frames.size)
+        assertEquals(1, page.runs.count { it.style == RunStyle.Opening })
+        assertTrue(content.header, content.header.startsWith("מאימתי פרק ראשון ברכות"))
+        assertEquals("ב.", content.folio)
+    }
+
+    @Test
+    fun aPerekEndingMidPageGetsItsHadranLineAndTheNextABoldOpening() {
+        // Berakhot's first perek ends on 13a.
+        val (content, page) = page("Berakhot", "13a")
+        val hadran = content.gemara.indexOfFirst { it.standalone }
+        assertTrue(hadran >= 0)
+        assertTrue(content.gemara[hadran + 1].opensPerek)
+        assertTrue(page.frames.isEmpty())
+    }
+
+    @Test
+    fun theMarginsCarryTheLinksReferences() {
+        val (content, _) = page("Berakhot", "2a")
+        val titles = content.margins.map { it.title }
+        assertTrue(titles.toString(), "עין משפט נר מצוה" in titles && "מסורת הש״ס" in titles && "תורה אור" in titles)
+        val einMishpat = content.margins.single { it.title == "עין משפט נר מצוה" }.blocks.first().plain
+        assertTrue(einMishpat, einMishpat.startsWith("א מיי׳ פ״א מהל׳ קריאת שמע"))
+        // The Gemara carries the letters sending to them.
+        assertTrue(content.gemara.any { block -> block.runs.any { it.style == RunStyle.Marker && it.text.trim() == "א" } })
+    }
+
+    @Test
+    fun theGemaraLosesItsModernPunctuationAndPoints() {
+        val (content, _) = page("Berakhot", "2a")
+        val text = content.gemara.joinToString(" ") { it.plain }
+        assertFalse(text, text.any { it in "?,;—" || it in '֑'..'ׇ' && it != '־' })
+        assertTrue(text.contains("מאימתי קורין את שמע בערבין"))
+    }
+
+    @Test
+    fun everyBundledTractateRunsOverItsVilnaAmudim() {
+        for (tractate in VilnaShas) {
+            val book = tractate.book ?: continue
+            val loaded = texts.book(TextBook(TextCollection.Bavli, book)) ?: error(book)
+            val first = loaded.index.address(0).substringBefore(':')
+            val last = loaded.index.address(loaded.index.lineCount - 1).substringBefore(':')
+            assertEquals(book, tractate.first.key, first)
+            assertEquals(book, tractate.last.key, last)
+        }
+    }
+}

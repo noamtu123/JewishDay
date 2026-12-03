@@ -92,8 +92,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
+import com.noamtu.jewishday.core.dafpage.Amud
+import com.noamtu.jewishday.core.dafpage.ShasPage
+import com.noamtu.jewishday.core.dafpage.dafYomiPage
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.i18n.HebrewLanguageFormatter
+import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.Completion
 import com.noamtu.jewishday.core.reader.ReaderBlock
@@ -102,6 +106,7 @@ import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
 import com.noamtu.jewishday.feature.commentary.PackActions
+import com.noamtu.jewishday.feature.dafpage.openPortalHaDafYomi
 import com.noamtu.jewishday.i18n.DateStyle
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
@@ -137,6 +142,7 @@ private val ReaderFont = FontFamily(
 fun ReaderScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPageView: (ShasPage) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -165,6 +171,7 @@ fun ReaderScreen(
                 introduced = introduced,
                 onOpenIntroduction = viewModel::openIntroduction,
                 onBack = onBack,
+                onOpenPageView = onOpenPageView,
                 onShowPoints = viewModel::setShowPoints,
                 onToggleSizeControl = { sizeControlShown = !sizeControlShown },
             )
@@ -253,10 +260,14 @@ private fun ReaderTopBar(
     introduced: Set<CommentaryRef>,
     onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
     onBack: () -> Unit,
+    onOpenPageView: (ShasPage) -> Unit,
     onShowPoints: (Boolean) -> Unit,
     onToggleSizeControl: () -> Unit,
 ) {
     val contents = remember(state.portion, introduced) { state.contents(introduced) }
+    // The Daf Yomi's menu also offers the amud as a page: the experimental page view, and Portal HaDaf HaYomi's.
+    val pages = state.track == OfflineLearningTrack.DafYomiBavli && state.load == ReaderLoad.Ready
+    val context = LocalContext.current
     var contentsShown by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Row(
@@ -270,7 +281,7 @@ private fun ReaderTopBar(
         }
         Box(modifier = Modifier.weight(1f)) {
             // With more than one place in the portion, the title opens a short list of them.
-            val canJump = contents.size > 1
+            val canJump = contents.size > 1 || pages
             val jumpLabel = stringResource(R.string.reader_contents)
             Text(
                 text = state.title.resolve(),
@@ -295,6 +306,23 @@ private fun ReaderTopBar(
                         onClick = {
                             contentsShown = false
                             if (block is ReaderBlock.Introduction) onOpenIntroduction(block) else scope.launch { listState.scrollToItem(index) }
+                        },
+                    )
+                }
+                if (pages) {
+                    if (contents.isNotEmpty()) HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.dafpage_experimental)) },
+                        onClick = {
+                            contentsShown = false
+                            state.shownPage(listState)?.let(onOpenPageView)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.dafpage_open_portal)) },
+                        onClick = {
+                            contentsShown = false
+                            state.shownPage(listState)?.let { context.openPortalHaDafYomi(it) }
                         },
                     )
                 }
@@ -328,6 +356,19 @@ private fun ReaderTopBar(
             )
         }
     }
+}
+
+/**
+ * The amud the reader is showing: the day's daf, on the amud whose heading is the last one scrolled past (the
+ * daf's first amud at the top, and on a day of Kinnim or Middot, read from the Mishnah).
+ */
+private fun ReaderUiState.shownPage(listState: LazyListState): ShasPage? {
+    val day = dafYomiPage(date) ?: return null
+    val blocks = portion?.blocks.orEmpty()
+    val shown = (listState.firstVisibleItemIndex - HeaderItems).coerceAtMost(blocks.lastIndex)
+    val amud = (shown downTo 0).firstNotNullOfOrNull { ((blocks[it] as? ReaderBlock.Heading)?.heading as? TextHeading.Section)?.key }
+        ?.let(Amud::parse)
+    return if (amud != null && amud in day.tractate) ShasPage(day.tractate, amud) else day
 }
 
 @Composable

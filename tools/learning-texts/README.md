@@ -148,3 +148,43 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
   `build/commentary-packs/torah-only/` and left out of the manifest until then; the report marks those packs.
 - **Publishing.** Upload the zips in `build/commentary-packs/` itself (each one the manifest names), never
   `torah-only/`.
+
+## The page view's margins (experimental)
+
+The reader's experimental page view (tzurat hadaf) sets an amud as a Vilna page: the Gemara from the bundled text, Rashi
+and Tosafot (and Rabbeinu Chananel, Rabbeinu Gershom, Tosafot Yeshanim, Gilyon HaShas in the margins) from the
+commentary packs on the phone, and three references from Sefaria's links, built into `app/src/main/assets/tzurat-hadaf/`
+(committed, about 4 MB, 0.65 MB compressed):
+
+```
+python3 -I tools/learning-texts/tzurat_hadaf.py        # rewrite the margins from the pinned links
+python3 -I tools/learning-texts/tzurat_hadaf.py lock   # re-pin Sefaria's table of contents (the Hebrew titles), then rebuild
+```
+
+| Margin | From | Licence |
+|---|---|---|
+| עין משפט נר מצוה | Sefaria's links of type "ein mishpat / ner mitsvah" and "ein mishpat" from a Gemara segment to the Mishneh Torah, Smag, Tur and Shulchan Arukh | Sefaria's links (no licence field; CC BY-NC, as Sefaria's guidance treats unmarked data) |
+| מסורת הש״ס | links of type "mesorat hashas" (to the Bavli, Yerushalmi, Mishnah, Tosefta, midrashim) | as above |
+| תורה אור | links from a Gemara segment to a verse of Tanakh (most carry no type) | as above |
+
+The links are the ones `commentary.lock.tsv` pins (`sefaria-links`); the Hebrew titles come from Sefaria's
+`table_of_contents.json`, pinned in `tzurat-hadaf.lock.tsv`. Each entry is worded by the script, in the abbreviations a
+Vilna page uses ("מיי׳ פ״א מהל׳ קריאת שמע הל׳ ט, סמג עשין יח, טוש״ע או״ח סי׳ רלה סעי׳ א"); nothing is taken from a printed
+or digital page. Hagahot HaBach is not on Sefaria, so the page has none.
+
+The layout is the app's own (`core/.../dafpage/DafPageLayout.kt`), with two OFL fonts (Frank Ruhl Libre for square
+letters, Noto Rashi Hebrew for Rashi script; their licences in `app/src/main/assets/fonts/`). To look at pages on a
+computer, `DafPageScreenshotTest` draws them as PNGs with the same code and fonts:
+
+```
+./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun -PdafPageScreenshots=/some/folder -PdafPagePacks=/unpacked/packs
+```
+
+### Portal HaDaf HaYomi
+
+The page view and the Daf Yomi reader link to the amud's "צורת הדף" page on Portal HaDaf HaYomi
+(`https://www.daf-yomi.com/DafYomi_Page.aspx?vt=1&id=N`), and only link: the Portal did not allow its pages to be shown
+in the app. Its ids run one per amud through the Shas in the Daf Yomi's order from 1 (Berakhot 2a) to 5406 (Niddah 73a),
+each tractate over its Vilna amudim; Kinnim's 22a is Meilah 22a's page (5232, titled "מעילה קנים כב ע״א"), and Kinnim
+runs 22b-25a (5233-5238), Tamid 25b-33b, Middot 34a-37b. `core/.../dafpage/VilnaShas.kt` has each tractate's first id;
+`VilnaShasTest` checks 77 ids against the titles of the Portal's own pages, read on 3 December 2026 (every tractate's first amud, the last ones, the Kinnim seam, 16 at random).

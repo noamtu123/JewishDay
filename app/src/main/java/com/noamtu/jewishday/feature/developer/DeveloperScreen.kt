@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.BuildConfig
+import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.data.developerLocationPreset
 import com.noamtu.jewishday.ui.components.InfoCard
 import com.noamtu.jewishday.ui.components.ScreenPaddingValues
@@ -47,6 +48,7 @@ fun DeveloperScreen(
     modifier: Modifier = Modifier,
     onExit: () -> Unit = {},
     onShowZmanim: () -> Unit = {},
+    onOpenPageView: (ShasPage) -> Unit = {},
     viewModel: DeveloperViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -290,6 +292,10 @@ fun DeveloperScreen(
 
             item {
                 CommentaryDeveloperCard()
+            }
+
+            item {
+                DafPageDeveloperCard(onOpenPageView)
             }
 
             item {
