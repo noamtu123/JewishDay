@@ -3,14 +3,17 @@
 package com.noamtu.jewishday.feature.about
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,9 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -220,7 +225,10 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        Spacer(Modifier.height(12.dp))
+        PoweredBySefaria()
         listOf(
+            R.string.about_texts_independent,
             R.string.about_texts_bavli,
             R.string.about_texts_yerushalmi,
             R.string.about_texts_tanakh,
@@ -228,6 +236,7 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
             R.string.about_texts_kitzur,
             R.string.about_texts_shemirat_halashon,
             R.string.about_texts_note,
+            R.string.about_texts_links,
             R.string.about_texts_font,
         ).forEach { line ->
             Spacer(Modifier.height(8.dp))
@@ -269,6 +278,25 @@ private fun TextCreditsCard(onOpen: (String) -> Unit) {
         )
     }
 }
+
+/**
+ * Sefaria's "Powered by Sefaria" badge, as Sefaria offers it for open use (developers.sefaria.org, "Copyright and
+ * Data Use"): the image unchanged, its light or dark version as the screen is.
+ */
+@Composable
+private fun PoweredBySefaria() {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Image(
+        painter = painterResource(if (dark) R.drawable.powered_by_sefaria_dark else R.drawable.powered_by_sefaria_light),
+        contentDescription = stringResource(R.string.about_powered_by_sefaria),
+        modifier = Modifier
+            .width(154.dp)
+            .aspectRatio(BadgeAspect),
+    )
+}
+
+// The badge images are 462 × 240.
+private const val BadgeAspect = 462f / 240f
 
 /** Who each downloadable commentary is by, the edition it comes in, and its licence, whether downloaded or not. */
 @Composable

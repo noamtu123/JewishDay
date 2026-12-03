@@ -77,7 +77,7 @@ class CommentaryTest {
     }
 
     @Test
-    fun aCommentWhoseLineIsNotKnownIsShownOnEveryLineOfItsAmud() {
+    fun aCommentWhoseLineIsNotKnownIsShownOnEveryLineOfItsAmudOrChapter() {
         val files = mapOf(
             "bavli-maharsha/Berakhot.txt" to "<b>מאימתי</b> על השורה.\nעל העמוד כולו.\n",
             "bavli-maharsha/Berakhot.idx" to "2a\t1\t1\n2a:1\t0\t1\n",
@@ -86,12 +86,15 @@ class CommentaryTest {
         val first = CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1")
         val other = CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:7")
         assertEquals(listOf("<b>מאימתי</b> על השורה."), packs.comments("bavli-maharsha", first))
-        assertEquals(listOf("על העמוד כולו."), packs.amudComments("bavli-maharsha", first))
-        assertEquals(listOf("על העמוד כולו."), packs.amudComments("bavli-maharsha", other))
+        assertEquals(listOf("על העמוד כולו."), packs.sectionComments("bavli-maharsha", first))
+        assertEquals(listOf("על העמוד כולו."), packs.sectionComments("bavli-maharsha", other))
         assertTrue(packs.comments("bavli-maharsha", other).isEmpty())
         // Not on the next amud, and no other corpus has these.
-        assertTrue(packs.amudComments("bavli-maharsha", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2b:1")).isEmpty())
-        assertNull(CommentaryRef(CommentaryCorpus.Tanakh, "I_Samuel", "3:20").amud)
+        assertTrue(packs.sectionComments("bavli-maharsha", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2b:1")).isEmpty())
+        // A chapter, the same way; the Yerushalmi has none.
+        assertEquals("3", CommentaryRef(CommentaryCorpus.Tanakh, "I_Samuel", "3:20").section)
+        assertNull(CommentaryRef(CommentaryCorpus.Yerushalmi, "Berakhot", "1:1:1").section)
+        assertNull(CommentaryRef(CommentaryCorpus.Rambam, "Positive_Mitzvot", "84").section)
     }
 
     @Test

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.feature.commentary.PackActions
@@ -177,7 +178,7 @@ private fun SourceContent(
 ) {
     val name = source.pack.nameText
     when (val state = source.state) {
-        PackState.Installed -> if (source.comments.isEmpty() && source.amudComments.isEmpty()) {
+        PackState.Installed -> if (source.comments.isEmpty() && source.sectionComments.isEmpty()) {
             Text(
                 text = uiText(if (introduction) R.string.reader_introduction_none else R.string.reader_commentary_none, name).resolve(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -197,11 +198,13 @@ private fun SourceContent(
                                 modifier = Modifier.padding(bottom = 14.dp),
                             )
                         }
-                        // What the work says of the amud as a whole, its line not known: after the line's own.
-                        if (source.amudComments.isNotEmpty()) {
+                        // What the work says of the amud or chapter as a whole, its line not known: after the line's own.
+                        if (source.sectionComments.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = stringResource(R.string.reader_commentary_on_amud),
+                                    text = stringResource(
+                                        if (source.pack.corpus == CommentaryCorpus.Bavli) R.string.reader_commentary_on_amud else R.string.reader_commentary_on_chapter,
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
@@ -210,7 +213,7 @@ private fun SourceContent(
                                 )
                             }
                         }
-                        items(source.amudComments) { comment ->
+                        items(source.sectionComments) { comment ->
                             val text = remember(comment, showPoints) { segmentText(comment, showPoints) }
                             Text(
                                 text = text,

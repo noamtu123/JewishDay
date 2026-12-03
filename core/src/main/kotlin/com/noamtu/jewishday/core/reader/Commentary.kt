@@ -25,8 +25,13 @@ public enum class CommentaryCorpus(public val id: String) {
 /** Where a base segment's commentary is filed: the corpus, the book (as its files are named), the address. */
 @Immutable
 public data class CommentaryRef(val corpus: CommentaryCorpus, val book: String, val address: String) {
-    /** The amud a Bavli segment is on ("2a" of "2a:5"), the address a pack files comments on the whole amud under. */
-    val amud: String? get() = if (corpus == CommentaryCorpus.Bavli && ':' in address) address.substringBeforeLast(':') else null
+    /**
+     * The address a pack files comments on the whole of a segment's amud or chapter under, when it cannot say which of
+     * its lines they are on: the amud of a Bavli segment ("2a" of "2a:5"), the chapter of a mishnah, a verse or a
+     * halacha of the Mishneh Torah ("3" of "3:20"). Null for the Yerushalmi (numbered within each halacha) and a book
+     * without chapters.
+     */
+    val section: String? get() = if (corpus != CommentaryCorpus.Yerushalmi && address.count { it == ':' } == 1) address.substringBefore(':') else null
 
     public companion object {
         /** The address a book's introduction is filed under, in a pack of introductions. */
@@ -162,11 +167,11 @@ public class CommentaryLibrary(private val store: TextStore) {
     public fun comments(packId: String, ref: CommentaryRef): List<String> = book(packId, ref.book)?.comments(ref.address).orEmpty()
 
     /**
-     * [packId]'s comments filed under the amud [ref]'s segment is on, not under one of its lines: a work whose comments
-     * could not each be placed on a line, but whose amud is sure. Only the Bavli's packs have these.
+     * [packId]'s comments filed under the amud or chapter [ref]'s segment is in ([CommentaryRef.section]), not under
+     * one of its lines: a work whose comments could not each be placed on a line, but whose amud or chapter is sure.
      */
-    public fun amudComments(packId: String, ref: CommentaryRef): List<String> =
-        ref.amud?.let { book(packId, ref.book)?.comments(it) }.orEmpty()
+    public fun sectionComments(packId: String, ref: CommentaryRef): List<String> =
+        ref.section?.let { book(packId, ref.book)?.comments(it) }.orEmpty()
 
     /** Forgets what it read of [packId] (it was removed or replaced). */
     @Synchronized

@@ -370,6 +370,9 @@
     <string name="about_texts_yerushalmi">תלמוד ירושלמי: מהדורת היינריך גוגנהיימר (Heinrich W. Guggenheimer; ברלין: De Gruyter, 1999–2015), ברישיון CC BY.</string>
     <string name="about_texts_tanakh">תנ״ך: מקרא על פי המסורה, ברישיון CC BY-SA.</string>
     <string name="about_texts_mishnah">משנה: כתב יד קאופמן, בעריכת דן בארי, נחלת הכלל.</string>
+    <string name="about_powered_by_sefaria">Powered by Sefaria – מופעל על ידי ספריא</string>
+    <string name="about_texts_independent">JewishDay היא אפליקציה עצמאית: היא משתמשת בטקסטים של ספריא, אך אינה מפותחת על ידי ספריא.</string>
+    <string name="about_texts_links">מיקום ההערות של כל מפרש שהורד על הטקסט מבוסס בחלקו על מאגר הקישורים של ספריא (CC BY 4.0), בעיבוד: סונן והותאם לאפליקציה.</string>
     <string name="about_texts_note">הטקסטים נלקחו מספריא (sefaria.org) ומוויקיטקסט העברית (he.wikisource.org), ועוצבו מחדש לאפליקציה: הוסר הסימון והטקסט חולק לקטעיו.</string>
     <string name="about_texts_license_by_sa">רישיון CC BY-SA 4.0</string>
     <string name="about_texts_license_by">רישיון CC BY 4.0</string>
@@ -423,6 +426,7 @@
     <string name="reader_commentary_unavailable">אין מפרשים להורדה לטקסט הזה.</string>
     <string name="reader_commentary_more">מפרשים נוספים</string>
     <string name="reader_commentary_on_amud">על העמוד</string>
+    <string name="reader_commentary_on_chapter">על הפרק</string>
     <string name="reader_commentary_get">אפשר להוריד מפרש ולקרוא אותו לצד הטקסט.</string>
     <string name="reader_commentary_none_downloaded">במפרשים שהורדו אין דבר על שורה זו.</string>
     <string name="reader_introduction">הקדמה ל%1$s</string>

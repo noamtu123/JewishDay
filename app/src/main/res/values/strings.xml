@@ -696,6 +696,12 @@
     <string name="about_texts_tanakh">Tanakh: Miqra al pi ha-Masorah, licensed CC BY-SA.</string>
     <!-- About: credit line. Keep the names exact. -->
     <string name="about_texts_mishnah">Mishnah: the Kaufmann manuscript, edited by Dan Be\'eri, public domain.</string>
+    <!-- About: spoken description of Sefaria's "Powered by Sefaria" badge image. -->
+    <string name="about_powered_by_sefaria">Powered by Sefaria</string>
+    <!-- About: under the "Powered by Sefaria" badge; Sefaria's terms ask that an app show it is not Sefaria's own. -->
+    <string name="about_texts_independent">JewishDay is an independent app, powered by Sefaria\'s texts but not developed by Sefaria.</string>
+    <!-- About: attribution for Sefaria's links dataset, which places each downloaded commentary's comments on the text. -->
+    <string name="about_texts_links">Where each downloaded commentary\'s comments go on the text comes partly from Sefaria\'s links dataset (CC BY 4.0), adapted: filtered and matched for this app.</string>
     <!-- About: where the texts came from and what was done to them. -->
     <string name="about_texts_note">The texts were taken from Sefaria (sefaria.org) and Hebrew Wikisource (he.wikisource.org), and reformatted for this app: markup removed and the text divided into its segments.</string>
     <!-- About row: open the CC BY-SA licence. -->
@@ -795,6 +801,8 @@
     <string name="reader_commentary_more">More commentaries</string>
     <!-- Reader: in the commentary sheet, the heading over a commentary's comments on the whole amud, whose line is not known. -->
     <string name="reader_commentary_on_amud">On this amud</string>
+    <!-- Reader: in the commentary sheet, the heading over a commentary's comments on the whole chapter, whose verse or mishnah is not known. -->
+    <string name="reader_commentary_on_chapter">On this chapter</string>
     <!-- Reader: the commentary sheet when no commentary is downloaded yet. -->
     <string name="reader_commentary_get">Download a commentary to read it beside the text.</string>
     <!-- Reader: the commentary sheet when the downloaded commentaries have nothing on the tapped line. -->

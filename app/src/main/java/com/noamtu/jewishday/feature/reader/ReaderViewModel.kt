@@ -53,10 +53,11 @@ object ReaderRoute {
 
 /**
  * One commentary in the sheet: the pack, where it stands, and (once on the phone) its comments on the line, and
- * those it files under the line's amud as a whole (shown after them, under "On this amud").
+ * those it files under the line's amud or chapter as a whole (shown after them, under "On this amud" or "On this
+ * chapter").
  */
 @Immutable
-data class SheetSource(val pack: CommentaryPack, val state: PackState, val comments: List<String>, val amudComments: List<String> = emptyList())
+data class SheetSource(val pack: CommentaryPack, val state: PackState, val comments: List<String>, val sectionComments: List<String> = emptyList())
 
 /**
  * The sheet of a tapped line, or of a book's introduction: where its texts are filed, the book whose introduction it
@@ -151,7 +152,7 @@ class ReaderViewModel @Inject constructor(
         fun source(pack: CommentaryPack): SheetSource {
             val packState = packStates[pack.id] ?: PackState.NotInstalled
             if (packState != PackState.Installed) return SheetSource(pack, packState, emptyList())
-            return SheetSource(pack, packState, packs.library.comments(pack.id, ref), packs.library.amudComments(pack.id, ref))
+            return SheetSource(pack, packState, packs.library.comments(pack.id, ref), packs.library.sectionComments(pack.id, ref))
         }
         if (open.introducing != null) {
             CommentarySheet(ref, open.introducing, packs.manifest.introductionsFor(ref.corpus).map(::source))
@@ -160,7 +161,7 @@ class ReaderViewModel @Inject constructor(
             CommentarySheet(
                 ref = ref,
                 introducing = null,
-                sources = all.filter { packStates[it.id] == PackState.Installed }.map(::source).filter { it.comments.isNotEmpty() || it.amudComments.isNotEmpty() },
+                sources = all.filter { packStates[it.id] == PackState.Installed }.map(::source).filter { it.comments.isNotEmpty() || it.sectionComments.isNotEmpty() },
                 more = all.map { PackRow(it, packStates[it.id] ?: PackState.NotInstalled) },
             )
         }
