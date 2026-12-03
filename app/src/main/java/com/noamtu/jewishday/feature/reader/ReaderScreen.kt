@@ -140,6 +140,7 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val commented by viewModel.commented.collectAsStateWithLifecycle()
+    val tappable by viewModel.tappable.collectAsStateWithLifecycle()
     val commentary by viewModel.commentary.collectAsStateWithLifecycle()
     val introduced by viewModel.introduced.collectAsStateWithLifecycle()
     var sizeControlShown by rememberSaveable { mutableStateOf(false) }
@@ -194,6 +195,7 @@ fun ReaderScreen(
                             state = state,
                             listState = listState,
                             commented = commented,
+                            tappable = tappable,
                             introduced = introduced,
                             onOpenCommentary = viewModel::openCommentary,
                             onOpenIntroduction = viewModel::openIntroduction,
@@ -365,6 +367,7 @@ private fun ReaderText(
     state: ReaderUiState,
     listState: LazyListState,
     commented: Set<CommentaryRef>,
+    tappable: Set<CommentaryRef>,
     introduced: Set<CommentaryRef>,
     onOpenCommentary: (ReaderBlock.Segment) -> Unit,
     onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
@@ -420,7 +423,8 @@ private fun ReaderText(
                                     // A quiet mark at the line's start: there is commentary on it on the phone.
                                     .then(if (hasCommentary) Modifier.startMark(markColor) else Modifier)
                                     .then(
-                                        if (block.commentary == null) {
+                                        // Only a line with something to show opens a sheet; a tap elsewhere does nothing.
+                                        if (block.commentary == null || block.commentary !in tappable) {
                                             Modifier
                                         } else {
                                             Modifier

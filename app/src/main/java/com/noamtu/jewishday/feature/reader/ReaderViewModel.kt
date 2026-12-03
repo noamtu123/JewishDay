@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.ReaderBlock
@@ -118,6 +119,23 @@ class ReaderViewModel @Inject constructor(
         refs.filterTo(mutableSetOf()) { ref ->
             packs.manifest.packsFor(ref.corpus).any { pack ->
                 packs.stateOf(pack, bundleStates) == PackState.Installed && packs.library.book(pack.id, ref.book)?.index?.lines(ref.address) != null
+            }
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /**
+     * The lines of this portion a tap opens: some commentary on the phone has something on the line or on its whole
+     * amud or chapter. A tap on any other line does nothing.
+     */
+    val tappable: StateFlow<Set<CommentaryRef>> = combine(_state, packs.states) { state, bundleStates ->
+        val refs = state.portion?.blocks.orEmpty().mapNotNull { (it as? ReaderBlock.Segment)?.commentary }
+        val installed = { corpus: CommentaryCorpus ->
+            packs.manifest.packsFor(corpus).filter { packs.stateOf(it, bundleStates) == PackState.Installed }
+        }
+        refs.filterTo(mutableSetOf()) { ref ->
+            installed(ref.corpus).any { pack ->
+                val index = packs.library.book(pack.id, ref.book)?.index
+                index != null && (index.lines(ref.address) != null || ref.section?.let(index::lines) != null)
             }
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
