@@ -10,7 +10,8 @@ import com.noamtu.jewishday.core.model.CompassDiagnostics
  */
 data class CompassSensorState(
     val headingDegrees: Float? = null,
-    val sensorsAvailable: Boolean = true,
+    /** Whether the phone has a compass that answers at all; see [CompassAvailability]. */
+    val availability: CompassAvailability = CompassAvailability.Available,
     /** The platform reports the sensor needs recalibration. */
     val needsCalibration: Boolean = false,
     /** The fused heading's own error estimate is too large for confident alignment. */
@@ -25,4 +26,18 @@ data class CompassSensorState(
     /** Anything that must block *confident* alignment (green needle, haptic). */
     val hasLowAccuracy: Boolean
         get() = unreliableStatus || needsCalibration || lowConfidence || qualityPending
+}
+
+/**
+ * Whether a direction can be shown at all. Not a quality level: an uncalibrated or disturbed
+ * compass is still [Available] and gets the calibration guidance instead.
+ */
+enum class CompassAvailability {
+    Available,
+
+    /** No rotation-vector source and no accelerometer+magnetometer pair. */
+    NoSensor,
+
+    /** The hardware exists but sends nothing, or one frozen reading (see `CompassSignalWatch`). */
+    NotResponding,
 }

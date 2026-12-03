@@ -61,6 +61,8 @@ public data class CompassDiagnostics(
     val unreliable: Boolean,
     /** Android's supplementary accuracy has not arrived yet, so the needle stays cautious. */
     val qualityPending: Boolean,
+    /** Whether the streams are arriving and moving at all (see [CompassSignalWatch]). */
+    val signal: CompassSignal,
 )
 
 /** Fused heading error (values[4]) above this suppresses directional guidance and alignment. */
@@ -126,3 +128,103 @@ public fun sensorEventIsCurrent(
     eventTimestampNanos > previousTimestampNanos &&
     nowNanos >= eventTimestampNanos &&
     nowNanos - eventTimestampNanos <= maxAgeNanos
+
+/** Whether the compass hardware is delivering anything the needle could follow. */
+public enum class CompassSignal {
+    /** Readings are arriving and moving, or it is still too early to say otherwise. */
+    Healthy,
+
+    /** No heading-source event has arrived for [CompassSilentAfterMillis]. */
+    Silent,
+
+    /** The magnetometer keeps repeating one exact reading, so the heading cannot follow the phone. */
+    Stuck,
+}
+
+/**
+ * Long enough for the controller to try every source (each gets 2 s before failing over to the
+ * next), short enough that a phone whose compass never answers is told so almost at once.
+ */
+public const val CompassSilentAfterMillis: Long = 6_000L
+
+/**
+ * A real magnetometer's noise changes its reading on nearly every sample, even lying still on a
+ * table; five seconds of bit-identical vectors (25 samples at the 5 Hz monitor rate) is a frozen
+ * driver or a fake sensor, not a quiet room.
+ */
+public const val CompassStuckAfterMillis: Long = 5_000L
+
+/** At least this many identical samples, so a slow stream can't look stuck from a handful. */
+internal const val CompassStuckMinimumSamples = 10
+
+/** A stuck verdict needs the magnetometer to still be reporting; an older sample says nothing. */
+internal const val CompassStuckSampleMaxAgeMillis = 2_000L
+
+/**
+ * Watches the compass streams for the two failures that otherwise look like a frozen needle: a
+ * sensor that never (or no longer) delivers events, and one that delivers the same values forever.
+ * Times are a monotonic clock in milliseconds. Every verdict is reversible: the first real event,
+ * or the first changed magnetometer value, makes the signal [CompassSignal.Healthy] again.
+ *
+ * Mutable, so deliberately not `@Immutable`.
+ */
+public class CompassSignalWatch {
+    private var startedMillis = Long.MIN_VALUE
+    private var lastHeadingEventMillis = Long.MIN_VALUE
+    private var lastMagnetometerMillis = Long.MIN_VALUE
+    private var magnetometerUnchangedSinceMillis = Long.MIN_VALUE
+    private var unchangedMagnetometerSamples = 0
+    private var magnetometerUnreliable = false
+    private val lastMagnetometer = FloatArray(3)
+
+    /** Begins a new watch; nothing heard before this counts. */
+    public fun start(nowMillis: Long) {
+        startedMillis = nowMillis
+        lastHeadingEventMillis = Long.MIN_VALUE
+        lastMagnetometerMillis = Long.MIN_VALUE
+        magnetometerUnchangedSinceMillis = Long.MIN_VALUE
+        unchangedMagnetometerSamples = 0
+        magnetometerUnreliable = false
+    }
+
+    /** An accepted event from whichever source drives the heading (fused vector or accel+mag). */
+    public fun onHeadingEvent(nowMillis: Long) {
+        lastHeadingEventMillis = nowMillis
+    }
+
+    /**
+     * An accepted magnetometer sample. [status] is its SENSOR_STATUS_*: a magnet strong enough to
+     * saturate the sensor also pins its reading, and Android flags that as UNRELIABLE — that case
+     * keeps the "a magnet is interfering" warning rather than being called a broken sensor.
+     */
+    public fun onMagnetometerSample(nowMillis: Long, x: Float, y: Float, z: Float, status: Int) {
+        magnetometerUnreliable = status <= SensorStatusUnreliable
+        val unchanged = lastMagnetometerMillis != Long.MIN_VALUE &&
+            x.toRawBits() == lastMagnetometer[0].toRawBits() &&
+            y.toRawBits() == lastMagnetometer[1].toRawBits() &&
+            z.toRawBits() == lastMagnetometer[2].toRawBits()
+        if (unchanged) {
+            unchangedMagnetometerSamples++
+        } else {
+            lastMagnetometer[0] = x
+            lastMagnetometer[1] = y
+            lastMagnetometer[2] = z
+            magnetometerUnchangedSinceMillis = nowMillis
+            unchangedMagnetometerSamples = 1
+        }
+        lastMagnetometerMillis = nowMillis
+    }
+
+    /** The verdict at [nowMillis]; [CompassSignal.Healthy] before [start]. */
+    public fun signal(nowMillis: Long): CompassSignal {
+        if (startedMillis == Long.MIN_VALUE) return CompassSignal.Healthy
+        val lastHeard = maxOf(startedMillis, lastHeadingEventMillis)
+        if (nowMillis - lastHeard >= CompassSilentAfterMillis) return CompassSignal.Silent
+        val stuck = lastMagnetometerMillis != Long.MIN_VALUE &&
+            !magnetometerUnreliable &&
+            nowMillis - lastMagnetometerMillis <= CompassStuckSampleMaxAgeMillis &&
+            unchangedMagnetometerSamples >= CompassStuckMinimumSamples &&
+            lastMagnetometerMillis - magnetometerUnchangedSinceMillis >= CompassStuckAfterMillis
+        return if (stuck) CompassSignal.Stuck else CompassSignal.Healthy
+    }
+}

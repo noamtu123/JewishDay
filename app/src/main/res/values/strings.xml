@@ -556,8 +556,12 @@
     <string name="mizrach_turn_on_location">Turn on location</string>
     <!-- Prayer compass: waiting for the compass sensor. -->
     <string name="mizrach_heading_unavailable">Waiting for the compass sensor…</string>
-    <!-- Prayer compass: the phone has no compass sensor. -->
-    <string name="mizrach_no_compass_sensor">This device has no compass sensor, so the needle shows the bearing as if the phone were facing north.</string>
+    <!-- Prayer compass, instead of the dial: the phone has no compass sensor. "This angle" is the number of degrees shown just above it. -->
+    <string name="mizrach_no_compass_sensor">This phone has no compass sensor, so the direction can\'t be shown here. Use another compass to face this angle.</string>
+    <!-- Prayer compass, instead of the dial: the compass sensor sends no readings, or one reading that never changes. "This angle" is the number of degrees shown just above it. -->
+    <string name="mizrach_compass_not_responding">This phone\'s compass sensor isn\'t responding, so the direction can\'t be shown here. Use another compass to face this angle.</string>
+    <!-- Prayer compass, under the angle when the phone can't show the direction: the angle is measured clockwise from north and points to Kodesh HaKodashim (the Holy of Holies). -->
+    <string name="mizrach_bearing_from_north">from north, toward Kodesh HaKodashim</string>
     <!-- Under the bearing: what it points to (Kodesh HaKodashim, the Holy of Holies). -->
     <string name="mizrach_toward_jerusalem">toward Kodesh HaKodashim</string>
     <!-- Distance to Jerusalem. %1$d: kilometres. -->
