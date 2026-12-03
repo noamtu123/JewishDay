@@ -98,25 +98,30 @@ class CommentaryTest {
     }
 
     @Test
-    fun theManifestListsEveryPack() {
+    fun theManifestListsEachDownloadAndEveryCommentary() {
         val manifest = CommentaryManifest.parse(
-            "# comment\n#base\thttps://example.org/texts-1/\n# id\tcorpus\n" +
-                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbavli-rashi.zip\t5300000\t20000000\tabc\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
-                "bavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli-steinsaltz.zip\t12000000\t56000000\tdef\t37\tKoren.\tקורן.\tcommentary\n" +
-                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\tx.zip\t1\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
+            "# comment\n#base\thttps://example.org/texts-2/\n# P\tid\n" +
+                "P\tbavli\tbavli\tcommentary-bavli.zip\t85000000\t300000000\tabc\t1\n" +
+                "P\trambam\trambam\tcommentary-rambam.zip\t1\t1\tdef\t1\n" +
+                "W\tbavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbuiltin\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
+                "W\tbavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli\t37\tKoren.\tקורן.\tcommentary\n" +
+                "W\trambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\trambam\t84\tKoren.\tקורן.\tintroduction\n",
         )
-        assertEquals("https://example.org/texts-1/", manifest.baseUrl)
+        assertEquals("https://example.org/texts-2/", manifest.baseUrl)
         assertEquals(listOf("bavli-rashi", "bavli-steinsaltz"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
+        assertTrue(manifest.pack("bavli-rashi")!!.builtIn)
         assertTrue(manifest.pack("bavli-steinsaltz")!!.nonCommercial)
+        // A corpus's download holds its commentaries that are not built in.
+        val bavli = manifest.bundleFor(CommentaryCorpus.Bavli)!!
+        assertEquals(85_000_000L, bavli.bytes)
+        assertEquals(listOf("bavli-steinsaltz"), manifest.packsIn(bavli).map { it.id })
         // Introductions are offered where a book begins, never among a line's commentaries.
         assertTrue(manifest.packsFor(CommentaryCorpus.Rambam).isEmpty())
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.introductionsFor(CommentaryCorpus.Rambam).map { it.id })
-        assertEquals(5_300_000L, manifest.pack("bavli-rashi")!!.bytes)
-        // The credit in the app's language.
+        // The credit and name in the app's language.
         val credit = CalendarText.CommentaryCredit(manifest.pack("bavli-rashi")!!)
         assertEquals("דפוס וילנא.", HebrewLanguageFormatter().format(credit))
         assertEquals("Vilna edition.", EnglishLanguageFormatter().format(credit))
-        // And its name.
         val name = CalendarText.CommentaryName(manifest.pack("bavli-rashi")!!)
         assertEquals("רש״י", HebrewLanguageFormatter().format(name))
         assertEquals("Rashi", EnglishLanguageFormatter().format(name))
@@ -150,10 +155,15 @@ class CommentaryTest {
     fun theCommittedManifestReadsAndCoversEveryCorpus() {
         val text = File(System.getProperty("learningTexts")).resolve("commentary-packs.tsv").readText()
         val manifest = CommentaryManifest.parse(text)
-        assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/"))
-        assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
-        assertTrue(manifest.packs.all { it.sha256.length == 64 && it.bytes > 0 && it.books > 0 && it.creditHe.isNotBlank() && it.nameHe.isNotBlank() })
+        assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/texts-2/"))
+        assertEquals(CommentaryCorpus.entries.toSet(), manifest.bundles.map { it.corpus }.toSet())
+        assertTrue(manifest.bundles.all { it.sha256.length == 64 && it.bytes > 0 && it.works == manifest.packsIn(it).size })
+        assertTrue(manifest.packs.all { it.books > 0 && it.creditHe.isNotBlank() && it.nameHe.isNotBlank() })
         assertEquals(manifest.packs.size, manifest.packs.map { it.id }.toSet().size)
+        // Every commentary is built in or in its corpus's download, and each built-in one is in the app.
+        assertTrue(manifest.packs.all { it.builtIn || manifest.bundle(it.location)?.corpus == it.corpus })
+        val assets = File(System.getProperty("learningTexts")).resolve("commentary")
+        assertTrue(manifest.packs.filter { it.builtIn }.all { assets.resolve(it.id).resolve("NOTICE.txt").isFile })
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.packs.filter { it.kind == PackKind.Introduction }.map { it.id })
     }
 }

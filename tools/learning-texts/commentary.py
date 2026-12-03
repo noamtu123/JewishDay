@@ -36,7 +36,21 @@ LOCK = os.path.join(HERE, "commentary.lock.tsv")
 OUT = os.path.join(build.ROOT, "build", "commentary-packs")
 MANIFEST = os.path.join(build.ROOT, "app", "src", "main", "assets", "commentary-packs.tsv")
 ALIGNMENT = os.path.join(HERE, "commentary-alignment.md")
-RELEASE_TAG = "texts-1"
+RELEASE_TAG = "texts-2"
+# Where the commentaries built into the app go (one folder per work, unzipped), committed like the base texts.
+BUILT_IN = os.path.join(build.ROOT, "app", "src", "main", "assets", "commentary")
+
+# The commentaries built into the app, per corpus: the few nearly everyone learns with. Every other commentary is in
+# its corpus's one download. Provisional: edit this list to change what is built in.
+BASICS = {
+    "bavli": ["bavli-rashi", "bavli-tosafot"],
+    "yerushalmi": ["yerushalmi-penei-moshe"],
+    "mishnah": ["mishnah-bartenura"],
+    "rambam": ["rambam-kessef-mishneh", "rambam-maggid-mishneh"],
+    "tanakh": ["tanakh-rashi", "tanakh-metzudat-david"],
+}
+# The download of each corpus: every other commentary on it, each in a folder of its own.
+CORPUS_NAMES = {"bavli": "Bavli", "yerushalmi": "Yerushalmi", "mishnah": "Mishnah", "rambam": "Mishneh Torah", "tanakh": "Tanakh"}
 BASE_URL = f"https://github.com/noamtu123/JewishDay/releases/download/{RELEASE_TAG}/"
 
 CC_BY = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
@@ -524,6 +538,79 @@ def deterministic_zip(files):
 
 
 revision_urls = {}
+# Each work's files ({name: bytes}), as built, before they are put in the app or in a corpus's download.
+WORK_FILES = {}
+
+
+def notice(work):
+    """A work's NOTICE.txt: who it is by, the edition, and the licence it is under."""
+    lines = [f"{work['nameEn']} / {work['nameHe']}", work["credit"], work["creditHe"],
+             f"Licence: {work['licence']}" + (f" ({work['licenceUrl']})" if work["licenceUrl"] else "")]
+    if work["nonCommercial"]:
+        lines.append("For non-commercial use only.")
+    return ("\n".join(lines) + "\n").encode()
+
+
+def assemble(manifest):
+    """
+    Puts each work where the app gets it: a basic one (BASICS) into the app's assets, every other one into its corpus's
+    download, a zip of a folder per work (its .txt, .idx and NOTICE.txt); and writes the manifest of both.
+    """
+    basics = {work_id for ids in BASICS.values() for work_id in ids}
+    unknown = basics - {work["id"] for work in manifest}
+    if unknown:
+        raise SystemExit(f"BASICS names works that are not built: {', '.join(sorted(unknown))}")
+    if os.path.isdir(BUILT_IN):
+        for entry in os.listdir(BUILT_IN):
+            path = os.path.join(BUILT_IN, entry)
+            if os.path.isdir(path):
+                for name in os.listdir(path):
+                    os.remove(os.path.join(path, name))
+                os.rmdir(path)
+    for stale in os.listdir(OUT):
+        if stale.endswith(".zip"):
+            os.remove(os.path.join(OUT, stale))
+    bundles = []
+    for corpus in CORPUS_NAMES:
+        members = {}
+        for work in manifest:
+            if work["corpus"] != corpus:
+                continue
+            files = dict(WORK_FILES[work["id"]], **{"NOTICE.txt": notice(work)})
+            if work["id"] in basics:
+                work["location"] = "builtin"
+                os.makedirs(os.path.join(BUILT_IN, work["id"]), exist_ok=True)
+                for name, content in files.items():
+                    with open(os.path.join(BUILT_IN, work["id"], name), "wb") as out:
+                        out.write(content)
+            else:
+                work["location"] = corpus
+                members.update({f"{work['id']}/{name}": content for name, content in files.items()})
+        if not members:
+            continue
+        members["pack.txt"] = f"{corpus}\n".encode()
+        archive = deterministic_zip(members)
+        file_name = f"commentary-{corpus}.zip"
+        with open(os.path.join(OUT, file_name), "wb") as out:
+            out.write(archive)
+        bundles.append({"id": corpus, "corpus": corpus, "file": file_name, "bytes": len(archive),
+                        "unpackedBytes": sum(len(content) for content in members.values()),
+                        "sha256": hashlib.sha256(archive).hexdigest(),
+                        "works": sum(1 for work in manifest if work.get("location") == corpus)})
+        print(f"{file_name}: {bundles[-1]['works']} commentaries, {len(archive) / 1e6:.1f} MB")
+    bundle_columns = ["id", "corpus", "file", "bytes", "unpackedBytes", "sha256", "works"]
+    work_columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "location", "books",
+                    "credit", "creditHe", "kind"]
+    cell = lambda value: str(value).lower() if isinstance(value, bool) else str(value)
+    with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
+        out.write("# The commentaries (tools/learning-texts/commentary.py writes this file; do not edit).\n")
+        out.write(f"#base\t{BASE_URL}\n")
+        out.write("# P\t" + "\t".join(bundle_columns) + "\n")
+        out.write("# W\t" + "\t".join(work_columns) + "   (location: builtin, or the download it is in)\n")
+        for bundle in bundles:
+            out.write("P\t" + "\t".join(cell(bundle[c]) for c in bundle_columns) + "\n")
+        for work in manifest:
+            out.write("W\t" + "\t".join(cell(work[c]) for c in work_columns) + "\n")
 
 
 def build_packs():
@@ -600,15 +687,10 @@ def build_packs():
             files[f"{name}.idx"] = ("\n".join(index) + "\n").encode()
         licence, licence_url = pack_licence((licence, licence_url), licence_by_book)
         archive = deterministic_zip(files)
-        file_name = f"{pack_id}.zip"
-        with open(os.path.join(OUT, file_name), "wb") as out:
-            out.write(archive)
-        unpacked = sum(len(content) for content in files.values())
+        WORK_FILES[pack_id] = files
         manifest.append({
             "id": pack_id, "corpus": corpus, "nameEn": name_en, "nameHe": name_he, "credit": credit, "creditHe": credit_he,
-            "licence": licence, "licenceUrl": licence_url, "nonCommercial": non_commercial,
-            "file": file_name, "bytes": len(archive), "unpackedBytes": unpacked,
-            "sha256": hashlib.sha256(archive).hexdigest(), "books": totals["books"],
+            "licence": licence, "licenceUrl": licence_url, "nonCommercial": non_commercial, "books": totals["books"],
             "kind": "introduction" if pack_id in INTRODUCTIONS else "commentary",
         })
         share = totals["matched"] / totals["groups"] if totals["groups"] else 0
@@ -616,14 +698,7 @@ def build_packs():
         print(f"{pack_id}: {totals['books']} books, {totals['comments']} comments, "
               f"{share:.2%} of their segments in the base text, {len(archive) / 1e6:.1f} MB")
     work_report, left_out = build_works(work_rows, manifest)
-    columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "file", "bytes",
-               "unpackedBytes", "sha256", "books", "credit", "creditHe", "kind"]
-    with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
-        out.write("# The commentary packs (tools/learning-texts/commentary.py writes this file; do not edit).\n")
-        out.write(f"#base\t{BASE_URL}\n")
-        out.write("# " + "\t".join(columns) + "\n")
-        for pack in manifest:
-            out.write("\t".join(str(pack[c]).lower() if isinstance(pack[c], bool) else str(pack[c]) for c in columns) + "\n")
+    assemble(manifest)
     with open(ALIGNMENT, "w", encoding="utf-8", newline="\n") as out:
         out.write("# Commentary alignment\n\nHow many of each pack's comment groups (the comments on one base segment) land on a\n"
                   "segment the bundled base text has. Written by commentary.py; do not edit.\n\n")
@@ -696,14 +771,11 @@ def build_works(work_rows, manifest):
                 out.write(archive)
             torah_only.append((work["id"], totals, len(archive)))
             continue
-        with open(os.path.join(OUT, file_name), "wb") as out:
-            out.write(archive)
+        WORK_FILES[work["id"]] = files
         manifest.append({
             "id": work["id"], "corpus": work["corpus"], "nameEn": work["name_en"], "nameHe": work["name_he"],
             "credit": totals["credit"], "creditHe": totals["credit_he"], "licence": licence, "licenceUrl": licence_url,
-            "nonCommercial": totals["non_commercial"], "file": file_name, "bytes": len(archive),
-            "unpackedBytes": sum(len(content) for content in files.values()),
-            "sha256": hashlib.sha256(archive).hexdigest(), "books": totals["books"], "kind": "commentary",
+            "nonCommercial": totals["non_commercial"], "books": totals["books"], "kind": "commentary",
         })
         report.append((work["id"], totals, len(archive)))
         print(f"{work['id']}: {totals['books']} books, {totals['comments']} comments, {totals['placed']:.2%} placed, "

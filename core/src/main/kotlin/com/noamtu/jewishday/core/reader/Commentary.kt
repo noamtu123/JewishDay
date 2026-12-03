@@ -48,7 +48,10 @@ public enum class PackKind(public val id: String) {
     Introduction("introduction"),
 }
 
-/** One downloadable pack, as the manifest lists it. */
+/**
+ * One commentary (a "pack" of its comments), as the manifest lists it: built into the app, or in its corpus's one
+ * download ([location] is [BuiltIn] or that download's id).
+ */
 @Immutable
 public data class CommentaryPack(
     val id: String,
@@ -58,22 +61,46 @@ public data class CommentaryPack(
     val licence: String,
     val licenceUrl: String,
     val nonCommercial: Boolean,
-    val file: String,
-    val bytes: Long,
-    val unpackedBytes: Long,
-    val sha256: String,
+    val location: String,
     val books: Int,
     // Who it is by and which edition, for the credits: as the English and the Hebrew page word it (see
     // CalendarText.CommentaryCredit, which picks by language).
     val credit: String,
     val creditHe: String,
     val kind: PackKind = PackKind.Commentary,
+) {
+    /** Whether it comes with the app rather than in a download. */
+    val builtIn: Boolean get() = location == BuiltIn
+
+    public companion object {
+        public const val BuiltIn: String = "builtin"
+    }
+}
+
+/** A corpus's one download: every commentary on it that is not built in, a folder for each. */
+@Immutable
+public data class CommentaryBundle(
+    val id: String,
+    val corpus: CommentaryCorpus,
+    val file: String,
+    val bytes: Long,
+    val unpackedBytes: Long,
+    val sha256: String,
+    val works: Int,
 )
 
-/** Every pack, and where they are published. */
+/** Every commentary, the downloads that hold those not built in, and where they are published. */
 @Immutable
-public data class CommentaryManifest(val baseUrl: String, val packs: List<CommentaryPack>) {
+public data class CommentaryManifest(val baseUrl: String, val bundles: List<CommentaryBundle>, val packs: List<CommentaryPack>) {
     public fun pack(id: String): CommentaryPack? = packs.firstOrNull { it.id == id }
+
+    public fun bundle(id: String): CommentaryBundle? = bundles.firstOrNull { it.id == id }
+
+    /** [corpus]'s download, if any of its commentaries are not built in. */
+    public fun bundleFor(corpus: CommentaryCorpus): CommentaryBundle? = bundles.firstOrNull { it.corpus == corpus }
+
+    /** The commentaries a download holds. */
+    public fun packsIn(bundle: CommentaryBundle): List<CommentaryPack> = packs.filter { it.location == bundle.id }
 
     /** The commentaries on [corpus]'s segments. */
     public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> =
@@ -84,41 +111,55 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
         packs.filter { it.corpus == corpus && it.kind == PackKind.Introduction }
 
     public companion object {
-        private const val Columns = 15
+        private const val BundleColumns = 8
+        private const val PackColumns = 13
 
-        /** Reads commentary-packs.tsv. */
+        /** Reads commentary-packs.tsv: a "P" row for each download, a "W" row for each commentary. */
         public fun parse(text: String): CommentaryManifest {
             var baseUrl = ""
+            val bundles = mutableListOf<CommentaryBundle>()
             val packs = mutableListOf<CommentaryPack>()
             text.lineSequence().filter(String::isNotBlank).forEach { line ->
                 val fields = line.split('\t')
                 when {
                     line.startsWith("#base\t") -> baseUrl = fields[1]
                     line.startsWith("#") -> Unit
-                    else -> {
-                        require(fields.size == Columns) { "A manifest row has ${fields.size} fields: $line" }
-                        packs += CommentaryPack(
-                            id = fields[0],
-                            corpus = requireNotNull(CommentaryCorpus.fromId(fields[1])) { "Unknown corpus ${fields[1]}" },
-                            nameEn = fields[2],
-                            nameHe = fields[3],
-                            licence = fields[4],
-                            licenceUrl = fields[5],
-                            nonCommercial = fields[6] == "true",
-                            file = fields[7],
-                            bytes = fields[8].toLong(),
-                            unpackedBytes = fields[9].toLong(),
-                            sha256 = fields[10],
-                            books = fields[11].toInt(),
-                            credit = fields[12],
-                            creditHe = fields[13],
-                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[14] }) { "Unknown kind ${fields[14]}" },
+                    fields[0] == "P" -> {
+                        require(fields.size == BundleColumns) { "A download row has ${fields.size} fields: $line" }
+                        bundles += CommentaryBundle(
+                            id = fields[1],
+                            corpus = corpus(fields[2]),
+                            file = fields[3],
+                            bytes = fields[4].toLong(),
+                            unpackedBytes = fields[5].toLong(),
+                            sha256 = fields[6],
+                            works = fields[7].toInt(),
                         )
                     }
+                    fields[0] == "W" -> {
+                        require(fields.size == PackColumns) { "A commentary row has ${fields.size} fields: $line" }
+                        packs += CommentaryPack(
+                            id = fields[1],
+                            corpus = corpus(fields[2]),
+                            nameEn = fields[3],
+                            nameHe = fields[4],
+                            licence = fields[5],
+                            licenceUrl = fields[6],
+                            nonCommercial = fields[7] == "true",
+                            location = fields[8],
+                            books = fields[9].toInt(),
+                            credit = fields[10],
+                            creditHe = fields[11],
+                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[12] }) { "Unknown kind ${fields[12]}" },
+                        )
+                    }
+                    else -> error("Not a manifest row: $line")
                 }
             }
-            return CommentaryManifest(baseUrl, packs)
+            return CommentaryManifest(baseUrl, bundles, packs)
         }
+
+        private fun corpus(id: String) = requireNotNull(CommentaryCorpus.fromId(id)) { "Unknown corpus $id" }
     }
 }
 
@@ -146,8 +187,8 @@ public class CommentaryBook(public val lines: List<String>, public val index: Co
 }
 
 /**
- * Reads installed packs through a [TextStore] rooted where packs are unpacked ("<pack>/<book>.txt"), keeping the
- * last few books it read.
+ * Reads commentaries through a [TextStore] that finds "<pack>/<book>.txt" wherever that pack is (built in, or in an
+ * installed download), keeping the last few books it read.
  */
 public class CommentaryLibrary(private val store: TextStore) {
     private val cache = object : LinkedHashMap<Pair<String, String>, CommentaryBook>(8, 0.75f, true) {

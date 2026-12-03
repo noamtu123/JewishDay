@@ -365,7 +365,6 @@
     <string name="reader_previous_day">היום הקודם</string>
     <string name="reader_next_day">היום הבא</string>
     <string name="reader_missing">הטקסט של היום הזה אינו כלול באפליקציה.</string>
-    <string name="about_texts_title">הטקסטים בקורא הלימוד</string>
     <string name="about_texts_bavli">תלמוד בבלי: מהדורת וויליאם דוידסון, מנוקדת (ספריא), ברישיון CC BY-NC. סימוני מתני׳ / גמ׳, וספרי ההקדמה וכמה פרקים של משנה תורה: תורמי ויקיטקסט העברית (Hebrew Wikisource contributors), ברישיון CC BY-SA.</string>
     <string name="about_texts_yerushalmi">תלמוד ירושלמי: מהדורת היינריך גוגנהיימר (Heinrich W. Guggenheimer; ברלין: De Gruyter, 1999–2015), ברישיון CC BY.</string>
     <string name="about_texts_tanakh">תנ״ך: מקרא על פי המסורה, ברישיון CC BY-SA.</string>
@@ -391,10 +390,7 @@
     <string name="reader_note_kitzur_klalim">היום בלוח קיצור שולחן ערוך היומי: „כללים“, ביום שבין סיום הספר לתחילת המחזור מחדש. אין זה אחד מ־221 הסימנים של הקיצור, והוא אינו כלול במהדורה החופשית שבאפליקציה.</string>
     <string name="reader_note_kitzur_adar_ii">באדר ב׳ של שנה מעוברת הלוח קורא הלכות שמיטה ותרומות, נספח שבסוף מהדורת בלום ואינו כלול במהדורה החופשית שבאפליקציה. מוצג כאן המסלול השני שהלוח מציע לימים אלה: חזרה על הלכות ברכות ותפילה.</string>
     <string name="settings_learning_texts">טקסטים ללימוד</string>
-    <string name="settings_learning_texts_description">מפרשים לקורא, להורדה. אחרי ההורדה כל אחד זמין גם בלי חיבור.</string>
     <string name="learning_texts_used">שטח בשימוש: \u2066%1$s\u2069</string>
-    <string name="learning_texts_details">\u2066%1$s\u2069 · %2$s</string>
-    <string name="learning_texts_non_commercial">ברישיון \u2066%1$s\u2069: לשימוש לא מסחרי בלבד.</string>
     <string name="learning_texts_download">הורדה</string>
     <string name="learning_texts_cancel">ביטול</string>
     <string name="learning_texts_remove">הסרה</string>
@@ -402,8 +398,6 @@
     <string name="learning_texts_installing">מתקין…</string>
     <string name="learning_texts_installed">הורד</string>
     <string name="learning_texts_queued">ממתין…</string>
-    <string name="learning_texts_download_all">הורדת הכול · \u2066%1$s\u2069</string>
-    <string name="learning_texts_cancel_all">ביטול ההורדות</string>
     <string name="learning_texts_expanded">פתוח</string>
     <string name="learning_texts_collapsed">סגור</string>
     <plurals name="learning_texts_count">
@@ -411,31 +405,23 @@
         <item quantity="two">%d מפרשים</item>
         <item quantity="other">%d מפרשים</item>
     </plurals>
-    <plurals name="learning_texts_count_installed">
-        <item quantity="one">מפרש אחד · הורדו: %2$d</item>
-        <item quantity="two">%1$d מפרשים · הורדו: %2$d</item>
-        <item quantity="other">%1$d מפרשים · הורדו: %2$d</item>
-    </plurals>
     <string name="learning_texts_failed_network">ההורדה נכשלה. כדאי לבדוק את החיבור ולנסות שוב.</string>
     <string name="learning_texts_failed_checksum">הקובץ שהורד נפגם. אפשר לנסות שוב.</string>
     <string name="learning_texts_failed_storage">לא ניתן לשמור את ההורדה. כדאי לבדוק שיש מקום פנוי בטלפון.</string>
     <string name="reader_commentary">מפרשים</string>
     <string name="reader_commentary_open">להציג את המפרשים</string>
-    <string name="reader_commentary_download">הורדת %1$s · \u2066%2$s\u2069</string>
-    <string name="reader_commentary_none">ב%1$s אין דבר על שורה זו.</string>
-    <string name="reader_commentary_unavailable">אין מפרשים להורדה לטקסט הזה.</string>
-    <string name="reader_commentary_more">מפרשים נוספים</string>
     <string name="reader_commentary_on_amud">על העמוד</string>
     <string name="reader_commentary_on_chapter">על הפרק</string>
-    <string name="reader_commentary_get">אפשר להוריד מפרש ולקרוא אותו לצד הטקסט.</string>
-    <string name="reader_commentary_none_downloaded">במפרשים שהורדו אין דבר על שורה זו.</string>
     <string name="reader_introduction">הקדמה ל%1$s</string>
-    <string name="reader_introduction_none">ב%1$s אין הקדמה להלכות אלו.</string>
-    <string name="about_commentary_title">מפרשים (להורדה בנפרד)</string>
     <string name="about_commentary_credit">%1$s: %2$s %3$s.</string>
     <string name="commentary_corpus_bavli">תלמוד בבלי</string>
     <string name="commentary_corpus_yerushalmi">תלמוד ירושלמי</string>
     <string name="commentary_corpus_mishnah">משנה</string>
     <string name="commentary_corpus_rambam">משנה תורה</string>
     <string name="commentary_corpus_tanakh">תנ״ך</string>
+    <string name="learning_texts_summary">הורדו: \u2066%1$d/%2$d\u2069 · \u2066%3$s\u2069</string>
+    <string name="learning_texts_summary_none">מפרשים להורדה</string>
+    <string name="learning_texts_built_in">כלולים באפליקציה: %1$s</string>
+    <string name="reader_commentary_more_on">מפרשים נוספים על %1$s</string>
+    <string name="about_text_sources">מקורות הטקסטים</string>
 </resources>
