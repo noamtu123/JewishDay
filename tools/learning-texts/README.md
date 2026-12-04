@@ -194,11 +194,22 @@ computer, `DafPageScreenshotTest` draws them as PNGs with the same code and font
 ./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun -PdafPageScreenshots=/some/folder -PdafPagePacks=/unpacked/packs
 ```
 
+Two more flags help to measure a page against the print. `-PdafPageScans=/folder` takes JPEGs named like the PNGs
+(`Berakhot-2a.jpg`) and writes `<page>-compare.png`, the scan on the left and the render on the right at one height.
+The Vilna scans used were the Internet Archive's `Talmud_Bavli_Vilna_images` (Public Domain Mark), and they stay
+outside the repository. `-PdafPageTexts=/folder` reads `texts/bavli/<Tractate>.txt|.idx` from that folder before the
+app's own, to try another Gemara edition without building it in.
+
+The proportions in `DafPageSpec` were measured on the scan of Berakhot 2a: the column widths and gaps, the margins, and
+the line pitch of each kind of text. Only those measurements were taken; nothing of the scan is in the app.
+
 ### Portal HaDaf HaYomi
 
 The page view and the Daf Yomi reader link to the amud's "צורת הדף" page on Portal HaDaf HaYomi
-(`https://www.daf-yomi.com/DafYomi_Page.aspx?vt=1&id=N`), and only link: the Portal did not allow its pages to be shown
-in the app. Its ids run one per amud through the Shas in the Daf Yomi's order from 1 (Berakhot 2a) to 5406 (Niddah 73a),
+(`https://www.daf-yomi.com/DafYomi_Page.aspx?vt=1&id=N`, an address the site itself lists as a permanent link). The
+page opens in a window of the app's own (`app/.../feature/dafpage/PortalScreen.kt`), live from the site and unchanged,
+with the site's name over it; nothing of it is downloaded or kept. The site's terms allow its pages for personal use and
+forbid publishing them (§8). Its ids run one per amud through the Shas in the Daf Yomi's order from 1 (Berakhot 2a) to 5406 (Niddah 73a),
 each tractate over its Vilna amudim; Kinnim's 22a is Meilah 22a's page (5232, titled "מעילה קנים כב ע״א"), and Kinnim
 runs 22b-25a (5233-5238), Tamid 25b-33b, Middot 34a-37b. `core/.../dafpage/VilnaShas.kt` has each tractate's first id;
 `VilnaShasTest` checks 77 ids against the titles of the Portal's own pages, read on 3 December 2026 (every tractate's first amud, the last ones, the Kinnim seam, 16 at random).

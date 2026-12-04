@@ -24,14 +24,20 @@ public enum class RunStyle {
     /** מתני׳ and גמ׳, a perek's last words ("הדרן עלך"), and the first word of a perek that opens mid-page. */
     GemaraBold,
 
-    /** The large first word of a perek that opens at the top of the column, in its frame. */
+    /** The large first word of a perek, in its frame. */
     Opening,
+
+    /** The tractate's own first word, larger still, in the tall frame centred over the Gemara of its first amud. */
+    TractateOpening,
 
     /** Rashi, Tosafot and the margins' commentaries, in Rashi script. */
     Comment,
 
     /** A comment's dibbur hamatchil, in square letters as the Vilna page sets it. */
     CommentHead,
+
+    /** A commentary's first word on the amud, large and bold, two lines high (Tosafot's always, Rashi's at a perek). */
+    CommentLead,
 
     /** The margin apparatus, in Rashi script. */
     Margin,
@@ -105,9 +111,9 @@ public data class DafPageContent(
     val innerOnRight: Boolean get() = page.amud.side == AmudSide.A
 }
 
-/** A commentary pack the page can show, by the pack's id: in its column or in a margin. */
+/** A commentary pack the page can show, by the pack's id: in its column or in a margin ([side], when it has a fixed one). */
 @Immutable
-public data class PagePack(val id: String, val title: String)
+public data class PagePack(val id: String, val title: String, val side: MarginSide? = null)
 
 /** The packs the page shows in the inner column, the first with comments on the amud winning. */
 public val InnerPacks: List<PagePack> = listOf(
@@ -124,9 +130,11 @@ public val MarginPacks: List<PagePack> = listOf(
     PagePack("bavli-rabbeinu-chananel", "רבינו חננאל"),
     // The tractates Sefaria has in another edition: the same work, under the same title.
     PagePack("bavli-rabbeinu-chananel-more", "רבינו חננאל"),
+    PagePack("bavli-rav-nissim-gaon", "רב נסים גאון"),
     PagePack("bavli-rabbeinu-gershom", "רבינו גרשום"),
     PagePack("bavli-tosafot-yeshanim", "תוספות ישנים"),
-    PagePack("bavli-gilyon-hashas", "גליון הש״ס"),
+    // Under Ein Mishpat, as the Vilna page prints it.
+    PagePack("bavli-gilyon-hashas", "גליון הש״ס", MarginSide.Outer),
 )
 
 
@@ -222,7 +230,7 @@ public class DafPageSource(
             }
             if (blocks.isEmpty()) return@forEach
             val same = marginWorks.indexOfFirst { it.title == pack.title }
-            if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks)
+            if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks, pack.side)
         }
 
         val tractate = page.tractate.hebrew
@@ -279,10 +287,11 @@ private fun gemaraRuns(line: String): List<Run> {
         at = range.last + 1
     }
     if (at < styled.text.length) runs += Run(styled.text.substring(at).replace(ModernPunctuation, ""), RunStyle.Gemara)
-    // The bundled text marks a Gemara with גמ׳ (from Wikisource) before its own bold גמ׳: one is enough.
+    // The bundled text marks a mishnah or its Gemara twice (מתני׳ מתני׳, גמ׳ גמ׳: Wikisource's label, then its own):
+    // one is enough. The second gives way to a space, so the words either side stay apart.
     val labels = runs.filter { it.text.isNotBlank() }
     if (labels.size >= 2 && labels[0].text.trim() == labels[1].text.trim() && labels[0].style == RunStyle.GemaraBold) {
-        runs.remove(labels[1])
+        runs[runs.indexOf(labels[1])] = Run(" ", RunStyle.Gemara)
     }
     // Each segment runs on from the last, a space between them.
     return runs.map { it.copy(text = it.text.replace(Spaces, " ")) }.filter { it.text.isNotEmpty() } + Run(" ", RunStyle.Gemara)

@@ -100,23 +100,52 @@ class DafPageLayoutTest {
     }
 
     @Test
-    fun aPerekOpeningAtTheTopStartsWithItsWordInAFrame() {
+    fun theTractatesFirstAmudOpensWithItsWordInATallFrameOverTheGemara() {
         val (content, page) = page("Berakhot", "2a")
         assertTrue(content.gemara.first().opensPerek)
-        assertEquals(1, page.frames.size)
-        assertEquals(1, page.runs.count { it.style == RunStyle.Opening })
+        // A double frame, the word alone in it, and the Gemara under it.
+        assertEquals(2, page.frames.size)
+        val word = page.runs.single { it.style == RunStyle.TractateOpening }
+        assertEquals("מאימתי", word.text)
+        assertEquals(0, page.runs.count { it.style == RunStyle.Opening })
+        val frame = page.frames.first()
+        val gemara = page.runs.filter { it.block >= 0 && page.blocks[it.block].kind == BlockKind.Gemara && it.style == RunStyle.Gemara }
+        assertTrue(gemara.all { it.baseline > frame.bottom })
+        // Rashi's first word is large where the amud opens a perek, Tosafot's on every amud.
+        assertEquals(2, page.runs.count { it.style == RunStyle.CommentLead })
         assertTrue(content.header, content.header.startsWith("מאימתי פרק ראשון ברכות"))
         assertEquals("ב.", content.folio)
     }
 
     @Test
-    fun aPerekEndingMidPageGetsItsHadranLineAndTheNextABoldOpening() {
+    fun aPerekEndingMidPageGetsItsHadranLineAndTheNextAFramedOpening() {
         // Berakhot's first perek ends on 13a.
         val (content, page) = page("Berakhot", "13a")
         val hadran = content.gemara.indexOfFirst { it.standalone }
         assertTrue(hadran >= 0)
         assertTrue(content.gemara[hadran + 1].opensPerek)
-        assertTrue(page.frames.isEmpty())
+        assertEquals(1, page.frames.size)
+        // The perek's first word, with its מתני׳ once, small over it.
+        assertEquals(listOf("היה"), page.runs.filter { it.style == RunStyle.Opening }.map { it.text })
+        val opening = content.gemara[hadran + 1].plain
+        assertTrue(opening, "מתני׳ היה קורא" in opening && "מתני׳ מתני׳" !in opening)
+        // Rashi's first word is not large here: the amud does not open with the perek.
+        assertEquals(1, page.runs.count { it.style == RunStyle.CommentLead })
+    }
+
+    @Test
+    fun theInnerMarginsEntriesStandBesideTheirLines() {
+        val (_, page) = page("Berakhot", "2a")
+        val lineOf = page.runs.filter { it.block >= 0 && page.blocks[it.block].kind == BlockKind.Gemara }
+            .groupBy { page.blocks[it.block].address }.mapValues { (_, runs) -> runs.minOf { it.baseline } }
+        val masoret = page.runs.filter { it.block >= 0 && page.blocks[it.block].kind == BlockKind.MasoretHaShas }
+            .groupBy { it.block }.values.map { runs -> runs.minOf { it.baseline } to page.blocks[runs.first().block].address }
+        assertTrue(masoret.isNotEmpty())
+        masoret.forEach { (baseline, address) ->
+            val line = lineOf[address] ?: return@forEach
+            // Level with its line, or pushed a little lower by the entries before it; never above it.
+            assertTrue("$address: $baseline against $line", baseline >= line - 1f)
+        }
     }
 
     @Test

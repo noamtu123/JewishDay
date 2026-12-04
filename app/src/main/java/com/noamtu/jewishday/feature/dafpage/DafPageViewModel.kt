@@ -48,6 +48,20 @@ object DafPageRoute {
     fun of(page: ShasPage): String = "dafpage/${page.tractate.english}/${page.amud.key}"
 }
 
+/** Portal HaDaf HaYomi's page of one amud, in the app's own window ("portal/Berakhot/2a"). */
+object PortalRoute {
+    const val Pattern = "portal/{${DafPageRoute.TractateArg}}/{${DafPageRoute.AmudArg}}"
+
+    fun of(page: ShasPage): String = "portal/${page.tractate.english}/${page.amud.key}"
+}
+
+/** The page a route's arguments name: its tractate by English name and its amud ("2a"), else the Shas's first. */
+fun routedPage(tractateArg: String?, amudArg: String?): ShasPage {
+    val tractate = VilnaShas.firstOrNull { it.english == tractateArg } ?: VilnaShas.first()
+    val amud = amudArg?.let(Amud::parse)?.takeIf { it in tractate } ?: tractate.first
+    return ShasPage(tractate, amud)
+}
+
 /** Whether an amud is still being gathered, is there, or has no Gemara to show (Kinnim, Middot). */
 enum class DafPageLoad { Loading, Ready, Missing }
 
@@ -72,11 +86,7 @@ class DafPageViewModel @Inject constructor(
     private val packs: CommentaryPackStore,
 ) : ViewModel() {
     private val page = MutableStateFlow(
-        run {
-            val tractate = VilnaShas.firstOrNull { it.english == savedStateHandle.get<String>(DafPageRoute.TractateArg) } ?: VilnaShas.first()
-            val amud = savedStateHandle.get<String>(DafPageRoute.AmudArg)?.let(Amud::parse)?.takeIf { it in tractate } ?: tractate.first
-            ShasPage(tractate, amud)
-        },
+        routedPage(savedStateHandle.get<String>(DafPageRoute.TractateArg), savedStateHandle.get<String>(DafPageRoute.AmudArg)),
     )
 
     // Rashi and Tosafot come with the app; the margins' commentaries are in the Bavli's one download. Its state

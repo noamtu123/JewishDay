@@ -49,6 +49,7 @@ fun DeveloperScreen(
     onExit: () -> Unit = {},
     onShowZmanim: () -> Unit = {},
     onOpenPageView: (ShasPage) -> Unit = {},
+    onOpenPortal: (ShasPage) -> Unit = {},
     viewModel: DeveloperViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -295,7 +296,7 @@ fun DeveloperScreen(
             }
 
             item {
-                DafPageDeveloperCard(onOpenPageView)
+                DafPageDeveloperCard(onOpenPageView, onOpenPortal)
             }
 
             item {

@@ -3,7 +3,9 @@
 package com.noamtu.jewishday.core.dafpage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -69,6 +71,30 @@ class VilnaShasTest {
     fun theDafYomiOpensOnItsDafsFirstAmud() {
         // 3 December 2026: the Daf Yomi is Arakhin 16.
         assertEquals(ShasPage(vilnaTractate("Arakhin")!!, Amud.parse("16a")!!), dafYomiPage(java.time.LocalDate.of(2026, 12, 3)))
+    }
+
+    @Test
+    fun aPageOpensOnItsDafYomiDayInTheRunningCycle() {
+        val today = java.time.LocalDate.of(2026, 12, 3)
+        fun day(tractate: String, amud: String) = dafYomiDate(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!), today)
+        assertEquals(today, day("Arakhin", "16b"))
+        assertEquals(today.minusDays(1), day("Arakhin", "15a"))
+        // The cycle began on 5 January 2020 with Berakhot 2 and ends on 7 June 2027 with Niddah 73.
+        assertEquals(java.time.LocalDate.of(2020, 1, 5), day("Berakhot", "2a"))
+        assertEquals(java.time.LocalDate.of(2027, 6, 7), day("Niddah", "73a"))
+        // Every page with a Gemara has a day, and that day's daf is the page's.
+        VilnaShas.filter { it.book != null }.forEach { tractate ->
+            var amud = tractate.first
+            while (amud <= tractate.last) {
+                val page = ShasPage(tractate, amud)
+                val date = dafYomiDate(page, today)
+                assertNotNull("$tractate $amud", date)
+                val read = dafYomiPage(date!!)!!
+                assertEquals(tractate, read.tractate)
+                assertTrue("$tractate $amud on ${read.amud}", read.amud.daf == amud.daf || amud == tractate.first)
+                amud = amud.next()
+            }
+        }
     }
 
     @Test

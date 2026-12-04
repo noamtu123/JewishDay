@@ -23,14 +23,17 @@ import org.junit.Test
  * Draws a few amudim as PNGs, with the app's own fonts and the same layout code, to look at on a computer:
  *
  *     ./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun \
- *         -PdafPageScreenshots=/some/folder -PdafPagePacks=/folder/of/unpacked/packs
+ *         -PdafPageScreenshots=/some/folder -PdafPagePacks=/folder/of/unpacked/packs -PdafPageScans=/folder/of/scans
  *
  * Rashi and Tosafot come from the app's built-in commentaries; the packs folder holds the margins' commentaries, each in a
  * folder of its id (bavli-rabbeinu-chananel/Berakhot.txt, …), as the Bavli's download unpacks them.
- * Skipped unless asked for.
+ * With a folder of scans of the printed page (Berakhot-2a.jpg …), each amud that has one is also drawn beside it, at
+ * the same height, to compare (Berakhot-2a-compare.png). -PdafPageTexts=<folder> reads texts from there before the
+ * app's own (texts/bavli/Berakhot.txt …), to try another edition of the Gemara. Skipped unless asked for.
  */
 class DafPageScreenshotTest {
     private val out = System.getProperty("dafPageScreenshots")?.let(::File)
+    private val scans = System.getProperty("dafPageScans")?.let(::File)
 
     @Test
     fun drawPages() {
@@ -38,7 +41,8 @@ class DafPageScreenshotTest {
         val output = out!!.also { it.mkdirs() }
         System.setProperty("java.awt.headless", "true")
         val assets = File(System.getProperty("learningTexts"))
-        val store = TextStore { path -> File(assets, path).takeIf(File::exists)?.readText() }
+        val texts = System.getProperty("dafPageTexts")?.let(::File)
+        val store = TextStore { path -> listOfNotNull(texts?.let { File(it, path) }, File(assets, path)).firstOrNull(File::exists)?.readText() }
         val packs = System.getProperty("dafPagePacks")?.let(::File)
         // Rashi and Tosafot are built in (assets/commentary/); the margins' commentaries are read from the folder given.
         val commentary = CommentaryLibrary { path ->
@@ -56,12 +60,15 @@ class DafPageScreenshotTest {
                 RunStyle.Comment, RunStyle.Margin -> rashi
                 else -> square
             }
-            val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.Folio)
+            val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead, RunStyle.Folio)
             base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else TextAttribute.WEIGHT_REGULAR))
         }
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 
-        val pages = listOf("Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Shabbat" to "21b", "Bava Metzia" to "59b", "Arakhin" to "12a", "Tamid" to "26a")
+        val pages = listOf(
+            "Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Berakhot" to "39b", "Berakhot" to "64a",
+            "Shabbat" to "21b", "Bava Metzia" to "59b", "Arakhin" to "12a", "Tamid" to "26a",
+        )
         for ((tractate, amud) in pages) {
             val content = source.content(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!)) ?: continue
             val page = layOutDafPage(content, spec, measure)
@@ -85,9 +92,27 @@ class DafPageScreenshotTest {
                     g.drawString(run.text, run.x, run.baseline)
                 }
                 g.dispose()
-                val name = "${tractate.replace(" ", "_")}-$amud${if (night) "-night" else ""}.png"
-                ImageIO.write(image, "png", File(output, name))
+                val stem = "${tractate.replace(" ", "_")}-$amud"
+                ImageIO.write(image, "png", File(output, "$stem${if (night) "-night" else ""}.png"))
+                val scan = scans?.let { File(it, "$stem.jpg") }?.takeIf(File::exists)
+                if (!night && scan != null) ImageIO.write(sideBySide(ImageIO.read(scan), image), "png", File(output, "$stem-compare.png"))
             }
         }
+    }
+
+    // The printed page on the left, ours on the right, both at the same height.
+    private fun sideBySide(printed: BufferedImage, ours: BufferedImage): BufferedImage {
+        val height = 2400
+        fun widthOf(image: BufferedImage) = image.width * height / image.height
+        val gap = 40
+        val out = BufferedImage(widthOf(printed) + gap + widthOf(ours), height, BufferedImage.TYPE_INT_RGB)
+        val g = out.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.color = Color.WHITE
+        g.fillRect(0, 0, out.width, out.height)
+        g.drawImage(printed, 0, 0, widthOf(printed), height, null)
+        g.drawImage(ours, widthOf(printed) + gap, 0, widthOf(ours), height, null)
+        g.dispose()
+        return out
     }
 }

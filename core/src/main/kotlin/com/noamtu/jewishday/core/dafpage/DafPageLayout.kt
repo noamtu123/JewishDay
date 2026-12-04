@@ -21,10 +21,15 @@ import androidx.compose.runtime.Immutable
 // - the Gemara ends first: Rashi and Tosafot widen to meet under it, each across half the body (one alone, the whole);
 // - a commentary ends first: the Gemara widens into its column ("stairs"), and to the whole body once both have ended;
 //   the other commentary, if the Gemara has ended too, takes the whole body.
-// Every line is justified to its column but a paragraph's last. A perek opening at the top of the Gemara starts with
-// its first word large, in a frame [DafPageSpec.openingLines] lines high, the column's lines set in beside it.
-// The margins list their works one under another; the long ones (Rabbeinu Chananel, Gilyon HaShas …) go to whichever
-// margin is shorter so far.
+// Every line is justified to its column but a paragraph's last. A perek opens with its first word large, in a frame
+// [DafPageSpec.openingFrameLines] lines high, the column's lines set in beside it; the tractate's first amud opens
+// with its first word larger still, in a tall frame centred over the Gemara, which begins under it.
+// The margins list their works one under another, their titles level with the running head: Ein Mishpat and Gilyon
+// HaShas in the outer margin, Masoret HaShas and Torah Or in the inner one, each entry there beside its Gemara line;
+// the long works (Rabbeinu Chananel …) go to whichever margin is shorter so far.
+//
+// The proportions are the Vilna page's own, measured on a public-domain scan of its 1884 printing (Berakhot 2a): the
+// columns' widths, each text's line pitch, the margins' widths. Only measurements were taken, nothing of the page.
 
 /** Measures text in a style, in page units: the app's fonts on the phone, AWT's in the tests. */
 public fun interface TextMeasure {
@@ -35,33 +40,44 @@ public fun interface TextMeasure {
 @Immutable
 public data class DafPageSpec(
     val pageWidth: Float = 1000f,
-    val pagePadding: Float = 22f,
-    val marginWidth: Float = 104f,
-    val marginGap: Float = 14f,
+    val pagePadding: Float = 20f,
+    // The outer margin (Ein Mishpat, the long commentaries) is wider than the inner one (Masoret HaShas, Torah Or).
+    val outerMarginWidth: Float = 112f,
+    val innerMarginWidth: Float = 74f,
+    val marginGap: Float = 12f,
     // The Gemara's share of the body while both commentaries run beside it.
-    val gemaraShare: Float = 0.41f,
-    val columnGap: Float = 12f,
-    // Font size and line height per style group.
-    val gemaraSize: Float = 16f,
-    val gemaraLine: Float = 23.5f,
-    val commentSize: Float = 10.4f,
-    val commentLine: Float = 14.2f,
-    val marginSize: Float = 7.6f,
-    val marginLine: Float = 10.4f,
-    val marginTitleSize: Float = 8.4f,
-    val headerSize: Float = 12f,
-    val headerLine: Float = 30f,
-    val openingSize: Float = 44f,
-    val markerSize: Float = 8f,
+    val gemaraShare: Float = 0.417f,
+    val columnGap: Float = 15f,
+    // Font size and line pitch per style group. Vilna sets its lines close: Rashi's pitch is 0.84 of the Gemara's,
+    // the margins' 0.67 of Rashi's.
+    val gemaraSize: Float = 20f,
+    val gemaraLine: Float = 23.4f,
+    val commentSize: Float = 14.4f,
+    val commentLine: Float = 19.7f,
+    val marginSize: Float = 9.6f,
+    val marginLine: Float = 13.2f,
+    val marginTitleSize: Float = 10.6f,
+    val headerSize: Float = 26f,
+    val headerLine: Float = 40f,
+    val openingSize: Float = 46f,
+    val tractateOpeningSize: Float = 64f,
+    val markerSize: Float = 10f,
     val openingLines: Int = 4,
     val openingFrameLines: Int = 3,
+    // The tractate's opening frame, in Gemara lines.
+    val tractateOpeningLines: Int = 7,
+    // A commentary's large first word: its size, and how many of the column's lines it stands beside.
+    val leadSize: Float = 27f,
+    val leadLines: Int = 2,
     // The space between the end of one column's text and the start of another's below it.
     val blockGap: Float = 5f,
 ) {
     public fun size(style: RunStyle): Float = when (style) {
         RunStyle.Gemara, RunStyle.GemaraBold -> gemaraSize
         RunStyle.Opening -> openingSize
+        RunStyle.TractateOpening -> tractateOpeningSize
         RunStyle.Comment, RunStyle.CommentHead -> commentSize
+        RunStyle.CommentLead -> leadSize
         RunStyle.Margin, RunStyle.MarginBold -> marginSize
         RunStyle.MarginTitle -> marginTitleSize
         RunStyle.Marker -> markerSize
@@ -130,6 +146,10 @@ private class Token(
     val breakBefore: Boolean = false,
     val centred: Boolean = false,
     val opening: Boolean = false,
+    // The tractate's own first word: centred in a tall frame, the column starting under it.
+    val tractateOpening: Boolean = false,
+    // A commentary's first word on the amud, large, the lines beside it set in.
+    val lead: Boolean = false,
     // What comes before an opening word in its block (its reference letters, מתני׳), set small over it in its frame.
     val caption: List<Run> = emptyList(),
 )
@@ -167,20 +187,22 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
 
     fun set(): DafPage {
         val p = spec.pagePadding
-        val bodyLeft = p + spec.marginWidth + spec.marginGap
-        val bodyRight = spec.pageWidth - p - spec.marginWidth - spec.marginGap
+        val leftMargin = if (content.innerOnRight) spec.outerMarginWidth else spec.innerMarginWidth
+        val rightMargin = if (content.innerOnRight) spec.innerMarginWidth else spec.outerMarginWidth
+        val bodyLeft = p + leftMargin + spec.marginGap
+        val bodyRight = spec.pageWidth - p - rightMargin - spec.marginGap
         val top = p
 
-        // The running head: the perek and tractate centred over the body, the folio in the outer corner.
-        val headBaseline = top + spec.headerSize
+        // The running head: the perek and tractate centred over the body, the folio at its outer end.
+        val headBaseline = top + spec.headerSize * 0.9f
         placeCentred(content.header, RunStyle.Header, (bodyLeft + bodyRight) / 2, headBaseline)
         val folioWidth = measure.width(content.folio, RunStyle.Folio)
-        val folioX = if (content.innerOnRight) p else spec.pageWidth - p - folioWidth
+        val folioX = if (content.innerOnRight) bodyLeft else bodyRight - folioWidth
         runs += PlacedRun(content.folio, RunStyle.Folio, folioX, headBaseline, folioWidth, -1)
         val bodyTop = top + spec.headerLine
 
         val bodyBottom = setBody(bodyLeft, bodyRight, bodyTop)
-        val marginsBottom = setMargins(bodyTop)
+        val marginsBottom = setMargins(top)
         val height = maxOf(bodyBottom, marginsBottom) + p
         return DafPage(spec.pageWidth, height, runs.toList(), frames.toList(), blocks.toList(), spec)
     }
@@ -200,8 +222,9 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
         val centre = Column(right - side - gap, gemaraWidth)
 
         val gemara = flow(content.gemara, spec.gemaraLine, RunStyle.Gemara)
-        val inner = flow(content.inner, spec.commentLine, RunStyle.Comment)
-        val outer = flow(content.outer, spec.commentLine, RunStyle.Comment)
+        // Tosafot's first word on the amud is set large, as is Rashi's where the amud opens a perek.
+        val inner = flow(content.inner, spec.commentLine, RunStyle.Comment, lead = content.gemara.firstOrNull()?.opensPerek == true)
+        val outer = flow(content.outer, spec.commentLine, RunStyle.Comment, lead = true)
         // Which side each commentary is on, to widen the Gemara into the right one.
         val onRight = mapOf(inner to innerRight, outer to !innerRight)
         listOf(gemara, inner, outer).forEach { it.y = top }
@@ -215,13 +238,13 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
             return Column(r, r - l)
         }
 
-        // The opening: both commentaries across half the body each, over the Gemara.
-        if (!inner.done && !outer.done && !gemara.done) {
-            inner.column = halfColumn(innerRight)
-            outer.column = halfColumn(!innerRight)
+        // The opening: the commentaries across the top of the body over the Gemara, half each, or one alone the whole.
+        val opening = listOf(inner, outer).filterNot { it.done }
+        if (opening.isNotEmpty() && !gemara.done) {
+            opening.forEach { it.column = if (opening.size == 1) whole else halfColumn(onRight.getValue(it)) }
             val openingBottom = top + spec.openingLines * spec.commentLine
-            listOf(inner, outer).forEach { setLinesUntil(it, openingBottom) }
-            gemara.y = maxOf(inner.y, outer.y) + spec.blockGap
+            opening.forEach { setLinesUntil(it, openingBottom) }
+            gemara.y = opening.maxOf { it.y } + spec.blockGap
             if (!inner.done) inner.column = sideColumn(innerRight)
             if (!outer.done) outer.column = sideColumn(!innerRight)
         } else {
@@ -283,7 +306,22 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
         var start = flow.position
         // An opening word takes its frame at the line's start, and the lines beside it are indented.
         val first = tokens[start]
-        if (first.opening) {
+        if (first.tractateOpening) {
+            setTractateOpening(flow, first, place)
+            flow.position = start + 1
+            return
+        }
+        if (first.lead) {
+            if (place) placeToken(first, flow.column.right, flow.y + flow.lineHeight * (spec.leadLines - 1 + 0.74f))
+            flow.frameBottom = flow.y + spec.leadLines * flow.lineHeight
+            flow.frameIndent = first.width + space(flow.baseStyle) * 1.5f
+            start++
+            flow.position = start
+            if (flow.done) {
+                flow.y = flow.frameBottom
+                return
+            }
+        } else if (first.opening) {
             val frameHeight = spec.openingFrameLines * flow.lineHeight
             val pad = spec.gemaraSize * 0.4f
             val frameWidth = first.width + pad * 2
@@ -294,21 +332,10 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
                 val captionSize = spec.gemaraSize * 0.7f
                 val baseline = (frame.top + frame.bottom) / 2 + spec.openingSize * 0.32f + if (first.caption.isEmpty()) 0f else captionSize * 0.5f
                 placeToken(first, frame.right - pad, baseline)
-                if (first.caption.isNotEmpty()) {
-                    val words = first.caption.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
-                    val widths = words.map { measure.width(it.text, it.style) }
-                    val total = widths.sum() + space(RunStyle.Marker) * (words.size - 1)
-                    var x = (frame.left + frame.right) / 2 + total / 2
-                    val captionBaseline = frame.top + captionSize * 1.15f
-                    words.forEachIndexed { i, word ->
-                        x -= widths[i]
-                        runs += PlacedRun(word.text, word.style, x, captionBaseline, widths[i], first.block)
-                        x -= space(RunStyle.Marker)
-                    }
-                }
+                placeCaption(first, (frame.left + frame.right) / 2, frame.top + captionSize * 1.15f)
             }
             flow.frameBottom = flow.y + frameHeight
-            flow.frameIndent = frameWidth + spec.gemaraSize * 0.5f
+            flow.frameIndent = frameWidth + spec.gemaraSize * 0.4f
             start++
             flow.position = start
             if (flow.done) {
@@ -350,6 +377,42 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
         if (flow.done) flow.y = maxOf(flow.y, flow.frameBottom)
     }
 
+    // The tractate's first word: in a tall frame centred in the column, its caption (מתני׳ …) small over it; the column
+    // goes on under the frame.
+    private fun setTractateOpening(flow: Flow, token: Token, place: Boolean) {
+        val height = spec.tractateOpeningLines * flow.lineHeight
+        if (place) {
+            val column = flow.column
+            val width = minOf(column.width, maxOf(token.width + spec.tractateOpeningSize * 0.9f, column.width * 0.72f))
+            val right = column.right - (column.width - width) / 2
+            val gap = flow.lineHeight * 0.3f
+            val frame = Frame(right - width, flow.y + gap, right, flow.y + height - gap)
+            frames += frame
+            // An inner frame, as a printed opening's border is double.
+            val inset = spec.gemaraSize * 0.22f
+            frames += Frame(frame.left + inset, frame.top + inset, frame.right - inset, frame.bottom - inset)
+            val centre = (frame.left + frame.right) / 2
+            val baseline = (frame.top + frame.bottom) / 2 + spec.tractateOpeningSize * 0.36f
+            placeToken(token, centre + token.width / 2, baseline)
+            placeCaption(token, centre, frame.top + inset + spec.markerSize * 1.4f)
+        }
+        flow.y += height
+    }
+
+    // An opening word's caption (its reference letters, מתני׳), centred on [centre].
+    private fun placeCaption(token: Token, centre: Float, baseline: Float) {
+        val words = token.caption.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
+        if (words.isEmpty()) return
+        val widths = words.map { measure.width(it.text, it.style) }
+        val total = widths.sum() + space(RunStyle.Marker) * (words.size - 1)
+        var x = centre + total / 2
+        words.forEachIndexed { i, word ->
+            x -= widths[i]
+            runs += PlacedRun(word.text, word.style, x, baseline, widths[i], token.block)
+            x -= space(RunStyle.Marker)
+        }
+    }
+
     // Places a word's pieces right to left from [right].
     private fun placeToken(token: Token, right: Float, baseline: Float) {
         var x = right
@@ -368,7 +431,8 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
     }
 
     // Splits blocks into words. Runs that meet without a space join into one word (a headword and its full stop).
-    private fun flow(source: List<PageBlock>, lineHeight: Float, baseStyle: RunStyle, centredTitle: String? = null): Flow {
+    // A margin work's title is centred over it. A [lead] flow's first word is set large ([RunStyle.CommentLead]).
+    private fun flow(source: List<PageBlock>, lineHeight: Float, baseStyle: RunStyle, centredTitle: String? = null, lead: Boolean = false): Flow {
         val tokens = mutableListOf<Token>()
         if (centredTitle != null) {
             centredTitle.split(' ').filter(String::isNotEmpty).forEach { word ->
@@ -393,19 +457,24 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
             // A standalone line ("הדרן עלך …") and a margin entry start a line; a perek opens after one.
             val margin = baseStyle == RunStyle.Margin
             // A perek's opening word is its first real word: its reference letters and a מתני׳ go over it, small.
-            val framed = block.opensPerek && atTop && !margin
+            val framed = block.opensPerek && !margin
+            val tractateFirst = framed && atTop && content.page.amud == content.page.tractate.first
             val openingWord = if (block.opensPerek) words.indexOfFirst { pieces -> !isLabel(pieces) }.coerceAtLeast(0) else 0
             val caption = if (framed) words.take(openingWord).flatten().map { it.copy(text = it.text + " ") } else emptyList()
             words.forEachIndexed { i, pieces ->
                 if (framed && i < openingWord) return@forEachIndexed
                 val opening = i == openingWord && framed
                 val boldOpening = i == openingWord && block.opensPerek && !opening
+                val leadWord = lead && tokens.isEmpty()
                 val styled = when {
+                    leadWord -> pieces.map { it.copy(style = RunStyle.CommentLead) }
+                    opening && tractateFirst -> pieces.map { it.copy(style = RunStyle.TractateOpening) }
                     opening -> pieces.map { it.copy(style = RunStyle.Opening) }
                     boldOpening -> pieces.map { if (it.style == RunStyle.Gemara) it.copy(style = RunStyle.GemaraBold) else it }
                     else -> pieces
                 }
-                val breakBefore = i == (if (framed) openingWord else 0) && (block.standalone || margin || block.opensPerek || (blockNumber > 0 && source[blockNumber - 1].standalone))
+                val breakBefore = i == (if (framed) openingWord else 0) &&
+                    (block.standalone || margin || block.opensPerek || (blockNumber > 0 && source[blockNumber - 1].standalone))
                 tokens += Token(
                     pieces = styled,
                     width = styled.sumOf { measure.width(it.text, it.style).toDouble() }.toFloat(),
@@ -413,6 +482,8 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
                     breakBefore = breakBefore || (centredTitle != null && i == 0 && blockNumber == 0),
                     centred = block.standalone,
                     opening = opening,
+                    tractateOpening = opening && tractateFirst,
+                    lead = leadWord,
                     caption = if (opening) caption else emptyList(),
                 )
             }
@@ -425,18 +496,54 @@ private class DafPageSetter(private val content: DafPageContent, private val spe
     private fun isLabel(pieces: List<Run>): Boolean =
         pieces.all { it.style == RunStyle.Marker } || pieces.joinToString("") { it.text } in setOf("מתני׳", "גמ׳", "מתני'", "גמ'")
 
-    // The margins: each work under its title, the short reference works on their own side, the rest wherever is shorter.
+    // The margins. The fixed works keep to their own side, the outer one's stacked from the top (Ein Mishpat, Gilyon
+    // HaShas), the inner one's each level with the Gemara line it refers to, or as close under it as the entries before
+    // allow (Masoret HaShas, Torah Or). A side's first work is titled at its head, a later one where its first entry
+    // is. The long works follow, each under its title, in whichever margin is shorter.
     private fun setMargins(top: Float): Float {
         val p = spec.pagePadding
-        val innerColumn = if (content.innerOnRight) Column(spec.pageWidth - p, spec.marginWidth) else Column(p + spec.marginWidth, spec.marginWidth)
-        val outerColumn = if (content.innerOnRight) Column(p + spec.marginWidth, spec.marginWidth) else Column(spec.pageWidth - p, spec.marginWidth)
+        val inner = spec.innerMarginWidth
+        val outer = spec.outerMarginWidth
+        val columns = mapOf(
+            MarginSide.Inner to if (content.innerOnRight) Column(spec.pageWidth - p, inner) else Column(p + inner, inner),
+            MarginSide.Outer to if (content.innerOnRight) Column(p + outer, outer) else Column(spec.pageWidth - p, outer),
+        )
+        // Where each Gemara segment's first line is, by its address: the baseline its margin entries line up with.
+        val anchors = runs.filter { it.block >= 0 && blocks[it.block].kind == BlockKind.Gemara }
+            .groupBy { blocks[it.block].address }
+            .mapValues { (_, placed) -> placed.minOf { it.baseline } }
         val bottoms = mutableMapOf(MarginSide.Inner to top, MarginSide.Outer to top)
-        val ordered = content.margins.sortedBy { if (it.fixedSide != null) 0 else 1 }
-        for (work in ordered) {
-            val side = work.fixedSide ?: bottoms.minBy { it.value }.key
+        val gap = spec.marginLine * 0.6f
+        for ((side, column) in columns) {
+            val works = content.margins.filter { it.fixedSide == side }
+            if (works.isEmpty()) continue
+            val titled = mutableSetOf(works.first())
+            var y = flow(emptyList(), spec.marginLine, RunStyle.Margin, centredTitle = works.first().title).let { title ->
+                title.column = column
+                title.y = top
+                setLinesUntil(title, Float.POSITIVE_INFINITY)
+                title.y
+            }
+            val beside = side == MarginSide.Inner
+            val entries = works.flatMap { work -> work.blocks.map { work to it } }
+                .let { all -> if (beside) all.sortedBy { (_, block) -> anchors[block.address] ?: top } else all }
+            for ((work, block) in entries) {
+                val newTitle = work !in titled
+                titled += work
+                val flow = flow(listOf(block), spec.marginLine, RunStyle.Margin, centredTitle = work.title.takeIf { newTitle })
+                flow.column = column
+                val level = anchors[block.address]?.takeIf { beside }?.let { it - spec.marginLine * 0.74f } ?: y
+                flow.y = maxOf(y + if (newTitle) gap else 0f, level)
+                setLinesUntil(flow, Float.POSITIVE_INFINITY)
+                y = flow.y
+            }
+            bottoms[side] = y
+        }
+        for (work in content.margins.filter { it.fixedSide == null }) {
+            val side = bottoms.minBy { it.value }.key
             val flow = flow(work.blocks, spec.marginLine, RunStyle.Margin, centredTitle = work.title)
-            flow.column = if (side == MarginSide.Inner) innerColumn else outerColumn
-            flow.y = bottoms.getValue(side) + if (bottoms.getValue(side) > top) spec.marginLine * 0.6f else 0f
+            flow.column = columns.getValue(side)
+            flow.y = bottoms.getValue(side) + if (bottoms.getValue(side) > top) gap else 0f
             setLinesUntil(flow, Float.POSITIVE_INFINITY)
             bottoms[side] = flow.y
         }

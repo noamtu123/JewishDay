@@ -165,6 +165,23 @@ public fun dafYomiPage(date: LocalDate): ShasPage? {
     return ShasPage(tractate, Amud(daf.daf, AmudSide.A).coerceIn(tractate.first, tractate.last))
 }
 
+/**
+ * The day in the Daf Yomi cycle running on [today] whose daf holds [page]: the reader shows the Daf Yomi by day, so
+ * this is the day to open it on. Null when no day of that cycle has it (Kinnim and Middot, studied with their
+ * neighbours).
+ */
+public fun dafYomiDate(page: ShasPage, today: LocalDate): LocalDate? {
+    val now = dafYomiPage(today) ?: return null
+    // A first guess from counting dafim through the Shas, then the days around it, as the tractates' shared dafim
+    // (Meilah and Kinnim, Kinnim and Tamid) put it off by a day or two.
+    fun count(at: ShasPage): Int = VilnaShas.takeWhile { it != at.tractate }.sumOf { it.last.daf - it.first.daf + 1 } + at.amud.daf - at.tractate.first.daf
+    val guess = today.plusDays((count(page) - count(now)).toLong())
+    fun holds(day: LocalDate): Boolean = dafYomiPage(day)?.let { it.tractate == page.tractate && it.amud.daf == page.amud.daf } == true
+    return (0L..10L).asSequence().flatMap { sequenceOf(guess.plusDays(it), guess.minusDays(it)) }.firstOrNull(::holds)
+        // A tractate's first daf when the Daf Yomi starts it on the next (Tamid 25b is read on Tamid 26's day).
+        ?: if (page.amud.daf == page.tractate.first.daf) dafYomiDate(ShasPage(page.tractate, Amud(page.amud.daf + 1, AmudSide.A)), today) else null
+}
+
 /** The page as a Vilna Shas cites it: "ברכות ב." for 2a, "ברכות ב:" for 2b. */
 public val ShasPage.hebrewName: String
     get() = "${tractate.hebrew} ${gematriaLetters(amud.daf)}${if (amud.side == AmudSide.A) "." else ":"}"

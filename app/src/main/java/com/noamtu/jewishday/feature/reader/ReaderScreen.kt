@@ -109,7 +109,6 @@ import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.core.reader.styledSegment
-import com.noamtu.jewishday.feature.dafpage.openPortalHaDafYomi
 import com.noamtu.jewishday.i18n.DateStyle
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
@@ -146,6 +145,7 @@ fun ReaderScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenPageView: (ShasPage) -> Unit = {},
+    onOpenPortal: (ShasPage) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -176,6 +176,7 @@ fun ReaderScreen(
                 onOpenIntroduction = viewModel::openIntroduction,
                 onBack = onBack,
                 onOpenPageView = onOpenPageView,
+                onOpenPortal = onOpenPortal,
                 onShowPoints = viewModel::setShowPoints,
                 onToggleSizeControl = { sizeControlShown = !sizeControlShown },
             )
@@ -272,13 +273,13 @@ private fun ReaderTopBar(
     onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
     onBack: () -> Unit,
     onOpenPageView: (ShasPage) -> Unit,
+    onOpenPortal: (ShasPage) -> Unit,
     onShowPoints: (Boolean) -> Unit,
     onToggleSizeControl: () -> Unit,
 ) {
     val contents = remember(state.portion, introduced) { state.contents(introduced) }
     // The Daf Yomi's menu also offers the amud as a page: the experimental page view, and Portal HaDaf HaYomi's.
     val pages = state.track == OfflineLearningTrack.DafYomiBavli && state.load == ReaderLoad.Ready
-    val context = LocalContext.current
     var contentsShown by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Row(
@@ -333,7 +334,7 @@ private fun ReaderTopBar(
                         text = { Text(stringResource(R.string.dafpage_open_portal)) },
                         onClick = {
                             contentsShown = false
-                            state.shownPage(listState)?.let { context.openPortalHaDafYomi(it) }
+                            state.shownPage(listState)?.let(onOpenPortal)
                         },
                     )
                 }

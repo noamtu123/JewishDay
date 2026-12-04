@@ -85,6 +85,7 @@ import com.noamtu.jewishday.core.dafpage.DafPageContent
 import com.noamtu.jewishday.core.dafpage.DafPageSpec
 import com.noamtu.jewishday.core.dafpage.PageBlock
 import com.noamtu.jewishday.core.dafpage.RunStyle
+import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.TextMeasure
 import com.noamtu.jewishday.core.dafpage.hebrewName
 import com.noamtu.jewishday.core.dafpage.layOutDafPage
@@ -99,7 +100,8 @@ import kotlinx.coroutines.withContext
 
 // The experimental page view: one amud set as a Vilna page (core's DafPageLayout.kt), drawn as real text, so it stays
 // sharp at any zoom. Two fingers zoom it, one moves it; a swipe at the page's own width turns to the next or previous
-// amud (to the right for the next, as a Hebrew book's pages turn); a tap opens what was tapped, whole and selectable.
+// amud (to the right for the next, as a Hebrew book's pages turn). A tap on the Gemara opens its daf in the reader;
+// a tap on a commentary or a margin entry opens it whole, to read and select.
 
 // How far a page can be zoomed in, from fitting the screen's width.
 private const val MaxZoom = 8f
@@ -111,11 +113,15 @@ private const val DoubleTapZoom = 3f
 private const val SwipeShare = 0.2f
 
 @Composable
-fun DafPageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: DafPageViewModel = hiltViewModel()) {
+fun DafPageScreen(
+    onBack: () -> Unit,
+    onOpenPortal: (ShasPage) -> Unit,
+    onOpenReader: (ShasPage) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: DafPageViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var opened by remember { mutableStateOf<PageBlock?>(null) }
-    var portalFailed by remember { mutableStateOf(false) }
 
     // Like the reader: a page takes a while, and the screen should not go dark in the middle of it.
     val view = LocalView.current
@@ -144,13 +150,12 @@ fun DafPageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             }
             val portalLabel = stringResource(R.string.dafpage_open_portal)
             IconButton(
-                onClick = { portalFailed = !context.openPortalHaDafYomi(state.page) },
+                onClick = { onOpenPortal(state.page) },
                 modifier = Modifier.semantics { contentDescription = portalLabel },
             ) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_open_in_new), contentDescription = null)
             }
         }
-        if (portalFailed) Notice(stringResource(R.string.dafpage_no_browser))
         if (state.marginsDownload != null && state.load == DafPageLoad.Ready) {
             PacksNotice(state, onDownload = viewModel::downloadPacks)
         }
@@ -174,7 +179,7 @@ fun DafPageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
                 DafPageLoad.Ready -> state.content?.let { content ->
                     PageCanvas(
                         content = content,
-                        onTap = { opened = it },
+                        onTap = { block -> if (block.kind == BlockKind.Gemara) onOpenReader(state.page) else opened = block },
                         onSwipe = { towardsNext -> if (towardsNext) viewModel.showNext() else viewModel.showPrevious() },
                     )
                 }
@@ -183,16 +188,6 @@ fun DafPageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
         AmudBar(state, onPrevious = viewModel::showPrevious, onNext = viewModel::showNext)
     }
     opened?.let { block -> BlockSheet(block, onDismiss = { opened = null }) }
-}
-
-@Composable
-private fun Notice(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-    )
 }
 
 // Rashi and Tosafot come with the app; the margins' commentaries (Rabbeinu Chananel, Gilyon HaShas …) are in the
@@ -260,7 +255,7 @@ private class PagePaints(context: Context, private val spec: DafPageSpec) {
     }
 
     private fun weight(style: RunStyle): Int = when (style) {
-        RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening -> 700
+        RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead -> 700
         RunStyle.Folio -> 600
         else -> 400
     }

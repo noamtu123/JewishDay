@@ -21,13 +21,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.noamtu.jewishday.core.dafpage.Amud
 import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.VilnaShas
-import com.noamtu.jewishday.feature.dafpage.openPortalHaDafYomi
 import com.noamtu.jewishday.ui.components.InfoCard
 
 /**
@@ -35,8 +33,7 @@ import com.noamtu.jewishday.ui.components.InfoCard
  * to check the link lands on it.
  */
 @Composable
-internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit) {
-    val context = LocalContext.current
+internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit, onOpenPortal: (ShasPage) -> Unit) {
     var tractateName by rememberSaveable { mutableStateOf(VilnaShas.first().english) }
     var amudText by rememberSaveable { mutableStateOf("2a") }
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -80,7 +77,7 @@ internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit) {
             OutlinedButton(enabled = amud != null && tractate.book != null, onClick = { amud?.let { onOpenPageView(ShasPage(tractate, it)) } }) {
                 Text("Page view")
             }
-            OutlinedButton(enabled = amud != null, onClick = { amud?.let { context.openPortalHaDafYomi(ShasPage(tractate, it)) } }) {
+            OutlinedButton(enabled = amud != null, onClick = { amud?.let { onOpenPortal(ShasPage(tractate, it)) } }) {
                 Text("Portal HaDaf HaYomi")
             }
         }

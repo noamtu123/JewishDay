@@ -48,6 +48,10 @@ import com.noamtu.jewishday.feature.about.TextSourcesScreen
 import com.noamtu.jewishday.feature.commentary.LearningTextsScreen
 import com.noamtu.jewishday.feature.dafpage.DafPageRoute
 import com.noamtu.jewishday.feature.dafpage.DafPageScreen
+import com.noamtu.jewishday.feature.dafpage.PortalRoute
+import com.noamtu.jewishday.feature.dafpage.PortalScreen
+import com.noamtu.jewishday.feature.dafpage.openDafInReader
+import com.noamtu.jewishday.feature.dafpage.routedPage
 import com.noamtu.jewishday.feature.developer.DeveloperScreen
 import com.noamtu.jewishday.feature.mizrach.MizrachScreen
 import com.noamtu.jewishday.feature.reader.ReaderRoute
@@ -99,7 +103,7 @@ private fun JewishDayNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     // The reader is full screen: no app bar, no navigation.
-    val reading = currentDestination?.route == ReaderRoute.Pattern || currentDestination?.route == DafPageRoute.Pattern
+    val reading = currentDestination?.route in setOf(ReaderRoute.Pattern, DafPageRoute.Pattern, PortalRoute.Pattern)
     val currentAppDestination = remember(currentDestination) {
         AppDestination.entries.firstOrNull { destination ->
             currentDestination?.hierarchy?.any { it.route == destination.route } == true
@@ -201,10 +205,21 @@ private fun JewishDayNavHost(
                                 ReaderScreen(
                                     onBack = { navController.popBackStack() },
                                     onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
+                                    onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
                                 )
                             }
                             composable(DafPageRoute.Pattern) {
-                                DafPageScreen(onBack = { navController.popBackStack() })
+                                DafPageScreen(
+                                    onBack = { navController.popBackStack() },
+                                    onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
+                                    onOpenReader = { page -> navController.openDafInReader(page) },
+                                )
+                            }
+                            composable(PortalRoute.Pattern) { entry ->
+                                PortalScreen(
+                                    page = routedPage(entry.arguments?.getString(DafPageRoute.TractateArg), entry.arguments?.getString(DafPageRoute.AmudArg)),
+                                    onBack = { navController.popBackStack() },
+                                )
                             }
                             composable(AppDestination.Mizrach.route) { MizrachScreen() }
                             composable(AppDestination.Settings.route) {
@@ -223,6 +238,7 @@ private fun JewishDayNavHost(
                                     onExit = { navController.popBackStack() },
                                     onShowZmanim = { navController.navigateTopLevelTo(AppDestination.Zmanim.route) },
                                     onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
+                                    onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
                                 )
                             }
                         }

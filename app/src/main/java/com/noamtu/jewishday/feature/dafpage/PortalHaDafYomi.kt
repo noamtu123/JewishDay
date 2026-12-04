@@ -5,28 +5,23 @@ package com.noamtu.jewishday.feature.dafpage
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
-import androidx.core.net.toUri
-import com.noamtu.jewishday.core.dafpage.ShasPage
-import com.noamtu.jewishday.core.dafpage.portalHaDafYomiUrl
+import android.net.Uri
 
-// Portal HaDaf HaYomi (daf-yomi.com) did not allow its page images to be shown here, so the app only links to its own
-// "צורת הדף" page of an amud, opened as the site itself: nothing of it is downloaded, kept or shown by the app.
+// Portal HaDaf HaYomi (daf-yomi.com) is shown as the site itself, live from its server, in the app's own window
+// (PortalScreen): the app downloads, keeps and changes nothing of it. Its terms (§8) allow its pages for personal use
+// and forbid republishing them; showing a reader the site's own page, unaltered and credited, is the former.
 
-// The Custom Tabs protocol's own extras (androidx.browser's CustomTabsIntent sets these): a VIEW intent carrying a
-// session extra, even an empty one, asks a browser that supports it to open the page in a tab over the app, which
-// Back closes. A browser without Custom Tabs opens it as any link. No library needed for this much.
-private const val ExtraSession = "android.support.customtabs.extra.SESSION"
-private const val ExtraShareState = "androidx.browser.customtabs.extra.SHARE_STATE"
-private const val ShareStateOn = 1
+/** Whether [uri] is Portal HaDaf HaYomi's, which the app's window shows; any other address opens outside it. */
+internal fun isPortalHaDafYomi(uri: Uri): Boolean {
+    val host = uri.host?.lowercase() ?: return false
+    return uri.scheme == "https" && (host == "daf-yomi.com" || host.endsWith(".daf-yomi.com"))
+}
 
-/** Opens [page]'s "צורת הדף" page on Portal HaDaf HaYomi in a browser tab over the app. False when nothing could. */
-fun Context.openPortalHaDafYomi(page: ShasPage): Boolean {
-    val url = portalHaDafYomiUrl(page.tractate, page.amud) ?: return false
-    val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-        putExtras(Bundle().apply { putBinder(ExtraSession, null) })
-        putExtra(ExtraShareState, ShareStateOn)
-    }
+/** Opens [uri] outside the app, in the phone's browser (or the app that handles it). False when nothing could. */
+internal fun Context.openOutside(uri: Uri): Boolean {
+    // Only web and mail addresses: an intent: or file: link in a page must not reach other apps through this one.
+    if (uri.scheme !in setOf("https", "http", "mailto")) return false
+    val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
     return try {
         startActivity(intent)
         true

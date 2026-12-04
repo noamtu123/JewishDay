@@ -830,10 +830,22 @@
     <string name="dafpage_gemara">Gemara</string>
     <!-- Page view: the title of a tapped passage. %1$s: its work, e.g. "Gemara" or "רש״י". %2$s: where it is, e.g. "2a:5". -->
     <string name="dafpage_block_title">%1$s · %2$s</string>
+    <!-- Portal HaDaf HaYomi window: the site's name, under the amud's name in the window's bar. Keep the site's name. -->
+    <string name="dafpage_portal_name">Portal HaDaf HaYomi</string>
+    <!-- Portal HaDaf HaYomi window: the bar's button that opens the page shown in the phone's browser instead. -->
+    <string name="dafpage_open_in_browser">Open in the browser</string>
+    <!-- Portal HaDaf HaYomi window: shown in place of the page when the phone has no connection. -->
+    <string name="dafpage_portal_offline">No connection. Portal HaDaf HaYomi\'s page needs the internet.</string>
+    <!-- Portal HaDaf HaYomi window: shown in place of the page when it failed to load for another reason. -->
+    <string name="dafpage_portal_error">The page did not load.</string>
+    <!-- Portal HaDaf HaYomi window: the button under an error that loads the page again. -->
+    <string name="dafpage_portal_retry">Try again</string>
+    <!-- Portal HaDaf HaYomi window: shown when the site has no page for the amud asked for. -->
+    <string name="dafpage_portal_missing">Portal HaDaf HaYomi has no page for this amud.</string>
     <!-- About: credit line for the page view's fonts. Keep the fonts' names and licence exact. -->
     <string name="about_texts_page_fonts">Page view fonts: Frank Ruhl Libre, by the Frank Ruhl Libre Project Authors, and Noto Rashi Hebrew, by the Noto Project Authors, both licensed under the SIL Open Font License 1.1.</string>
     <!-- About: credit line for the page view's margin references. Keep the Hebrew names of the three works. -->
     <string name="about_texts_page_margins">Page view margins (עין משפט נר מצוה, מסורת הש״ס, תורה אור): built from Sefaria\'s links between texts, used under CC BY-NC.</string>
     <!-- Text sources: says how the app uses Portal HaDaf HaYomi (daf-yomi.com). Keep the site's name. -->
-    <string name="about_texts_portal">Portal HaDaf HaYomi (daf-yomi.com): the page view and the reader\'s menu link to the amud\'s page on the site, opened as the site itself. Nothing of the site is shown in the app or kept on the phone.</string>
+    <string name="about_texts_portal">Portal HaDaf HaYomi (daf-yomi.com): the page view and the reader\'s menu open the amud\'s page on the site in a window of the app, live from the site and as it is. Nothing of the site is kept on the phone.</string>
 </resources>
