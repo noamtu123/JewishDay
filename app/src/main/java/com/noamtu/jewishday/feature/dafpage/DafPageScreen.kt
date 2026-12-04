@@ -4,6 +4,7 @@ package com.noamtu.jewishday.feature.dafpage
 
 import android.content.Context
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Picture
 import android.graphics.Typeface
 import android.util.Log
@@ -263,28 +264,26 @@ private fun AmudBar(state: DafPageUiState, onPrevious: () -> Unit, onNext: () ->
     }
 }
 
-/** The page's fonts as Android paints them: square letters (Frank Ruhl Libre) and Rashi script (Noto Rashi Hebrew). */
+/**
+ * The page's fonts as Android paints them: square letters in Mekorot-Vilna (its bold for the openings, the head and the
+ * margins' letters and titles), Rashi script in Mekorot (Medium, as dark as the print's). The same in the screenshot test.
+ */
 private class PagePaints(context: Context, private val spec: DafPageSpec) {
-    private val square: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.frank_ruhl_libre))
-    private val rashi: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.noto_rashi_hebrew))
+    private val square: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.mekorot_vilna))
+    private val squareBold: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.mekorot_vilna_bold))
+    private val rashi: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.mekorot_medium))
     private val paints = RunStyle.entries.associateWith { style ->
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = if (style == RunStyle.Comment || style == RunStyle.Margin) rashi else square
-            fontVariationSettings = "'wght' ${weight(style)}"
+            typeface = when (style) {
+                RunStyle.Comment, RunStyle.Margin -> rashi
+                RunStyle.Gemara, RunStyle.CommentHead, RunStyle.Marker -> square
+                else -> squareBold
+            }
             textSize = spec.size(style)
             // Measured and drawn without hinting to whole pixels, so the page sets the same at every zoom.
             isLinearText = true
             isSubpixelText = true
         }
-    }
-
-    private fun weight(style: RunStyle): Int = when (style) {
-        RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead -> 700
-        RunStyle.Folio -> 600
-        // A printed Gemara's type, square and Rashi script alike, is heavier than a book face's regular: at 500 both
-        // fonts keep their widths, so no line breaks elsewhere (compared on Berakhot 39b).
-        RunStyle.Gemara, RunStyle.Comment -> 500
-        else -> 400
     }
 
     fun paint(style: RunStyle): Paint = paints.getValue(style)
@@ -399,23 +398,42 @@ private fun PageCanvas(
     }
 }
 
-private fun record(page: DafPage, paints: PagePaints, ink: Color): Picture {
+// Under the paints' lock: it changes their colour and width, which a page being laid out meanwhile must not see.
+private fun record(page: DafPage, paints: PagePaints, ink: Color): Picture = synchronized(paints) {
     val picture = Picture()
     val canvas = picture.beginRecording(page.width.toInt() + 1, page.height.toInt() + 1)
     val color = ink.toArgb()
     page.runs.forEach { run ->
         val paint = paints.paint(run.style)
         paint.color = color
+        // A justified line's letters may be widened a little, as the print widens them.
+        paint.textScaleX = run.scaleX
         canvas.drawText(run.text, run.x, run.baseline, paint)
+        paint.textScaleX = 1f
     }
     val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 0.8f
+        strokeWidth = 1.2f
         this.color = color
     }
-    page.frames.forEach { canvas.drawRect(it.left, it.top, it.right, it.bottom, frame) }
+    page.frames.forEach {
+        // A frame with no height is a rule between two margin works.
+        if (it.top == it.bottom) canvas.drawLine(it.left, it.top, it.right, it.bottom, frame) else canvas.drawRect(it.left, it.top, it.right, it.bottom, frame)
+    }
+    // The frames' ornament: a chain of small lozenges.
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    val lozenge = Path()
+    page.ornament.forEach {
+        lozenge.reset()
+        lozenge.moveTo(it.x - it.rx, it.y)
+        lozenge.lineTo(it.x, it.y - it.ry)
+        lozenge.lineTo(it.x + it.rx, it.y)
+        lozenge.lineTo(it.x, it.y + it.ry)
+        lozenge.close()
+        canvas.drawPath(lozenge, fill)
+    }
     picture.endRecording()
-    return picture
+    picture
 }
 
 // The reader's Hebrew serif, for the sheet a tap opens.

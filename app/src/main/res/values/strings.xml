@@ -839,9 +839,13 @@
     <!-- Text sources: the three margin references and their source. Keep the Hebrew names of the three works. -->
     <string name="about_texts_page_margins_detail">עין משפט נר מצוה, מסורת הש״ס, תורה אור, built from Sefaria\'s links</string>
     <!-- Text sources: the page view's fonts. -->
-    <string name="about_texts_page_fonts">Page fonts</string>
+    <string name="about_texts_page_fonts">Page font: Rashi script</string>
     <!-- Text sources: the two fonts and their authors. Keep the names exact. -->
-    <string name="about_texts_page_fonts_detail">Frank Ruhl Libre, by the Frank Ruhl Libre Project Authors; Noto Rashi Hebrew, by the Noto Project Authors</string>
+    <string name="about_texts_page_fonts_detail">Mekorot, by the Mekorot Project Authors</string>
+    <!-- About > Text sources > Page view: the font of the page's square letters, its name and its makers. -->
+    <string name="about_texts_page_square_font">Page font: square letters</string>
+    <!-- About > Text sources > Page view: who made the square-letter font. Keep the names as they are. -->
+    <string name="about_texts_page_square_font_detail">Mekorot-Vilna, by Maxim Iorsh (Culmus), adapted by Moshe Wagner for the Mekorot project</string>
     <!-- Text sources: how the app shows Portal HaDaf HaYomi's pages (daf-yomi.com). -->
     <string name="about_texts_portal_detail">The amud\'s page, live from the site and as it is, in a window of the app; nothing is kept</string>
     <!-- Text sources: a link to Portal HaDaf HaYomi's terms of use. -->

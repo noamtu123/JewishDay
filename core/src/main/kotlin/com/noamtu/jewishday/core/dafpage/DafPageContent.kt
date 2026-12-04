@@ -87,9 +87,13 @@ public data class PageBlock(
     val plain: String get() = runs.joinToString("") { it.text }.trim()
 }
 
-/** One work in a margin: its title and its entries, each starting a line of its own. */
+/**
+ * One work in a margin: its title and its entries, each starting a line of its own. [fixedSide] keeps it to one margin;
+ * a [foot] work comes after the others, and goes across the foot of the page when the margins are full, as a Vilna page
+ * sets Gilyon HaShas.
+ */
 @Immutable
-public data class MarginWork(val title: String, val blocks: List<PageBlock>, val fixedSide: MarginSide? = null)
+public data class MarginWork(val title: String, val blocks: List<PageBlock>, val fixedSide: MarginSide? = null, val foot: Boolean = false)
 
 /** Which margin: the inner one (by the binding, beside Rashi) or the outer one (beside Tosafot). */
 public enum class MarginSide { Inner, Outer }
@@ -113,9 +117,12 @@ public data class DafPageContent(
     val innerOnRight: Boolean get() = page.amud.side == AmudSide.A
 }
 
-/** A commentary pack the page can show, by the pack's id: in its column or in a margin ([side], when it has a fixed one). */
+/**
+ * A commentary pack the page can show, by the pack's id: in its column or in a margin ([side], when it has a fixed one;
+ * [foot], the margins' last, across the foot of the page when they are full).
+ */
 @Immutable
-public data class PagePack(val id: String, val title: String, val side: MarginSide? = null)
+public data class PagePack(val id: String, val title: String, val side: MarginSide? = null, val foot: Boolean = false)
 
 /** The id of [book]'s download of the Gemara in the Vilna wording ("Bava Metzia" → "vilna-bava-metzia"). */
 public fun vilnaWordingPack(book: String): String = "vilna-" + book.lowercase().replace(' ', '-').replace("'", "")
@@ -137,8 +144,8 @@ public val MarginPacks: List<PagePack> = listOf(
     PagePack("bavli-rav-nissim-gaon", "רב נסים גאון"),
     PagePack("bavli-rabbeinu-gershom", "רבינו גרשום"),
     PagePack("bavli-tosafot-yeshanim", "תוספות ישנים"),
-    // Under Ein Mishpat, as the Vilna page prints it.
-    PagePack("bavli-gilyon-hashas", "גליון הש״ס", MarginSide.Outer),
+    // The margins' last work: beside the body where a margin has room, else across the foot, as the Vilna page sets it.
+    PagePack("bavli-gilyon-hashas", "גליון הש״ס", foot = true),
 )
 
 
@@ -251,7 +258,7 @@ public class DafPageSource(
             }
             if (blocks.isEmpty()) return@forEach
             val same = marginWorks.indexOfFirst { it.title == pack.title }
-            if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks, pack.side)
+            if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks, pack.side, pack.foot)
         }
 
         val tractate = page.tractate.hebrew

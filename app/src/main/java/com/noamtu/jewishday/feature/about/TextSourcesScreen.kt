@@ -220,5 +220,6 @@ private const val PortalTerms = "https://www.daf-yomi.com/content.aspx?pageid=18
 private val PageViewSources = listOf(
     Source(R.string.about_texts_page_gemara, R.string.about_texts_page_gemara_detail, "CC BY-SA 4.0", BySa),
     Source(R.string.about_texts_page_margins, R.string.about_texts_page_margins_detail, "CC BY-NC", ByNc),
+    Source(R.string.about_texts_page_square_font, R.string.about_texts_page_square_font_detail, "GPL 2.0", "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"),
     Source(R.string.about_texts_page_fonts, R.string.about_texts_page_fonts_detail, "SIL OFL 1.1", "https://openfontlicense.org"),
 )

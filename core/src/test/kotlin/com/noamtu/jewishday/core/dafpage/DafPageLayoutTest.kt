@@ -89,7 +89,10 @@ class DafPageLayoutTest {
             val placedWords = page.runs.filter { it.block >= 0 }.groupBy { it.block to it.baseline }.values.sumOf { line ->
                 line.sortedByDescending { it.x }.zipWithNext().count { (a, b) -> b.x + b.width < a.x - 0.01f } + 1
             }
-            assertEquals("rashi $rashi, tosafot $tosafot", wordsOf(all), placedWords)
+            // The tractate's first word stands alone in its frame, as printed: what comes before it (its reference
+            // letter, מתני׳) is left out.
+            val captionLeftOut = content.gemara.first().runs.joinToString("") { it.text }.split(' ').filter(String::isNotEmpty).indexOf("מאימתי")
+            assertEquals("rashi $rashi, tosafot $tosafot", wordsOf(all) - captionLeftOut, placedWords)
             page.runs.forEach { run ->
                 assertTrue(run.text, run.x >= -0.01f && run.x + run.width <= page.width + 0.01f)
                 assertTrue(run.text, run.baseline in 0f..page.height)
@@ -134,12 +137,14 @@ class DafPageLayoutTest {
     fun theTractatesFirstAmudOpensWithItsWordInATallFrameOverTheGemara() {
         val (content, page) = page("Berakhot", "2a")
         assertTrue(content.gemara.first().opensPerek)
-        // A double frame, the word alone in it, and the Gemara under it.
-        assertEquals(2, page.frames.size)
+        // A double frame (a frame's rules have height; a margin's dividing rule has none), the word alone in it, and
+        // the Gemara under it.
+        val frames = page.frames.filter { it.bottom > it.top }
+        assertEquals(2, frames.size)
         val word = page.runs.single { it.style == RunStyle.TractateOpening }
         assertEquals("מאימתי", word.text)
         assertEquals(0, page.runs.count { it.style == RunStyle.Opening })
-        val frame = page.frames.first()
+        val frame = frames.first()
         val gemara = page.runs.filter { it.block >= 0 && page.blocks[it.block].kind == BlockKind.Gemara && it.style == RunStyle.Gemara }
         assertTrue(gemara.all { it.baseline > frame.bottom })
         // Rashi's first word is large where the amud opens a perek, Tosafot's on every amud.
@@ -155,7 +160,7 @@ class DafPageLayoutTest {
         val hadran = content.gemara.indexOfFirst { it.standalone }
         assertTrue(hadran >= 0)
         assertTrue(content.gemara[hadran + 1].opensPerek)
-        assertEquals(1, page.frames.size)
+        assertEquals(2, page.frames.count { it.bottom > it.top })
         // The perek's first word, with its מתני׳ once, small over it.
         assertEquals(listOf("היה"), page.runs.filter { it.style == RunStyle.Opening }.map { it.text })
         val opening = content.gemara[hadran + 1].plain

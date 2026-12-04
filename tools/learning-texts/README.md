@@ -206,9 +206,11 @@ The links are the ones `commentary.lock.tsv` pins (`sefaria-links`); the Hebrew 
 Vilna page uses ("מיי׳ פ״א מהל׳ קריאת שמע הל׳ ט, סמג עשין יח, טוש״ע או״ח סי׳ רלה סעי׳ א"); nothing is taken from a printed
 or digital page. Hagahot HaBach is not on Sefaria, so the page has none.
 
-The layout is the app's own (`core/.../dafpage/DafPageLayout.kt`), with two OFL fonts (Frank Ruhl Libre for square
-letters, Noto Rashi Hebrew for Rashi script; their licences in `app/src/main/assets/fonts/`). To look at pages on a
-computer, `DafPageScreenshotTest` draws them as PNGs with the same code and fonts:
+The layout is the app's own (`core/.../dafpage/DafPageLayout.kt`). Its fonts are Culmus's and the Mekorot project's,
+cut after the old printed faces: Mekorot-Vilna (regular and bold, GPL 2.0) for the square letters, after the Vilna
+print's own type, and Mekorot (SIL OFL 1.1) for the Rashi script. Each ships as a font file of its own, unchanged, with
+its licence in `app/src/main/assets/fonts/`. They have no ׳ ״ ־, so `printable()` sets ' " - in their place. To
+look at pages on a computer, `DafPageScreenshotTest` draws them as PNGs with the same code and fonts:
 
 ```
 ./gradlew :core:test --tests '*DafPageScreenshotTest' --rerun -PdafPageScreenshots=/some/folder -PdafPagePacks=/unpacked/packs
@@ -220,8 +222,11 @@ The Vilna scans used were the Internet Archive's `Talmud_Bavli_Vilna_images` (Pu
 outside the repository. `-PdafPageWording=/folder` sets the Gemara in the Vilna wording from its downloads unpacked there
 (`vilna-berakhot/Berakhot.tb` …), and `-PdafPageSquareFont=/file.ttf` sets it in another font, to try one.
 
-The proportions in `DafPageSpec` were measured on the scan of Berakhot 2a: the column widths and gaps, the margins, and
-the line pitch of each kind of text. Only those measurements were taken; nothing of the scan is in the app.
+The proportions in `DafPageSpec` were measured on the scans of Berakhot 2a, 39b and 64a and Bava Metzia 59b: the column
+widths and gaps, the margins, the line pitch of each kind of text, the size of the opening frame. Only those
+measurements were taken; nothing of the scans is in the app. The layout follows the print's rules: under the Gemara, the
+commentary with more to come widens over its place; the long margin works fill the outer margin and run on across the
+foot; lines are justified by their spaces, then by widening the letters a little (at most 8%).
 
 ### The Gemara in the Vilna wording
 
@@ -247,9 +252,10 @@ apart from the commentaries, so the reader never lists it. The page uses an amud
 match the reader's text, and sets the reader's text otherwise or without the download. Publishing: upload
 `build/page-texts/*.zip` to the release the manifest's `#base` names (texts-3), with the commentary packs.
 
-A narrower square font was tried against the scans (Noto Serif Hebrew at 62.5-87.5% of its width): it puts more words
-on a line than the print, so it was left out. Frank Ruhl Libre at the measured size breaks as the print does; the Gemara
-is set at its weight 500, as heavy as the print's type.
+Square fonts tried against the scans, side by side: Frank Ruhl Libre, Noto Serif Hebrew (62.5-100% of its width),
+David Libre, Ezra SIL, and Culmus's Frank Ruehl, Hadasim, Keter YG, Shofar and Mekorot-Vilna. For the Rashi script:
+Noto Rashi Hebrew and Mekorot (Regular, Medium, Rashi). Mekorot-Vilna has the Vilna type's shapes and breaks lines as
+the print does; Mekorot Medium is the nearest to the print's Rashi script in shape and colour.
 
 ### Portal HaDaf HaYomi
 

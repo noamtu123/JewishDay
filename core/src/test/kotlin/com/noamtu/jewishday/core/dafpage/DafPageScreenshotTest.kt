@@ -11,8 +11,9 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
-import java.awt.font.TextAttribute
 import java.awt.font.TextLayout
+import java.awt.geom.AffineTransform
+import java.awt.geom.Path2D
 import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
 import java.io.File
@@ -50,19 +51,21 @@ class DafPageScreenshotTest {
         val wording = System.getProperty("dafPageWording")?.let { CommentaryLibrary(DirectoryTextStore(File(it))) }
         val source = DafPageSource(TextLibrary(store), commentary, store, wording)
         val fonts = File(System.getProperty("dafPageFonts"))
-        val squareFile = System.getProperty("dafPageSquareFont")?.let(::File) ?: File(fonts, "frank_ruhl_libre.ttf")
+        val squareFile = System.getProperty("dafPageSquareFont")?.let(::File) ?: File(fonts, "mekorot_vilna.ttf")
         val square = Font.createFont(Font.TRUETYPE_FONT, squareFile)
-        val rashi = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "noto_rashi_hebrew.ttf"))
+        val squareBold = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "mekorot_vilna_bold.ttf"))
+        val rashi = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "mekorot_medium.ttf"))
         val spec = DafPageSpec()
         val frc = FontRenderContext(null, RenderingHints.VALUE_TEXT_ANTIALIAS_ON, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
         val cache = mutableMapOf<RunStyle, Font>()
+        // As the app sets them (DafPageScreen's PagePaints).
         fun font(style: RunStyle): Font = cache.getOrPut(style) {
             val base = when (style) {
                 RunStyle.Comment, RunStyle.Margin -> rashi
-                else -> square
+                RunStyle.Gemara, RunStyle.CommentHead, RunStyle.Marker -> square
+                else -> squareBold
             }
-            val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead, RunStyle.Folio)
-            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else if (style == RunStyle.Gemara || style == RunStyle.Comment) TextAttribute.WEIGHT_MEDIUM else TextAttribute.WEIGHT_REGULAR))
+            base.deriveFont(spec.size(style))
         }
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 
@@ -75,7 +78,7 @@ class DafPageScreenshotTest {
             val page = layOutDafPage(content, spec, measure)
             for (night in listOf(false, true)) {
                 if (night && amud != "2a") continue
-                val scale = 2.4f
+                val scale = 1.6f
                 val image = BufferedImage((page.width * scale).toInt(), (page.height * scale).toInt(), BufferedImage.TYPE_INT_RGB)
                 val g = image.createGraphics()
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
@@ -88,8 +91,9 @@ class DafPageScreenshotTest {
                 g.color = ink
                 g.stroke = BasicStroke(0.8f)
                 page.frames.forEach { g.draw(Rectangle2D.Float(it.left, it.top, it.right - it.left, it.bottom - it.top)) }
+                page.ornament.forEach { g.fill(Path2D.Float().apply { moveTo(it.x - it.rx, it.y); lineTo(it.x, it.y - it.ry); lineTo(it.x + it.rx, it.y); lineTo(it.x, it.y + it.ry); closePath() }) }
                 page.runs.forEach { run ->
-                    g.font = font(run.style)
+                    g.font = if (run.scaleX == 1f) font(run.style) else font(run.style).deriveFont(AffineTransform.getScaleInstance(run.scaleX.toDouble(), 1.0))
                     g.drawString(run.text, run.x, run.baseline)
                 }
                 g.dispose()
