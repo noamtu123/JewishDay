@@ -27,10 +27,19 @@ Each of the last two collections carries its own `NOTICE.txt` with its source an
 
 ## Format
 
-Each book is `<name>.txt` (one segment per line, UTF-8, nikud and teamim kept, `<b>…</b>` the only
-markup) and `<name>.idx` (tab-separated: `S key line [title]` a section starts, `P page line` a Vilna
+Each book is its text (one segment per line, UTF-8, nikud and teamim kept, `<b>…</b>` the only markup) and
+`<name>.idx` (tab-separated: `S key line [title]` a section starts, `P page line` a Vilna
 page starts, `C line` a line continues the segment above it, `N line` a line is a footnote to it). See `build.py` for the details, and
 `core/.../reader/TextIndex.kt` for the reader's side.
+
+The text is stored in blocks (`blocks.py`), so the reader decodes only the part of a book it shows: `<name>.tb` holds
+its lines in blocks of about 64 KB, each written with one byte per Hebrew letter or point and then compressed alone with
+brotli (quality 11, a 64 KB window); `<name>.blk` has a line per block, `first-line line-count offset length`. The
+`.tb` files are stored uncompressed in the APK (`noCompress`), so the app reads a block straight from the asset and
+decodes it with `org.brotli:dec` (pure Java, MIT). Against deflate, which the APK used before, this is 18–20% smaller,
+and a block decodes in about half a millisecond; `blocks.py`'s docstring has the other formats measured (xz, zstd with a
+dictionary, PPMd) and why they lost. The output depends only on the text and on the encoder's version, which the build
+checks (`brotli 1.2.0`). A commentary's blocks are cut only where an address of its `.idx` starts.
 
 The Bavli cycle's tractates without a Bavli of their own are read from the other books: Kinnim and Middot
 from the Mishnah (each Vilna daf's mishnayot are listed in `core/.../reader/ReadingPlans.kt`), and Shekalim
@@ -50,11 +59,20 @@ Each commentary is built as a "pack" of its own (one per commentary per corpus: 
 Yerushalmi, …) from the Sefaria export, pinned in `commentary.lock.tsv` like the base texts, and then put where the app
 gets it:
 
-- **Built in.** The few in `BASICS` (commentary.py: an easy-to-edit list per corpus) go into the app, unzipped, at
-  `app/src/main/assets/commentary/<pack>/`, committed like the base texts.
-- **One download per corpus.** Every other commentary on a corpus goes into that corpus's one download,
-  `build/commentary-packs/commentary-<corpus>.zip` (not committed): `pack.txt` with the corpus, and a folder per
-  commentary. Published as assets of the release `texts-2`.
+- **Built in** (tier `basic`). The few listed in `TIERS` (commentary.py: an easy-to-edit list per corpus) go into the
+  app at `app/src/main/assets/commentary/<pack>/`, committed like the base texts.
+- **The recommended** (tier `pack`). The corpus's main commentaries, also in `TIERS`: the app offers them in one step
+  ("Download the recommended"), each still its own file.
+- **The rest** (tier `extended`). Every other commentary the build takes, each to download alone.
+
+Every commentary that is not built in is one file, `build/commentary-packs/<pack>.zip` (not committed): `pack.txt`
+naming it, and its files, flat. Published as assets of the release `texts-3`; the manifest is the index.
+
+A few works are reshaped as the printed page has them. `MERGES` folds a work Sefaria keeps in two (a licence split, "…,
+more tractates") into one commentary. `SPLITS` cuts Rashi where the Vilna Shas prints another commentary in his place
+(Rashbam on Bava Batra from 29a, Riban on Makkot from 19b, Rabbeinu Gershom at the end of Makkot), each at the printed
+note, so each is shown under its own name; `NOTES` (written to the pack's `notes.tsv`) adds a quiet line where the
+attribution is doubted (Rashi on Nedarim, Nazir, Ta'anit, Mo'ed Katan, Horayot, Me'ilah; on Pesachim from 99b).
 
 ```
 python3 -I tools/learning-texts/commentary.py         # build the commentaries, the built-in ones and the downloads
@@ -62,13 +80,13 @@ python3 -I tools/learning-texts/commentary.py lock    # re-pin to the current fi
 python3 -I tools/learning-texts/commentary.py lock ID… # re-pin just those packs (a new one, say), then build
 ```
 
-Each commentary's folder holds, per base book, `<book>.txt` (one comment per line, the dibbur hamatchil bold) and
-`<book>.idx` (`address first count`: the base segment, numbered as the reader numbers it, and its comments' lines),
+Each commentary holds, per base book, its comments in blocks (`<book>.tb` and `<book>.blk`, one comment per line, the
+dibbur hamatchil bold) and `<book>.idx` (`address first count`: the base segment, numbered as the reader numbers it, and its comments' lines),
 and `NOTICE.txt`: its name, who it is by, the edition, and its licence. The build is deterministic (fixed timestamps,
 sorted entries), so a rebuild from the same lock gives byte-identical zips. It writes, and these are committed:
 
-- `app/src/main/assets/commentary-packs.tsv`: the manifest the app reads: a `P` row for each download (its file, size,
-  SHA-256) and a `W` row for each commentary (its names, licence, credit, and `builtin` or the download it is in).
+- `app/src/main/assets/commentary-packs.tsv`: the manifest the app reads, a row per commentary: its id, corpus, names,
+  licence, tier, file, size and SHA-256 (empty when built in), books, credit and kind.
 - `tools/learning-texts/commentary-alignment.md`: how many of each commentary's comments land on a segment of the
   bundled base text, the volumes left out for their licence field, and the first misses.
 
@@ -88,23 +106,23 @@ list of places, never in a line's sheet.
 
 ### Publishing (the owner runs this; nothing is uploaded by the build)
 
-The manifest points at the GitHub release `texts-1`. After building, from the repository root:
+The manifest points at the GitHub release `texts-3`. After building, from the repository root:
 
 ```
-gh release create texts-1 build/commentary-packs/*.zip --repo noamtu123/JewishDay \
-  --title "Learning texts 1" --notes "Commentary packs for the in-app reader (see tools/learning-texts/README.md)." \
+gh release create texts-3 build/commentary-packs/*.zip --repo noamtu123/JewishDay \
+  --title "Learning texts 3" --notes "Commentary packs for the in-app reader (see tools/learning-texts/README.md)." \
   --latest=false
 ```
 
 The release has no APK, so the app's update check ignores it, and `--latest=false` keeps GitHub's "Latest" badge on
-the app's own release. A changed pack set is published as a new tag (`texts-2`, …): change `RELEASE_TAG` in
+the app's own release. A changed pack set is published as a new tag (`texts-4`, …): change `RELEASE_TAG` in
 `commentary.py`, rebuild, commit the manifest, and create that release; old releases stay for older app versions.
 
 ### Testing before publishing
 
 In the hidden developer tools (tap the version in About seven times), "Commentary packs" offers:
 
-- **Install a pack from a file**: pick a zip from `build/commentary-packs/` copied to the phone. It is installed only
+- **Install a pack from a file**: pick a commentary's zip from `build/commentary-packs/` copied to the phone. It is installed only
   if its SHA-256 is the manifest's, exactly as a download would be.
 - **Download from**: an https folder URL to fetch the packs from instead of the release, e.g. a draft or test release
   of your own (`https://github.com/<you>/<repo>/releases/download/<tag>/`). Android refuses plain http, so for files on
@@ -160,5 +178,5 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
 - **Torah.** The reader has no Torah yet. A commentary's Torah books are placed on the Torah's own text and kept in
   its pack (`Genesis.txt`, …), ready for when it does. A work only on the Torah is built into
   `build/commentary-packs/torah-only/` and left out of the manifest until then; the report marks those packs.
-- **Publishing.** Upload the zips in `build/commentary-packs/` itself (each one the manifest names), never
-  `torah-only/`.
+- **Publishing.** Upload the zips in `build/commentary-packs/` itself (each one the manifest names, a file per
+  commentary not built in), never `torah-only/`.

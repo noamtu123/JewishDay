@@ -15,7 +15,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.io.IOException
+import java.nio.ByteBuffer
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +27,24 @@ import javax.inject.Singleton
 class AssetTextStore @Inject constructor(@ApplicationContext private val context: Context) : TextStore {
     override fun read(path: String): String? = try {
         context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } catch (_: FileNotFoundException) {
+        null
+    }
+
+    // A book's blocks are stored uncompressed in the APK (noCompress), so one block is read where it lies.
+    override fun bytes(path: String, offset: Long, length: Int): ByteArray? = try {
+        context.assets.openFd(path).use { file ->
+            FileInputStream(file.fileDescriptor).channel.use { channel ->
+                val buffer = ByteBuffer.allocate(length)
+                var at = file.startOffset + offset
+                while (buffer.hasRemaining()) {
+                    val read = channel.read(buffer, at)
+                    if (read < 0) throw IOException("$path ends before ${offset + length}")
+                    at += read
+                }
+                buffer.array()
+            }
+        }
     } catch (_: FileNotFoundException) {
         null
     }

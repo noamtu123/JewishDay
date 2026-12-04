@@ -18,6 +18,7 @@ in a book with a single unnamed section), the way Sefaria numbers it, so comment
 Lines are 0-based. An empty line is a segment the edition leaves empty, kept so the numbering holds.
 """
 
+import concurrent.futures
 import html
 import json
 import os
@@ -27,6 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import blocks  # noqa: E402
 import sources  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -661,6 +663,10 @@ def build():
     for collection, notice in NOTICES.items():
         with open(os.path.join(OUT, collection, "NOTICE.txt"), "w", encoding="utf-8", newline="\n") as out:
             out.write(notice)
+    # Each book as brotli blocks (blocks.py), so the reader decodes only what it shows.
+    blocks.check_encoder()
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        blocks.convert(OUT, pool, commentary=False)
 
 
 if __name__ == "__main__":

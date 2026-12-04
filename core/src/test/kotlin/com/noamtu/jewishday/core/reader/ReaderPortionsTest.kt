@@ -26,9 +26,8 @@ import org.junit.Test
  * opens the right stretch of the bundled texts: not empty, starting and ending where the schedule says.
  */
 class ReaderPortionsTest {
-    private val library = TextLibrary { path ->
-        File(System.getProperty("learningTexts"), path).takeIf(File::exists)?.readText()
-    }
+    private val assets = File(System.getProperty("learningTexts"))
+    private val library = TextLibrary(DirectoryTextStore(assets))
 
     private val start = LocalDate.of(2026, 1, 1)
     private val end = LocalDate.of(2028, 12, 31)
@@ -342,12 +341,38 @@ class ReaderPortionsTest {
                 track to days(start, end).filter { readingPlan(track, it) != null }.maxBy { date -> portion(track, date).segments().sumOf { it.text.length } }
             }
         for ((track, date) in heaviest) {
-            val cold = TextLibrary { path -> File(System.getProperty("learningTexts"), path).takeIf(File::exists)?.readText() }
+            val cold = TextLibrary(DirectoryTextStore(assets))
             val began = System.nanoTime()
             val portion = cold.portion(readingPlan(track, date)!!)!!
             val millis = (System.nanoTime() - began) / 1_000_000
             println("$track $date: ${portion.segments().sumOf { it.text.length }} characters in $millis ms")
             assertTrue("$track took $millis ms", millis < 2_000)
+        }
+    }
+
+    @Test
+    fun aDafOpensFromItsBlocksAsQuicklyAsFromPlainText() {
+        // The same tractate, read cold from its brotli blocks and from the same lines written out plainly.
+        val book = TextBook(TextCollection.Bavli, "Shabbat")
+        val plain = kotlin.io.path.createTempDirectory("plain").toFile()
+        try {
+            val folder = File(plain, "texts/bavli").apply { mkdirs() }
+            File(folder, "Shabbat.txt").writeText(TextLibrary(DirectoryTextStore(assets)).book(book)!!.lines.joinToString("\n", postfix = "\n"))
+            File(assets, book.indexPath).copyTo(File(plain, book.indexPath))
+            val plan = ReadingPlan(OfflineLearningTrack.DafYomiBavli, start, listOf(ReadingPart(book, TextSpan.Daf(80))))
+            fun coldMillis(store: TextStore): Double {
+                repeat(5) { TextLibrary(store).portion(plan) } // warm the JIT
+                val runs = 20
+                val began = System.nanoTime()
+                repeat(runs) { TextLibrary(store).portion(plan)!! }
+                return (System.nanoTime() - began) / 1e6 / runs
+            }
+            val blocks = coldMillis(DirectoryTextStore(assets))
+            val text = coldMillis(DirectoryTextStore(plain))
+            println("Shabbat 80, opened cold: %.2f ms from blocks, %.2f ms from plain text".format(blocks, text))
+            assertTrue("Blocks took $blocks ms, plain text $text ms", blocks < text * 2 + 5)
+        } finally {
+            plain.deleteRecursively()
         }
     }
 

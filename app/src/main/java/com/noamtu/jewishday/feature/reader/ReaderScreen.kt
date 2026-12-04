@@ -4,6 +4,7 @@ package com.noamtu.jewishday.feature.reader
 
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -27,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
@@ -37,11 +40,14 @@ import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,6 +119,8 @@ import com.noamtu.jewishday.i18n.title
 import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.ui.components.readableWidth
 import com.noamtu.jewishday.ui.theme.glassBorder
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -123,6 +131,12 @@ private val BaseTextSize = 21.sp
 
 // One press of the smaller or larger button.
 private const val TextScaleStep = 0.1f
+
+// Room for the Tanakh's teamim, in ems, over the chosen spacing.
+private const val TanakhLeading = 0.15f
+
+// Two sizes closer than this are one.
+private const val ScaleTolerance = 0.001f
 
 // A comfortable measure for Hebrew: about 60 characters at the base size, wherever the screen is wider.
 private val ReadingMeasure = 640.dp
@@ -140,6 +154,7 @@ private val ReaderFont = FontFamily(
 fun ReaderScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLearningTexts: () -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -173,7 +188,7 @@ fun ReaderScreen(
                 onToggleSizeControl = { sizeControlShown = !sizeControlShown },
             )
             if (sizeControlShown) {
-                TextSizeControl(
+                ReadingControls(
                     scale = state.textScale,
                     spacing = state.lineSpacing,
                     onScale = viewModel::setTextScale,
@@ -225,8 +240,9 @@ fun ReaderScreen(
             commentGap = state.lineSpacing.paragraphGap,
             showPoints = state.showPoints,
             onDismiss = viewModel::closeCommentary,
-            onDownload = viewModel::downloadPack,
-            onCancel = viewModel::cancelPack,
+            onDownloadPack = viewModel::downloadPack,
+            onCancelPack = viewModel::cancelPack,
+            onChoose = onOpenLearningTexts,
         )
     }
 }
@@ -236,10 +252,10 @@ private const val CommentaryScale = 0.85f
 
 /** The reader's Hebrew body text at [scale]. */
 @Composable
-internal fun readerBodyStyle(scale: Float, spacing: LineSpacing): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+internal fun readerBodyStyle(scale: Float, spacing: LineSpacing, leading: Float = 0f): TextStyle = MaterialTheme.typography.bodyLarge.copy(
     fontFamily = ReaderFont,
     fontSize = BaseTextSize * scale,
-    lineHeight = spacing.lineHeight.em,
+    lineHeight = (spacing.lineHeight + leading).em,
     textDirection = TextDirection.Rtl,
     // Read aloud as Hebrew, whatever language the app is in.
     localeList = LocaleList("he"),
@@ -341,74 +357,85 @@ private fun ReaderTopBar(
     }
 }
 
+/**
+ * The reader's one place for how the text looks, under its title with the text still in view, so each change shows
+ * at once: its size on a slider between a small and a large letter (the same steps as pinching the text), and the
+ * space between lines as three pictures of lines, close, usual and wide. The pattern of Kindle's and Apple Books' Aa
+ * panel: a picture says spacing better than a word, and a slider is one gesture where buttons are many taps.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TextSizeControl(
+private fun ReadingControls(
     scale: Float,
     spacing: LineSpacing,
     onScale: (Float) -> Unit,
     onDone: () -> Unit,
     onSpacing: (LineSpacing) -> Unit,
 ) {
-    fun step(by: Float) {
-        onScale(scale + by)
-        onDone()
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        val smaller = stringResource(R.string.reader_text_smaller)
-        val larger = stringResource(R.string.reader_text_larger)
-        IconButton(
-            onClick = { step(-TextScaleStep) },
-            enabled = scale > MinTextScale,
-            modifier = Modifier.semantics { contentDescription = smaller },
-        ) {
-            Text(text = "א", fontSize = 15.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurface)
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        val sizeLabel = stringResource(R.string.reader_text_size)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "א", fontSize = 15.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The slider and a pinch both change the size: each follows the other.
+            val sliderState = remember {
+                SliderState(scale, ((MaxTextScale - MinTextScale) / TextScaleStep).roundToInt() - 1, MinTextScale..MaxTextScale)
+            }
+            LaunchedEffect(scale) { if (abs(sliderState.value - scale) > ScaleTolerance) sliderState.value = scale }
+            Slider(
+                state = sliderState,
+                onValueChange = { value ->
+                    sliderState.value = value
+                    onScale((value / TextScaleStep).roundToInt() * TextScaleStep)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+                    .semantics { contentDescription = sizeLabel },
+                onValueChangeFinished = onDone,
+            )
+            Text(text = "א", fontSize = 26.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(32.dp))
-        IconButton(
-            onClick = { step(TextScaleStep) },
-            enabled = scale < MaxTextScale,
-            modifier = Modifier.semantics { contentDescription = larger },
+        val spacingLabel = stringResource(R.string.reader_line_spacing)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .semantics { contentDescription = spacingLabel },
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Text(text = "א", fontSize = 26.sp, fontFamily = ReaderFont, color = MaterialTheme.colorScheme.onSurface)
-        }
-        Spacer(Modifier.width(32.dp))
-        LineSpacingButton(spacing = spacing, onSpacing = onSpacing)
-    }
-}
-
-/** Line spacing, one tap to the next of compact, normal and airy: three lines drawn as far apart as it is. */
-@Composable
-private fun LineSpacingButton(spacing: LineSpacing, onSpacing: (LineSpacing) -> Unit) {
-    val label = stringResource(R.string.reader_line_spacing)
-    val state = stringResource(
-        when (spacing) {
-            LineSpacing.Compact -> R.string.reader_line_spacing_compact
-            LineSpacing.Normal -> R.string.reader_line_spacing_normal
-            LineSpacing.Airy -> R.string.reader_line_spacing_airy
-        },
-    )
-    val color = MaterialTheme.colorScheme.onSurface
-    IconButton(
-        onClick = { onSpacing(LineSpacing.entries[(spacing.ordinal + 1) % LineSpacing.entries.size]) },
-        modifier = Modifier.semantics {
-            contentDescription = label
-            stateDescription = state
-        },
-    ) {
-        Canvas(modifier = Modifier.size(22.dp)) {
-            val gap = size.height * (0.16f + 0.1f * spacing.ordinal)
-            val middle = size.height / 2
-            for (line in -1..1) {
-                val y = middle + line * gap
-                drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+            LineSpacing.entries.forEach { option ->
+                val name = stringResource(option.label)
+                val selected = option == spacing
+                val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 10.dp)
+                        .size(48.dp)
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onSpacing(option) })
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(24.dp)) {
+                        val gap = size.height * (0.14f + 0.11f * option.ordinal)
+                        for (line in -1..1) {
+                            val y = size.height / 2 + line * gap
+                            drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = (if (selected) 2.5f else 1.5f).dp.toPx())
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+/** The spoken name of each spacing, for TalkBack. */
+@get:StringRes
+private val LineSpacing.label: Int
+    get() = when (this) {
+        LineSpacing.Compact -> R.string.reader_line_spacing_compact
+        LineSpacing.Normal -> R.string.reader_line_spacing_normal
+        LineSpacing.Airy -> R.string.reader_line_spacing_airy
+    }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -433,7 +460,10 @@ private fun ReaderText(
     val shareLabel = stringResource(R.string.reader_share)
     val reference = "${state.title.resolve()} · ${state.reading.resolve()}"
     val selection = rememberSelectionState()
-    val bodyStyle = readerBodyStyle(state.textScale, state.lineSpacing)
+    // The same steps everywhere; the Tanakh, with its teamim above and below the letters, takes a little more room
+    // between lines (its verses, short as they are, keep close: see the segments' padding).
+    val tanakh = portion.blocks.firstNotNullOfOrNull { (it as? ReaderBlock.Segment)?.book?.collection } == TextCollection.Tanakh
+    val bodyStyle = readerBodyStyle(state.textScale, state.lineSpacing, leading = if (tanakh) TanakhLeading else 0f)
     val noteStyle = bodyStyle.copy(fontSize = bodyStyle.fontSize * 0.85f, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // The text is Hebrew whatever language the app is in, so it is laid out right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

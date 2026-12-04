@@ -13,6 +13,8 @@ size and SHA-256; the packs themselves are published as release assets, never co
 """
 
 import collections
+import shutil
+import concurrent.futures
 import difflib
 import hashlib
 import io
@@ -26,6 +28,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import biur  # noqa: E402
+import blocks  # noqa: E402
 import build  # noqa: E402
 import placement  # noqa: E402
 import sources  # noqa: E402
@@ -36,20 +39,161 @@ LOCK = os.path.join(HERE, "commentary.lock.tsv")
 OUT = os.path.join(build.ROOT, "build", "commentary-packs")
 MANIFEST = os.path.join(build.ROOT, "app", "src", "main", "assets", "commentary-packs.tsv")
 ALIGNMENT = os.path.join(HERE, "commentary-alignment.md")
-RELEASE_TAG = "texts-2"
+RELEASE_TAG = "texts-3"
 # Where the commentaries built into the app go (one folder per work, unzipped), committed like the base texts.
 BUILT_IN = os.path.join(build.ROOT, "app", "src", "main", "assets", "commentary")
 
-# The commentaries built into the app, per corpus: the few nearly everyone learns with. Every other commentary is in
-# its corpus's one download. Provisional: edit this list to change what is built in.
-BASICS = {
-    "bavli": ["bavli-rashi", "bavli-tosafot"],
-    "yerushalmi": ["yerushalmi-penei-moshe"],
-    "mishnah": ["mishnah-bartenura"],
-    "rambam": ["rambam-kessef-mishneh", "rambam-maggid-mishneh"],
-    "tanakh": ["tanakh-rashi", "tanakh-metzudat-david"],
+# Each corpus's commentaries in three tiers: basic (built into the app: the few nearly everyone learns with, and on the
+# Bavli the commentaries the Vilna Shas prints where Rashi did not write, see SPLITS and NOTES), pack (downloaded
+# together in one step, or one by one), and extended (every other one, one by one). Provisional: edit these lists to
+# change the tiers; a work not named is extended.
+# The Mishnah's modern, easy explanation, built in beside Bartenura. Hebrew Wikisource's ביאור for now (all 63
+# tractates, 97% of the mishnayot, plain modern Hebrew; CC BY-SA). If Kehati's or Steinsaltz's commentary may be used,
+# its pack id goes here instead.
+MISHNAH_EXPLANATION = "mishnah-wikisource-biur"
+
+TIERS = {
+    "bavli": {
+        # Rashi, and where the Vilna Shas prints another in his place, that one, under its own name (SPLITS, NOTES).
+        "basic": ["bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-rashbam", "bavli-riban", "bavli-rabbeinu-gershom",
+                  "bavli-mefaresh-tamid"],
+        "pack": ["bavli-rashba", "bavli-ritva", "bavli-chiddushei-ramban", "bavli-chidushei-halachot", "bavli-chidushei-agadot",
+                 "bavli-maharam", "bavli-maharam-schiff", "bavli-rashash", "bavli-penei-yehoshua", "bavli-rabbeinu-chananel",
+                 "bavli-ran", "bavli-meiri", "bavli-tosafot-rid", "bavli-chokhmat-shlomo", "bavli-rav-nissim-gaon",
+                 "bavli-gilyon-hashas"],
+    },
+    "yerushalmi": {
+        "basic": ["yerushalmi-penei-moshe"],
+        "pack": ["yerushalmi-korban-haedah", "yerushalmi-sheyarei-korban", "yerushalmi-mareh-hapanim", "yerushalmi-chiddushei-ridbaz",
+                 "yerushalmi-beur-hagra"],
+    },
+    "mishnah": {
+        "basic": ["mishnah-bartenura", MISHNAH_EXPLANATION],
+        "pack": ["mishnah-tosafot-yom-tov", "mishnah-ikar-tosafot-yom-tov", "mishnah-yachin", "mishnah-boaz", "mishnah-rambam",
+                 "mishnah-rash-mishantz", "mishnah-melekhet-shelomoh", "mishnah-tosafot-rabbi-akiva-eiger", "mishnah-rabbeinu-yonah",
+                 "mishnah-midrash-shmuel-on-avot"],
+    },
+    "rambam": {
+        # The commentaries printed on the page around the Rambam in the usual editions (he.wikipedia.org, "נושאי כליו
+        # של הרמב"ם"), but for Hagahot Maimoniyot, which Sefaria does not have.
+        "basic": ["rambam-raavad", "rambam-maggid-mishneh", "rambam-kessef-mishneh", "rambam-lechem-mishneh", "rambam-migdal-oz",
+                  "rambam-mishneh-lamelech"],
+        "pack": ["rambam-ohr-sameach", "rambam-kiryat-sefer", "rambam-commentary-of-mahari-kurkus-and-radbaz",
+                 "rambam-steinsaltz-introductions"],
+    },
+    "tanakh": {
+        "basic": ["tanakh-rashi", "tanakh-metzudat-david", "tanakh-metzudat-zion"],
+        "pack": ["tanakh-ibn-ezra", "tanakh-radak", "tanakh-ramban", "tanakh-sforno", "tanakh-ralbag", "tanakh-malbim",
+                 "tanakh-malbim-beur-hamilot", "tanakh-targum-jonathan"],
+    },
 }
-# The download of each corpus: every other commentary on it, each in a folder of its own.
+# Works split by licence that the reader shows as one commentary: the part -> the work it adds books to.
+MERGES = {
+    "mishnah-mishnat-eretz-yisrael-avot": "mishnah-mishnat-eretz-yisrael",
+    "mishnah-mishnat-eretz-yisrael-more": "mishnah-mishnat-eretz-yisrael",
+    **{work_id + "-more": work_id for work_id in (
+        "bavli-chidushei-agadot", "bavli-meiri", "bavli-rabbeinu-chananel", "bavli-reshimot-shiurim", "bavli-ritva",
+        "mishnah-petach-einayim", "mishnah-raavad", "rambam-ben-aryeh", "rambam-melekhet-shelomoh", "rambam-yad-eitan",
+        "rambam-yekar-tiferet", "tanakh-alshich", "tanakh-immanuel-of-rome", "tanakh-malbim", "tanakh-malbim-beur-hamilot",
+        "tanakh-radak", "tanakh-ramban")},
+}
+MORE_BOOKS = {"bavli": "some tractates", "yerushalmi": "some tractates", "mishnah": "some tractates",
+              "rambam": "some books", "tanakh": "some books"}
+
+# Where the Vilna Shas prints another commentary in Rashi's column, marked by a note it prints in the text, the
+# comments after that note are filed as that commentary, under its own name: (pack, book) -> [(the note's words, the
+# pack its comments after the note go to)]. Makkot 19b: "לא פירש יותר. מכאן ואילך לשון תלמידו ר' יהודה בר' נתן"; Riban's
+# runs to the end of 24a, where the next note hands over to Rabbeinu Gershom, a commentary of its own.
+# Sources: the notes themselves, in Sefaria's Vilna text; he.wikipedia.org, "יהודה בן נתן".
+SPLITS = {("bavli-rashi", "Makkot"): [("לשון תלמידו ר' יהודה בר' נתן", "bavli-riban")]}
+SPLIT_PACKS = {
+    "bavli-riban": {
+        "nameEn": "Riban", "nameHe": "ריב״ן", "licence": "Public domain", "licenceUrl": "", "nonCommercial": False,
+        "credit": "R. Yehuda ben Natan, Rashi's son-in-law and student, who went on with Rashi's commentary on Makkot "
+                  "from 19b, as the Vilna edition prints it (Romm, 1880-86). Via Sefaria.",
+        "creditHe": "ר׳ יהודה בן נתן, חתנו ותלמידו של רש״י, שהשלים את פירושו למכות מדף יט ע״ב, כפי שנדפס בדפוס וילנא "
+                    "(ראם, תר״מ–תרמ״ו). דרך ספריא.",
+    },
+}
+
+# One short neutral line, shown above a commentary's comments, where the name printed over it is not sure:
+# (pack, book) -> (from address, or "" for the whole book; English; Hebrew). Sources: he.wikipedia.org, "פירוש רש"י
+# לתלמוד" ("מוסכם על כולם שהפירושים למסכת נדרים ונזיר אינם לרש"י"; Taanit, Horayot and Me'ilah among the disputed
+# ones; "ויש המפקפקים בייחוס הפירוש לרש"י" for Arvei Pesachim), and "מסכת מועד קטן".
+NOT_RASHI = ("Printed as Rashi's; scholars agree it is not his.", "נדפס בשם רש״י, אך לדעת החוקרים אינו שלו.")
+DISPUTED = ("Printed as Rashi's; whether it is his is disputed.", "נדפס בשם רש״י, וייחוסו אליו שנוי במחלוקת.")
+NOTES = {
+    ("bavli-rashi", "Nedarim"): ("",) + NOT_RASHI,
+    ("bavli-rashi", "Nazir"): ("",) + NOT_RASHI,
+    ("bavli-rashi", "Taanit"): ("",) + DISPUTED,
+    ("bavli-rashi", "Moed_Katan"): ("",) + DISPUTED,
+    ("bavli-rashi", "Horayot"): ("",) + DISPUTED,
+    ("bavli-rashi", "Meilah"): ("",) + DISPUTED,
+    ("bavli-rashi", "Pesachim"): ("99b", "In this chapter, whether it is Rashi's is disputed; Rashbam is printed beside it.",
+                                   "בפרק זה ייחוסו לרש״י שנוי במחלוקת; לצדו נדפס פירוש רשב״ם."),
+}
+
+
+def book_entries(files, book):
+    """A book's comments in a work's files, in order: (address, comment) for each."""
+    lines = files[f"{book}.txt"].decode().rstrip("\n").split("\n")
+    entries = []
+    for row in files[f"{book}.idx"].decode().splitlines():
+        address, first, count = row.split("\t")
+        entries += [(address, lines[i]) for i in range(int(first), int(first) + int(count))]
+    return entries
+
+
+def write_book(files, book, rows):
+    """Writes a book's comments, (address, comment) in order, as its .txt and .idx in a work's files."""
+    text, order = [], []
+    for address, comment in rows:
+        if not order or order[-1][0] != address:
+            order.append([address, len(text), 0])
+        order[-1][2] += 1
+        text.append(comment)
+    files[f"{book}.txt"] = ("\n".join(text) + "\n").encode()
+    files[f"{book}.idx"] = ("\n".join(f"{a}\t{f}\t{c}" for a, f, c in order) + "\n").encode()
+
+
+def address_key(address):
+    """Sorts addresses as the text runs: "intro" first, then each part by its number and amud ("2a:3" < "2b:1" < "10a")."""
+    if address == "intro":
+        return ()
+    return tuple((int(digits), rest) for digits, rest in re.findall(r"(\d+)([a-z]*)", address))
+
+
+def split_works(manifest):
+    """Moves the comments after each SPLITS note into the pack that wrote them, as the edition prints it."""
+    for (pack_id, book), cuts in SPLITS.items():
+        files = WORK_FILES[pack_id]
+        entries = book_entries(files, book)
+        target, kept, moved = None, [], {}
+        for address, comment in entries:
+            (moved.setdefault(target, []) if target else kept).append((address, comment))
+            for marker, into in cuts:
+                if marker in comment:
+                    target = into
+        if not moved:
+            raise SystemExit(f"SPLITS: no note in {pack_id}/{book}")
+
+        def write(into, rows):
+            write_book(into, book, rows)
+        write(files, kept)
+        for into, rows in moved.items():
+            WORK_FILES[into] = {"pack.txt": f"{into}\n".encode()}
+            write(WORK_FILES[into], rows)
+            position = next(i for i, work in enumerate(manifest) if work["id"] == pack_id)
+            manifest.insert(position + 1, dict(SPLIT_PACKS[into], id=into, corpus=manifest[position]["corpus"], books=1,
+                                               kind="commentary"))
+            print(f"{into}: {len(rows)} comments from {pack_id} {book}")
+
+
+def notes_file(pack_id):
+    """A pack's notes.tsv (book, from, English, Hebrew), or None."""
+    rows = [(book, *note) for (pack, book), note in sorted(NOTES.items()) if pack == pack_id]
+    return ("".join("\t".join(row) + "\n" for row in rows)).encode() if rows else None
+# The corpora, in the order the app lists them.
 CORPUS_NAMES = {"bavli": "Bavli", "yerushalmi": "Yerushalmi", "mishnah": "Mishnah", "rambam": "Mishneh Torah", "tanakh": "Tanakh"}
 BASE_URL = f"https://github.com/noamtu123/JewishDay/releases/download/{RELEASE_TAG}/"
 
@@ -323,8 +467,7 @@ def base_books(corpus):
         if not file.endswith(".idx"):
             continue
         name = file[:-4]
-        with open(os.path.join(directory, name + ".txt"), encoding="utf-8") as text:
-            count = sum(1 for _ in text)
+        count = len(blocks.read_text(os.path.join(directory, name)).removesuffix("\n").split("\n"))
         sections, continues = {}, set()
         with open(os.path.join(directory, file), encoding="utf-8") as index:
             for entry in index:
@@ -456,8 +599,7 @@ def biur_versions(pack_id, pages, files):
 def base_letters(corpus, name):
     """{(chapter, segment): its letters} of a bundled book, to tell which segment a text is."""
     directory = os.path.join(build.OUT, corpus)
-    with open(os.path.join(directory, name + ".txt"), encoding="utf-8") as text:
-        lines = text.read().split("\n")
+    lines = blocks.read_text(os.path.join(directory, name)).split("\n")
     sections, continues = {}, set()
     with open(os.path.join(directory, name + ".idx"), encoding="utf-8") as index:
         for entry in index:
@@ -531,9 +673,11 @@ def deterministic_zip(files):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name in sorted(files):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            # A book's blocks are compressed already: stored as they are.
+            method = zipfile.ZIP_STORED if name.endswith(".tb") else zipfile.ZIP_DEFLATED
+            info.compress_type = method
             info.external_attr = 0o644 << 16
-            archive.writestr(info, files[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            archive.writestr(info, files[name], compress_type=method, compresslevel=9 if method == zipfile.ZIP_DEFLATED else None)
     return buffer.getvalue()
 
 
@@ -542,10 +686,60 @@ revision_urls = {}
 WORK_FILES = {}
 
 
+def blocked_files(files):
+    """A work's files with each book's <name>.txt as brotli blocks (<name>.tb, <name>.blk; see blocks.py)."""
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        for name, content in files.items():
+            if name.endswith(".txt") and name[:-4] + ".idx" in files:
+                packed, table = blocks.blocked(content, blocks.index_breaks(files[name[:-4] + ".idx"]), pool)
+                out[name[:-4] + ".tb"] = packed
+                out[name[:-4] + ".blk"] = table
+            else:
+                out[name] = content
+    return out
+
+
+def merge_works(manifest):
+    """
+    Folds each MERGES work into the one it adds books to: one commentary to the reader, whatever licences its books
+    come under. Its NOTICE names both credits and licences; the commentary is non-commercial if any of its books is.
+    """
+    for part_id, into_id in MERGES.items():
+        part = next((work for work in manifest if work["id"] == part_id), None)
+        into = next((work for work in manifest if work["id"] == into_id), None)
+        if part is None or into is None:
+            continue
+        shared = {name[:-4] for name in WORK_FILES[part_id] if name.endswith(".idx")} & {
+            name[:-4] for name in WORK_FILES[into_id] if name.endswith(".idx")}
+        for book in sorted(shared):
+            # A book both versions have: the main version's comments, and the other's only where it has none (verses
+            # or segments it leaves out), joined in the text's order.
+            ours, theirs = book_entries(WORK_FILES[into_id], book), book_entries(WORK_FILES[part_id], book)
+            covered = {address for address, _ in ours}
+            added = [entry for entry in theirs if entry[0] not in covered]
+            write_book(WORK_FILES[into_id], book, sorted(ours + added, key=lambda entry: address_key(entry[0])))
+            print(f"{part_id}: {book}: {len(ours)} comments of {into_id} kept, {len(added)} of its {len(theirs)} added "
+                  f"where {into_id} has none")
+        WORK_FILES[into_id].update({name: content for name, content in WORK_FILES[part_id].items()
+                                    if name != "pack.txt" and name.rsplit(".", 1)[0] not in shared})
+        into.setdefault("parts", []).append(part)
+        into["books"] += part["books"] - len(shared)
+        into["nonCommercial"] = into["nonCommercial"] or part["nonCommercial"]
+        if part["licence"] != into["licence"]:
+            into["licence"] = f"{into['licence']}; {MORE_BOOKS[into['corpus']]}: {part['licence']}"
+            into["licenceUrl"] = into["licenceUrl"] or part["licenceUrl"]
+        manifest.remove(part)
+        print(f"{part_id}: merged into {into_id}")
+
+
 def notice(work):
-    """A work's NOTICE.txt: who it is by, the edition, and the licence it is under."""
-    lines = [f"{work['nameEn']} / {work['nameHe']}", work["credit"], work["creditHe"],
-             f"Licence: {work['licence']}" + (f" ({work['licenceUrl']})" if work["licenceUrl"] else "")]
+    """A work's NOTICE.txt: who it is by, the edition, and the licence it is under (for each part merged into it)."""
+    parts = [work] + work.get("parts", [])
+    lines = [f"{work['nameEn']} / {work['nameHe']}"]
+    for part in parts:
+        lines += [part["credit"], part["creditHe"],
+                  f"Licence: {part['licence']}" + (f" ({part['licenceUrl']})" if part["licenceUrl"] else "")]
     if work["nonCommercial"]:
         lines.append("For non-commercial use only.")
     return ("\n".join(lines) + "\n").encode()
@@ -553,64 +747,53 @@ def notice(work):
 
 def assemble(manifest):
     """
-    Puts each work where the app gets it: a basic one (BASICS) into the app's assets, every other one into its corpus's
-    download, a zip of a folder per work (its .txt, .idx and NOTICE.txt); and writes the manifest of both.
+    Puts each work where the app gets it, by its tier (TIERS): a basic one into the app's assets, a folder of its books
+    as brotli blocks; every other one into a zip of its own (the same files), to download alone or with its corpus's
+    pack; and writes the manifest of them all.
     """
-    basics = {work_id for ids in BASICS.values() for work_id in ids}
-    unknown = basics - {work["id"] for work in manifest}
-    if unknown:
-        raise SystemExit(f"BASICS names works that are not built: {', '.join(sorted(unknown))}")
+    split_works(manifest)
+    merge_works(manifest)
+    built = {work["id"] for work in manifest}
+    for corpus, tiers in TIERS.items():
+        for tier in ("basic", "pack"):
+            missing = set(tiers[tier]) - built
+            if missing:
+                raise SystemExit(f"TIERS {corpus} {tier} names works that are not built: {', '.join(sorted(missing))}")
+    tier_of = {work_id: tier for tiers in TIERS.values() for tier in ("basic", "pack") for work_id in tiers[tier]}
     if os.path.isdir(BUILT_IN):
-        for entry in os.listdir(BUILT_IN):
-            path = os.path.join(BUILT_IN, entry)
-            if os.path.isdir(path):
-                for name in os.listdir(path):
-                    os.remove(os.path.join(path, name))
-                os.rmdir(path)
+        shutil.rmtree(BUILT_IN)
     for stale in os.listdir(OUT):
         if stale.endswith(".zip"):
             os.remove(os.path.join(OUT, stale))
-    bundles = []
+    for work in manifest:
+        files = blocked_files(dict(WORK_FILES[work["id"]], **{"NOTICE.txt": notice(work)}))
+        if notes_file(work["id"]):
+            files["notes.tsv"] = notes_file(work["id"])
+        work["tier"] = tier_of.get(work["id"], "extended")
+        if work["tier"] == "basic":
+            os.makedirs(os.path.join(BUILT_IN, work["id"]), exist_ok=True)
+            for name, content in files.items():
+                with open(os.path.join(BUILT_IN, work["id"], name), "wb") as out:
+                    out.write(content)
+            work.update(file="", bytes=sum(len(content) for content in files.values()), sha256="")
+        else:
+            archive = deterministic_zip(files)
+            work.update(file=f"{work['id']}.zip", bytes=len(archive), sha256=hashlib.sha256(archive).hexdigest())
+            with open(os.path.join(OUT, work["file"]), "wb") as out:
+                out.write(archive)
     for corpus in CORPUS_NAMES:
-        members = {}
-        for work in manifest:
-            if work["corpus"] != corpus:
-                continue
-            files = dict(WORK_FILES[work["id"]], **{"NOTICE.txt": notice(work)})
-            if work["id"] in basics:
-                work["location"] = "builtin"
-                os.makedirs(os.path.join(BUILT_IN, work["id"]), exist_ok=True)
-                for name, content in files.items():
-                    with open(os.path.join(BUILT_IN, work["id"], name), "wb") as out:
-                        out.write(content)
-            else:
-                work["location"] = corpus
-                members.update({f"{work['id']}/{name}": content for name, content in files.items()})
-        if not members:
-            continue
-        members["pack.txt"] = f"{corpus}\n".encode()
-        archive = deterministic_zip(members)
-        file_name = f"commentary-{corpus}.zip"
-        with open(os.path.join(OUT, file_name), "wb") as out:
-            out.write(archive)
-        bundles.append({"id": corpus, "corpus": corpus, "file": file_name, "bytes": len(archive),
-                        "unpackedBytes": sum(len(content) for content in members.values()),
-                        "sha256": hashlib.sha256(archive).hexdigest(),
-                        "works": sum(1 for work in manifest if work.get("location") == corpus)})
-        print(f"{file_name}: {bundles[-1]['works']} commentaries, {len(archive) / 1e6:.1f} MB")
-    bundle_columns = ["id", "corpus", "file", "bytes", "unpackedBytes", "sha256", "works"]
-    work_columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "location", "books",
-                    "credit", "creditHe", "kind"]
+        for tier in ("basic", "pack", "extended"):
+            chosen = [work for work in manifest if work["corpus"] == corpus and work["tier"] == tier]
+            print(f"{corpus} {tier}: {len(chosen)} commentaries, {sum(work['bytes'] for work in chosen) / 1e6:.1f} MB")
+    columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "tier", "file", "bytes",
+               "sha256", "books", "credit", "creditHe", "kind"]
     cell = lambda value: str(value).lower() if isinstance(value, bool) else str(value)
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
         out.write("# The commentaries (tools/learning-texts/commentary.py writes this file; do not edit).\n")
         out.write(f"#base\t{BASE_URL}\n")
-        out.write("# P\t" + "\t".join(bundle_columns) + "\n")
-        out.write("# W\t" + "\t".join(work_columns) + "   (location: builtin, or the download it is in)\n")
-        for bundle in bundles:
-            out.write("P\t" + "\t".join(cell(bundle[c]) for c in bundle_columns) + "\n")
+        out.write("# " + "\t".join(columns) + "   (tier: basic, built into the app; pack; extended)\n")
         for work in manifest:
-            out.write("W\t" + "\t".join(cell(work[c]) for c in work_columns) + "\n")
+            out.write("\t".join(cell(work[c]) for c in columns) + "\n")
 
 
 def build_packs():
@@ -745,7 +928,7 @@ def build_works(work_rows, manifest):
     links = placement.read_links([works.cached_path(row) for row in work_rows if row[0] == works.LINKS_ROW],
                                  works.link_names(work_rows))
     report, left_out, torah_only = [], [], []
-    gloss = works.glosses(OUT)
+    gloss = works.glosses(WORK_FILES)
     for work in works.works():
         rows = [row for row in work_rows if row[0] == work["id"]]
         if not rows:

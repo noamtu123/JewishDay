@@ -15,7 +15,7 @@ import org.junit.Test
 
 /** Each segment knows where its commentary is filed, in every corpus; packs are read by that address. */
 class CommentaryTest {
-    private val library = TextLibrary { path -> File(System.getProperty("learningTexts"), path).takeIf(File::exists)?.readText() }
+    private val library = TextLibrary(DirectoryTextStore(File(System.getProperty("learningTexts"))))
     private val date = LocalDate.of(2026, 1, 1)
 
     private fun refs(book: TextBook, span: TextSpan): List<CommentaryRef?> =
@@ -98,23 +98,21 @@ class CommentaryTest {
     }
 
     @Test
-    fun theManifestListsEachDownloadAndEveryCommentary() {
+    fun theManifestListsEveryCommentaryWithItsTier() {
         val manifest = CommentaryManifest.parse(
-            "# comment\n#base\thttps://example.org/texts-2/\n# P\tid\n" +
-                "P\tbavli\tbavli\tcommentary-bavli.zip\t85000000\t300000000\tabc\t1\n" +
-                "P\trambam\trambam\tcommentary-rambam.zip\t1\t1\tdef\t1\n" +
-                "W\tbavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbuiltin\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
-                "W\tbavli-steinsaltz\tbavli\tSteinsaltz\tשטיינזלץ\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\tbavli\t37\tKoren.\tקורן.\tcommentary\n" +
-                "W\trambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\trambam\t84\tKoren.\tקורן.\tintroduction\n",
+            "# comment\n#base\thttps://example.org/texts-3/\n# id\tcorpus\n" +
+                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbasic\t\t4000000\t\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
+                "bavli-ritva\tbavli\tRitva\tריטב״א\tPublic domain\t\tfalse\tpack\tbavli-ritva.zip\t3000000\tabc\t17\tMunkatch.\tמונקאטש.\tcommentary\n" +
+                "bavli-meiri\tbavli\tMeiri\tמאירי\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\textended\tbavli-meiri.zip\t7000000\tdef\t30\tWarsaw.\tורשא.\tcommentary\n" +
+                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\tpack\tx.zip\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
         )
-        assertEquals("https://example.org/texts-2/", manifest.baseUrl)
-        assertEquals(listOf("bavli-rashi", "bavli-steinsaltz"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
+        assertEquals("https://example.org/texts-3/", manifest.baseUrl)
+        assertEquals(listOf("bavli-rashi", "bavli-ritva", "bavli-meiri"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
         assertTrue(manifest.pack("bavli-rashi")!!.builtIn)
-        assertTrue(manifest.pack("bavli-steinsaltz")!!.nonCommercial)
-        // A corpus's download holds its commentaries that are not built in.
-        val bavli = manifest.bundleFor(CommentaryCorpus.Bavli)!!
-        assertEquals(85_000_000L, bavli.bytes)
-        assertEquals(listOf("bavli-steinsaltz"), manifest.packsIn(bavli).map { it.id })
+        assertEquals(listOf("bavli-ritva"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Pack).map { it.id })
+        assertEquals(listOf("bavli-meiri"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Extended).map { it.id })
+        assertTrue(manifest.pack("bavli-meiri")!!.nonCommercial)
+        assertEquals(7_000_000L, manifest.pack("bavli-meiri")!!.bytes)
         // Introductions are offered where a book begins, never among a line's commentaries.
         assertTrue(manifest.packsFor(CommentaryCorpus.Rambam).isEmpty())
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.introductionsFor(CommentaryCorpus.Rambam).map { it.id })
@@ -125,6 +123,31 @@ class CommentaryTest {
         val name = CalendarText.CommentaryName(manifest.pack("bavli-rashi")!!)
         assertEquals("רש״י", HebrewLanguageFormatter().format(name))
         assertEquals("Rashi", EnglishLanguageFormatter().format(name))
+    }
+
+    @Test
+    fun aNoteSaysWhenThePrintedNameIsNotSure() {
+        val files = mapOf(
+            "bavli-rashi/notes.tsv" to "Nedarim\t\tPrinted as Rashi's.\tנדפס בשם רש״י.\nPesachim\t99b\tOn this chapter.\tבפרק זה.\n",
+        )
+        val packs = CommentaryLibrary { path -> files[path] }
+        assertEquals("נדפס בשם רש״י.", packs.note("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Nedarim", "40a:2"))!!.hebrew)
+        assertNull(packs.note("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Pesachim", "99a:3")))
+        assertEquals("On this chapter.", packs.note("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Pesachim", "110a:1"))!!.english)
+        assertNull(packs.note("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Shabbat", "2a:1")))
+    }
+
+    @Test
+    fun theBuiltInCommentariesReadFromTheirBlocks() {
+        val store = DirectoryTextStore(File(System.getProperty("learningTexts")).resolve("commentary"))
+        val packs = CommentaryLibrary(store)
+        assertTrue(packs.comments("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1")).first().contains("<b>"))
+        // Where the Vilna Shas prints another commentary in Rashi's place, it is there under its own name.
+        assertTrue(packs.comments("bavli-rashbam", CommentaryRef(CommentaryCorpus.Bavli, "Bava_Batra", "30a:1")).isNotEmpty())
+        assertTrue(packs.comments("bavli-riban", CommentaryRef(CommentaryCorpus.Bavli, "Makkot", "20a:1")).isNotEmpty())
+        assertTrue(packs.comments("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Makkot", "20a:1")).isEmpty())
+        assertTrue(packs.comments("bavli-mefaresh-tamid", CommentaryRef(CommentaryCorpus.Bavli, "Tamid", "26a:1")).isNotEmpty())
+        assertTrue(packs.note("bavli-rashi", CommentaryRef(CommentaryCorpus.Bavli, "Nedarim", "2a:1")) != null)
     }
 
     @Test
@@ -153,17 +176,18 @@ class CommentaryTest {
 
     @Test
     fun theCommittedManifestReadsAndCoversEveryCorpus() {
-        val text = File(System.getProperty("learningTexts")).resolve("commentary-packs.tsv").readText()
-        val manifest = CommentaryManifest.parse(text)
-        assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/texts-2/"))
-        assertEquals(CommentaryCorpus.entries.toSet(), manifest.bundles.map { it.corpus }.toSet())
-        assertTrue(manifest.bundles.all { it.sha256.length == 64 && it.bytes > 0 && it.works == manifest.packsIn(it).size })
+        val assets = File(System.getProperty("learningTexts"))
+        val manifest = CommentaryManifest.parse(assets.resolve("commentary-packs.tsv").readText())
+        assertTrue(manifest.baseUrl.startsWith("https://github.com/noamtu123/JewishDay/releases/download/texts-3/"))
+        assertEquals(CommentaryCorpus.entries.toSet(), manifest.packs.map { it.corpus }.toSet())
         assertTrue(manifest.packs.all { it.books > 0 && it.creditHe.isNotBlank() && it.nameHe.isNotBlank() })
         assertEquals(manifest.packs.size, manifest.packs.map { it.id }.toSet().size)
-        // Every commentary is built in or in its corpus's download, and each built-in one is in the app.
-        assertTrue(manifest.packs.all { it.builtIn || manifest.bundle(it.location)?.corpus == it.corpus })
-        val assets = File(System.getProperty("learningTexts")).resolve("commentary")
-        assertTrue(manifest.packs.filter { it.builtIn }.all { assets.resolve(it.id).resolve("NOTICE.txt").isFile })
+        // A download is its own file, with its size and checksum; a built-in commentary is in the app.
+        assertTrue(manifest.packs.filterNot { it.builtIn }.all { it.file == "${it.id}.zip" && it.sha256.length == 64 && it.bytes > 0 })
+        assertTrue(manifest.packs.filter { it.builtIn }.all { assets.resolve("commentary").resolve(it.id).resolve("NOTICE.txt").isFile })
+        // Every corpus has its basic commentaries and a pack; a work split by licence is one commentary.
+        assertTrue(CommentaryCorpus.entries.all { corpus -> PackTier.entries.take(2).all { manifest.tier(corpus, it).isNotEmpty() } })
+        assertTrue(manifest.packs.none { it.id.endsWith("-more") })
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.packs.filter { it.kind == PackKind.Introduction }.map { it.id })
     }
 }

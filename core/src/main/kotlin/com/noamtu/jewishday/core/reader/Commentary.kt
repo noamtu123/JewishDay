@@ -48,9 +48,16 @@ public enum class PackKind(public val id: String) {
     Introduction("introduction"),
 }
 
+/** Where a commentary is: built into the app, in its corpus's pack (downloaded in one step), or on its own. */
+public enum class PackTier(public val id: String) {
+    Basic("basic"),
+    Pack("pack"),
+    Extended("extended"),
+}
+
 /**
- * One commentary (a "pack" of its comments), as the manifest lists it: built into the app, or in its corpus's one
- * download ([location] is [BuiltIn] or that download's id).
+ * One commentary (a "pack" of its comments), as the manifest lists it: built into the app ([PackTier.Basic]), or a file
+ * of its own to download ([file], [bytes], [sha256]), alone or with the rest of its corpus's pack.
  */
 @Immutable
 public data class CommentaryPack(
@@ -61,7 +68,10 @@ public data class CommentaryPack(
     val licence: String,
     val licenceUrl: String,
     val nonCommercial: Boolean,
-    val location: String,
+    val tier: PackTier,
+    val file: String,
+    val bytes: Long,
+    val sha256: String,
     val books: Int,
     // Who it is by and which edition, for the credits: as the English and the Hebrew page word it (see
     // CalendarText.CommentaryCredit, which picks by language).
@@ -69,38 +79,18 @@ public data class CommentaryPack(
     val creditHe: String,
     val kind: PackKind = PackKind.Commentary,
 ) {
-    /** Whether it comes with the app rather than in a download. */
-    val builtIn: Boolean get() = location == BuiltIn
-
-    public companion object {
-        public const val BuiltIn: String = "builtin"
-    }
+    /** Whether it comes with the app rather than as a download. */
+    val builtIn: Boolean get() = tier == PackTier.Basic
 }
 
-/** A corpus's one download: every commentary on it that is not built in, a folder for each. */
+/** Every commentary, and where the downloadable ones are published. */
 @Immutable
-public data class CommentaryBundle(
-    val id: String,
-    val corpus: CommentaryCorpus,
-    val file: String,
-    val bytes: Long,
-    val unpackedBytes: Long,
-    val sha256: String,
-    val works: Int,
-)
-
-/** Every commentary, the downloads that hold those not built in, and where they are published. */
-@Immutable
-public data class CommentaryManifest(val baseUrl: String, val bundles: List<CommentaryBundle>, val packs: List<CommentaryPack>) {
+public data class CommentaryManifest(val baseUrl: String, val packs: List<CommentaryPack>) {
     public fun pack(id: String): CommentaryPack? = packs.firstOrNull { it.id == id }
 
-    public fun bundle(id: String): CommentaryBundle? = bundles.firstOrNull { it.id == id }
-
-    /** [corpus]'s download, if any of its commentaries are not built in. */
-    public fun bundleFor(corpus: CommentaryCorpus): CommentaryBundle? = bundles.firstOrNull { it.corpus == corpus }
-
-    /** The commentaries a download holds. */
-    public fun packsIn(bundle: CommentaryBundle): List<CommentaryPack> = packs.filter { it.location == bundle.id }
+    /** [corpus]'s commentaries in [tier]. */
+    public fun tier(corpus: CommentaryCorpus, tier: PackTier): List<CommentaryPack> =
+        packs.filter { it.corpus == corpus && it.tier == tier }
 
     /** The commentaries on [corpus]'s segments. */
     public fun packsFor(corpus: CommentaryCorpus): List<CommentaryPack> =
@@ -111,57 +101,47 @@ public data class CommentaryManifest(val baseUrl: String, val bundles: List<Comm
         packs.filter { it.corpus == corpus && it.kind == PackKind.Introduction }
 
     public companion object {
-        private const val BundleColumns = 8
-        private const val PackColumns = 13
+        private const val Columns = 15
 
-        /** Reads commentary-packs.tsv: a "P" row for each download, a "W" row for each commentary. */
+        /** Reads commentary-packs.tsv: a row for each commentary. */
         public fun parse(text: String): CommentaryManifest {
             var baseUrl = ""
-            val bundles = mutableListOf<CommentaryBundle>()
             val packs = mutableListOf<CommentaryPack>()
             text.lineSequence().filter(String::isNotBlank).forEach { line ->
                 val fields = line.split('\t')
                 when {
                     line.startsWith("#base\t") -> baseUrl = fields[1]
                     line.startsWith("#") -> Unit
-                    fields[0] == "P" -> {
-                        require(fields.size == BundleColumns) { "A download row has ${fields.size} fields: $line" }
-                        bundles += CommentaryBundle(
-                            id = fields[1],
-                            corpus = corpus(fields[2]),
-                            file = fields[3],
-                            bytes = fields[4].toLong(),
-                            unpackedBytes = fields[5].toLong(),
-                            sha256 = fields[6],
-                            works = fields[7].toInt(),
-                        )
-                    }
-                    fields[0] == "W" -> {
-                        require(fields.size == PackColumns) { "A commentary row has ${fields.size} fields: $line" }
+                    else -> {
+                        require(fields.size == Columns) { "A manifest row has ${fields.size} fields: $line" }
                         packs += CommentaryPack(
-                            id = fields[1],
-                            corpus = corpus(fields[2]),
-                            nameEn = fields[3],
-                            nameHe = fields[4],
-                            licence = fields[5],
-                            licenceUrl = fields[6],
-                            nonCommercial = fields[7] == "true",
-                            location = fields[8],
-                            books = fields[9].toInt(),
-                            credit = fields[10],
-                            creditHe = fields[11],
-                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[12] }) { "Unknown kind ${fields[12]}" },
+                            id = fields[0],
+                            corpus = requireNotNull(CommentaryCorpus.fromId(fields[1])) { "Unknown corpus ${fields[1]}" },
+                            nameEn = fields[2],
+                            nameHe = fields[3],
+                            licence = fields[4],
+                            licenceUrl = fields[5],
+                            nonCommercial = fields[6] == "true",
+                            tier = requireNotNull(PackTier.entries.firstOrNull { it.id == fields[7] }) { "Unknown tier ${fields[7]}" },
+                            file = fields[8],
+                            bytes = fields[9].toLong(),
+                            sha256 = fields[10],
+                            books = fields[11].toInt(),
+                            credit = fields[12],
+                            creditHe = fields[13],
+                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[14] }) { "Unknown kind ${fields[14]}" },
                         )
                     }
-                    else -> error("Not a manifest row: $line")
                 }
             }
-            return CommentaryManifest(baseUrl, bundles, packs)
+            return CommentaryManifest(baseUrl, packs)
         }
-
-        private fun corpus(id: String) = requireNotNull(CommentaryCorpus.fromId(id)) { "Unknown corpus $id" }
     }
 }
+
+/** One short line about a commentary's book, shown above its comments: the name printed over it is not sure. */
+@Immutable
+public data class CommentaryNote(val english: String, val hebrew: String)
 
 /** One book's comment index: for each base address, its comments' first line and how many there are. */
 public class CommentaryIndex private constructor(private val entries: Map<String, IntRange>) {
@@ -199,9 +179,9 @@ public class CommentaryLibrary(private val store: TextStore) {
     @Synchronized
     public fun book(packId: String, book: String): CommentaryBook? {
         cache[packId to book]?.let { return it }
-        val text = store.read("$packId/$book.txt") ?: return null
+        val lines = store.lines("$packId/$book") ?: return null
         val index = store.read("$packId/$book.idx") ?: return null
-        return CommentaryBook(text.removeSuffix("\n").split('\n'), CommentaryIndex.parse(index)).also { cache[packId to book] = it }
+        return CommentaryBook(lines, CommentaryIndex.parse(index)).also { cache[packId to book] = it }
     }
 
     /** [packId]'s comments on [ref]'s segment. */
@@ -214,10 +194,33 @@ public class CommentaryLibrary(private val store: TextStore) {
     public fun sectionComments(packId: String, ref: CommentaryRef): List<String> =
         ref.section?.let { book(packId, ref.book)?.comments(it) }.orEmpty()
 
+    /**
+     * [packId]'s note on [ref]'s book from its "notes.tsv" (book, from address or blank for all of it, English,
+     * Hebrew), where [ref] is at or after that address; or null.
+     */
+    @Synchronized
+    public fun note(packId: String, ref: CommentaryRef): CommentaryNote? {
+        val rows = notes.getOrPut(packId) {
+            store.read("$packId/notes.tsv")?.lineSequence()?.filter(String::isNotBlank)?.map { it.split('\t') }?.toList().orEmpty()
+        }
+        val row = rows.firstOrNull { it[0] == ref.book && (it[1].isEmpty() || !before(ref.address, it[1])) } ?: return null
+        return CommentaryNote(row[2], row[3])
+    }
+
+    private val notes = mutableMapOf<String, List<List<String>>>()
+
+    /** Whether the Bavli address [address] ("99a:3") comes before the amud [from] ("99b"). */
+    private fun before(address: String, from: String): Boolean {
+        fun key(amud: String): Int = amud.dropLast(1).toInt() * 2 + if (amud.endsWith('b')) 1 else 0
+        val amud = address.substringBefore(':')
+        return runCatching { key(amud) < key(from) }.getOrDefault(false)
+    }
+
     /** Forgets what it read of [packId] (it was removed or replaced). */
     @Synchronized
     public fun forget(packId: String) {
         cache.keys.removeAll { it.first == packId }
+        notes.remove(packId)
     }
 }
 

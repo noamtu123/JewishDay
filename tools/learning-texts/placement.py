@@ -20,6 +20,7 @@ import os
 import re
 
 import biur
+import blocks
 import build
 
 # Link types that tie a comment to the passage it explains (Sefaria's "commentary" links, the Torah works'
@@ -128,8 +129,7 @@ def words_of(text):
 
 def bundled_book(directory, name):
     """{address: [words]} of a bundled book, in its order (as commentary.base_books numbers it)."""
-    with open(os.path.join(directory, name + ".txt"), encoding="utf-8") as text:
-        lines = text.read().split("\n")
+    lines = blocks.read_text(os.path.join(directory, name)).split("\n")
     sections, continues = {}, set()
     with open(os.path.join(directory, name + ".idx"), encoding="utf-8") as index:
         for entry in index:

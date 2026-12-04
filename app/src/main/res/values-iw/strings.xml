@@ -365,38 +365,16 @@
     <string name="reader_previous_day">היום הקודם</string>
     <string name="reader_next_day">היום הבא</string>
     <string name="reader_missing">הטקסט של היום הזה אינו כלול באפליקציה.</string>
-    <string name="about_texts_bavli">תלמוד בבלי: מהדורת וויליאם דוידסון, מנוקדת (ספריא), ברישיון CC BY-NC. סימוני מתני׳ / גמ׳, וספרי ההקדמה וכמה פרקים של משנה תורה: תורמי ויקיטקסט העברית (Hebrew Wikisource contributors), ברישיון CC BY-SA.</string>
-    <string name="about_texts_yerushalmi">תלמוד ירושלמי: מהדורת היינריך גוגנהיימר (Heinrich W. Guggenheimer; ברלין: De Gruyter, 1999–2015), ברישיון CC BY.</string>
-    <string name="about_texts_tanakh">תנ״ך: מקרא על פי המסורה, ברישיון CC BY-SA.</string>
-    <string name="about_texts_mishnah">משנה: כתב יד קאופמן, בעריכת דן בארי, נחלת הכלל.</string>
     <string name="about_powered_by_sefaria">Powered by Sefaria – מופעל על ידי ספריא</string>
-    <string name="about_texts_independent">JewishDay היא אפליקציה עצמאית: היא משתמשת בטקסטים של ספריא, אך אינה מפותחת על ידי ספריא.</string>
-    <string name="about_texts_links">מיקום ההערות של כל מפרש שהורד על הטקסט מבוסס בחלקו על מאגר הקישורים של ספריא (CC BY 4.0), בעיבוד: סונן והותאם לאפליקציה.</string>
-    <string name="about_texts_note">הטקסטים נלקחו מספריא (sefaria.org) ומוויקיטקסט העברית (he.wikisource.org), ועוצבו מחדש לאפליקציה: הוסר הסימון והטקסט חולק לקטעיו.</string>
-    <string name="about_texts_license_by_sa">רישיון CC BY-SA 4.0</string>
-    <string name="about_texts_license_by">רישיון CC BY 4.0</string>
-    <string name="reader_text_smaller">הקטנת הטקסט</string>
-    <string name="reader_text_larger">הגדלת הטקסט</string>
-    <string name="about_texts_kitzur">קיצור שולחן ערוך מנוקד: מהדורת תורת אמת, שספריא מסמנת כנחלת הכלל.</string>
-    <string name="about_texts_shemirat_halashon">שמירת הלשון ומשנה תורה המנוקד: מהדורת תורת אמת, ברישיון CC BY-NC-SA 2.5 (ייחוס, שימוש לא מסחרי, שיתוף זהה).</string>
-    <string name="about_texts_torat_emet_terms">תנאי השימוש של תורת אמת</string>
-    <string name="about_texts_license_by_nc_sa">רישיון CC BY-NC-SA 2.5</string>
     <string name="reader_contents">לקפוץ למקום בטקסט</string>
     <string name="reader_share">שיתוף</string>
     <string name="reader_finished_book">סיום %1$s.</string>
     <string name="reader_finished_cycle">בזה נשלם מחזור %1$s.</string>
-    <string name="about_texts_font">גופן עברי: Noto Serif Hebrew, מאת Noto Project Authors, ברישיון SIL Open Font License 1.1.</string>
-    <string name="about_texts_license_by_nc">רישיון CC BY-NC 4.0</string>
     <string name="reader_note_kitzur_klalim">היום בלוח קיצור שולחן ערוך היומי: „כללים“, ביום שבין סיום הספר לתחילת המחזור מחדש. אין זה אחד מ־221 הסימנים של הקיצור, והוא אינו כלול במהדורה החופשית שבאפליקציה.</string>
     <string name="reader_note_kitzur_adar_ii">באדר ב׳ של שנה מעוברת הלוח קורא הלכות שמיטה ותרומות, נספח שבסוף מהדורת בלום ואינו כלול במהדורה החופשית שבאפליקציה. מוצג כאן המסלול השני שהלוח מציע לימים אלה: חזרה על הלכות ברכות ותפילה.</string>
-    <string name="settings_learning_texts">טקסטים ללימוד</string>
-    <string name="learning_texts_used">שטח בשימוש: \u2066%1$s\u2069</string>
-    <string name="learning_texts_download">הורדה</string>
+    <string name="settings_learning_texts">מפרשים</string>
+    <string name="learning_texts_used">בטלפון: \u2066%1$s\u2069</string>
     <string name="learning_texts_cancel">ביטול</string>
-    <string name="learning_texts_remove">הסרה</string>
-    <string name="learning_texts_downloading">מוריד… %1$d%%</string>
-    <string name="learning_texts_installing">מתקין…</string>
-    <string name="learning_texts_installed">הורד</string>
     <string name="learning_texts_queued">ממתין…</string>
     <string name="learning_texts_expanded">פתוח</string>
     <string name="learning_texts_collapsed">סגור</string>
@@ -405,27 +383,72 @@
         <item quantity="two">%d מפרשים</item>
         <item quantity="other">%d מפרשים</item>
     </plurals>
-    <string name="learning_texts_failed_network">ההורדה נכשלה. כדאי לבדוק את החיבור ולנסות שוב.</string>
-    <string name="learning_texts_failed_checksum">הקובץ שהורד נפגם. אפשר לנסות שוב.</string>
-    <string name="learning_texts_failed_storage">לא ניתן לשמור את ההורדה. כדאי לבדוק שיש מקום פנוי בטלפון.</string>
+    <string name="learning_texts_failed_network">אין חיבור. אפשר לנסות שוב.</string>
+    <string name="learning_texts_failed_checksum">הקובץ הגיע פגום. אפשר לנסות שוב.</string>
+    <string name="learning_texts_failed_storage">לא נשמר. אולי הטלפון מלא?</string>
     <string name="reader_commentary">מפרשים</string>
     <string name="reader_commentary_open">להציג את המפרשים</string>
     <string name="reader_commentary_on_amud">על העמוד</string>
     <string name="reader_commentary_on_chapter">על הפרק</string>
     <string name="reader_introduction">הקדמה ל%1$s</string>
-    <string name="about_commentary_credit">%1$s: %2$s %3$s.</string>
     <string name="commentary_corpus_bavli">תלמוד בבלי</string>
     <string name="commentary_corpus_yerushalmi">תלמוד ירושלמי</string>
     <string name="commentary_corpus_mishnah">משנה</string>
     <string name="commentary_corpus_rambam">משנה תורה</string>
     <string name="commentary_corpus_tanakh">תנ״ך</string>
-    <string name="learning_texts_summary">הורדו: \u2066%1$d/%2$d\u2069 · \u2066%3$s\u2069</string>
-    <string name="learning_texts_summary_none">מפרשים להורדה</string>
-    <string name="learning_texts_built_in">כלולים באפליקציה: %1$s</string>
-    <string name="reader_commentary_more_on">מפרשים נוספים על %1$s</string>
+    <string name="learning_texts_summary_none">רק אלה שבאפליקציה</string>
+    <string name="learning_texts_built_in">באפליקציה: %1$s</string>
     <string name="about_text_sources">מקורות הטקסטים</string>
+    <!-- Text sources: under Sefaria's badge. Sefaria's terms ask that an app say it is not Sefaria's own; keep that. -->
+    <string name="about_texts_intro">מתוך ספריא וויקיטקסט העברית, בעיבוד לאפליקציה. JewishDay היא אפליקציה עצמאית, ואינה של ספריא.</string>
+    <!-- Text sources: heading over the texts the reader shows. -->
+    <string name="about_texts_section_texts">טקסטים</string>
+    <!-- Text sources: heading over the commentaries that come with the app. -->
+    <string name="about_texts_section_commentaries">מפרשים באפליקציה</string>
+    <!-- Text sources: the Bavli's edition. Keep the edition's name exact. -->
+    <string name="about_texts_bavli">מהדורת ויליאם דוידסון, מנוקדת</string>
+    <!-- Text sources: the Yerushalmi's edition. Keep the editor's name and the publisher exact. -->
+    <string name="about_texts_yerushalmi">מהדורת היינריך גוגנהיימר (De Gruyter, 1999–2015)</string>
+    <!-- Text sources: the Mishnah's edition. Keep the names exact. -->
+    <string name="about_texts_mishnah">כתב יד קאופמן, בעריכת דן בארי</string>
+    <!-- Text sources: the Tanakh's edition. Keep the name exact. -->
+    <string name="about_texts_tanakh">מקרא על פי המסורה</string>
+    <!-- Text sources: the edition of the Mishneh Torah and of Shemirat HaLashon. Keep the name exact. -->
+    <string name="about_texts_torat_emet">תורת אמת, מנוקד</string>
+    <!-- Text sources: the Kitzur's edition; Sefaria marks it public domain. Keep the name exact. -->
+    <string name="about_texts_kitzur">תורת אמת, מנוקד</string>
+    <!-- Text sources: a source's name. Keep it exact. -->
+    <string name="about_texts_wikisource">ויקיטקסט העברית</string>
+    <!-- Text sources: what comes from Hebrew Wikisource. Keep מתני׳ and גמ׳ as they are. -->
+    <string name="about_texts_wikisource_detail">סימוני מתני׳ וגמ׳ בבבלי, וחלקים ממשנה תורה</string>
+    <!-- Text sources: where each commentary's comments go on the text comes from this. -->
+    <string name="about_texts_links">מיקום ההערות</string>
+    <!-- Text sources: the source of where comments go. -->
+    <string name="about_texts_links_detail">מאגר הקישורים של ספריא, בעיבוד</string>
+    <!-- Text sources: the reader's Hebrew font. -->
+    <string name="about_texts_font">גופן עברי</string>
+    <!-- Text sources: the font and its authors. Keep the names exact. -->
+    <string name="about_texts_font_detail">Noto Serif Hebrew, מאת Noto Project Authors</string>
+    <!-- Text sources: a link to Torat Emet's terms of use, after the licence. -->
+    <string name="about_texts_terms">תנאי תורת אמת</string>
+    <!-- A text's licence: free of copyright. -->
+    <string name="about_licence_public_domain">נחלת הכלל</string>
+    <!-- A commentary's licence when Sefaria does not state one: Sefaria asks that it be treated as CC BY-NC. Keep CC BY-NC. -->
+    <string name="licence_unstated">לא צוין; CC BY-NC, כהנחיית ספריא</string>
     <string name="reader_line_spacing">ריווח שורות</string>
     <string name="reader_line_spacing_compact">צפוף</string>
     <string name="reader_line_spacing_normal">רגיל</string>
     <string name="reader_line_spacing_airy">מרווח</string>
+    <string name="learning_texts_pack">מומלצים</string>
+    <string name="learning_texts_more">מפרשים נוספים</string>
+    <string name="learning_texts_download_all">להוריד הכול · \u2066%1$s\u2069</string>
+    <string name="learning_texts_remove_all">להסיר הכול</string>
+    <string name="learning_texts_credit">%1$s %2$s.</string>
+    <string name="learning_texts_download_one">להוריד את %1$s</string>
+    <string name="learning_texts_cancel_one">לעצור את הורדת %1$s</string>
+    <string name="learning_texts_remove_one">להסיר את %1$s</string>
+    <string name="reader_more_pack">להוריד את המומלצים · \u2066%1$s\u2069</string>
+    <string name="reader_more_stop">לעצור את ההורדה</string>
+    <string name="reader_more_choose">כל המפרשים</string>
+    <string name="learning_texts_summary">הורדו: \u2066%1$d\u2069 · \u2066%2$s\u2069</string>
 </resources>

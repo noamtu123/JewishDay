@@ -3,20 +3,21 @@
 package com.noamtu.jewishday.feature.commentary
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -41,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
+import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.UiText
@@ -53,8 +56,8 @@ import com.noamtu.jewishday.ui.components.ScreenSurface
 import com.noamtu.jewishday.ui.components.readableWidth
 
 /**
- * Learning texts, opened from Settings: each corpus's one download of its commentaries, with what it holds, and the
- * space the downloaded ones take.
+ * Learning texts, opened from Settings: for each text, the commentaries that come with the app, its pack (gotten in one
+ * step or one by one) and every other one, each to download or remove; and the space the downloaded ones take.
  */
 @Composable
 fun LearningTextsScreen(
@@ -62,170 +65,238 @@ fun LearningTextsScreen(
     viewModel: LearningTextsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
     ScreenSurface(modifier = modifier) {
-        LazyColumn(
-            modifier = Modifier
-                .readableWidth()
-                .fillMaxSize(),
-            contentPadding = ScreenPaddingValues,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.settings_learning_texts),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = uiText(R.string.learning_texts_used, sizeText(state.usedBytes)).resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            state.rows.forEach { row ->
-                item(key = row.bundle.id) {
-                    BundleRowView(
-                        row = row,
-                        onDownload = { viewModel.download(row.bundle.id) },
-                        onCancel = { viewModel.cancel(row.bundle.id) },
-                        onRemove = { viewModel.remove(row.bundle.id) },
+        SelectionContainer {
+            LazyColumn(
+                modifier = Modifier
+                    .readableWidth()
+                    .fillMaxSize(),
+                contentPadding = ScreenPaddingValues,
+            ) {
+                item {
+                    Text(
+                        text = stringResource(R.string.settings_learning_texts),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
+                    Text(
+                        text = uiText(R.string.learning_texts_used, sizeText(state.usedBytes)).resolve(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                    )
+                }
+                state.rows.forEach { row ->
+                    item(key = row.corpus.id) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        CorpusHeader(row, expanded = row.corpus.id in open) {
+                            open = if (row.corpus.id in open) open - row.corpus.id else open + row.corpus.id
+                        }
+                        if (row.corpus.id in open) {
+                            CorpusList(row, viewModel)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** Settings' one line on the learning texts: how many of the downloads are on the phone, and their size. */
+/** Settings' one line on the learning texts: how many commentaries are downloaded, and their size. */
 @Composable
 fun learningTextsSummary(viewModel: LearningTextsViewModel = hiltViewModel()): String {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     return if (state.installed == 0) {
         stringResource(R.string.learning_texts_summary_none)
     } else {
-        uiText(R.string.learning_texts_summary, UiText.Number(state.installed), UiText.Number(state.rows.size), sizeText(state.usedBytes)).resolve()
-    }
-}
-
-/**
- * One corpus's download: its name and size, where it stands, its button, and (opened) every commentary in it with its
- * credit and licence, and those built into the app.
- */
-@Composable
-fun BundleRowView(
-    row: BundleRow,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-    title: String = stringResource(row.bundle.corpus.title),
-) {
-    var open by rememberSaveable(row.bundle.id) { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    text = sizeText(row.bundle.bytes).resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                BundleState(row.state)
-            }
-            Spacer(Modifier.width(12.dp))
-            // Buttons are controls: long-pressing them should not start selecting their words.
-            DisableSelection {
-                when (row.state) {
-                    PackState.Queued, is PackState.Downloading -> TextButton(onClick = onCancel) { Text(stringResource(R.string.learning_texts_cancel)) }
-                    PackState.Installing -> Unit
-                    PackState.Installed -> TextButton(onClick = onRemove) { Text(stringResource(R.string.learning_texts_remove)) }
-                    PackState.NotInstalled, is PackState.Failed ->
-                        OutlinedButton(onClick = onDownload) { Text(stringResource(R.string.learning_texts_download)) }
-                }
-            }
-        }
-        ContentsToggle(open = open, count = row.contents.size, onToggle = { open = !open })
-        if (open) {
-            if (row.builtIn.isNotEmpty()) {
-                Text(
-                    text = uiText(R.string.learning_texts_built_in, verbatim(row.builtIn.map { it.nameText.resolve() }.joinToString(", "))).resolve(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
-            CommentaryCredits(row.contents)
-        }
+        uiText(R.string.learning_texts_summary, UiText.Number(state.installed), sizeText(state.usedBytes)).resolve()
     }
 }
 
 @Composable
-private fun BundleState(state: PackState) {
-    when (state) {
-        PackState.Queued -> Text(stringResource(R.string.learning_texts_queued), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        is PackState.Downloading -> {
-            Text(
-                uiText(R.string.learning_texts_downloading, UiText.Number(state.percent)).resolve(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-        }
-        PackState.Installing -> Text(stringResource(R.string.learning_texts_installing), style = MaterialTheme.typography.bodySmall)
-        PackState.Installed -> Text(stringResource(R.string.learning_texts_installed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        is PackState.Failed -> Text(stringResource(state.reason.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        PackState.NotInstalled -> Unit
-    }
-}
-
-/** "What it holds", opening and closing the list of a download's commentaries. */
-@Composable
-fun ContentsToggle(open: Boolean, count: Int, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun CorpusHeader(row: CorpusRow, expanded: Boolean, onToggle: () -> Unit) {
     val openText = stringResource(R.string.learning_texts_expanded)
     val closedText = stringResource(R.string.learning_texts_collapsed)
     Row(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onToggle)
-            .padding(vertical = 6.dp)
-            .semantics { stateDescription = if (open) openText else closedText },
+            .padding(vertical = 14.dp)
+            .semantics { stateDescription = if (expanded) openText else closedText },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = pluralStringResource(R.plurals.learning_texts_count, count, count),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_expand_more),
-            // The row says what it holds and whether it is open.
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.rotate(if (open) 180f else 0f),
-        )
-    }
-}
-
-/**
- * Each commentary of [packs], the most-learned first and the rest by name: its name, who it is by and the edition,
- * and its licence (each pack also carries its NOTICE.txt).
- */
-@Composable
-fun CommentaryCredits(packs: List<CommentaryPack>, modifier: Modifier = Modifier) {
-    val names = packs.associate { it.id to it.nameText.resolve() }
-    val locale = AppLocales.displayLocale(LocalConfiguration.current)
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        orderedPacks(packs, { it }, { names.getValue(it.id) }, locale).forEach { pack ->
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = uiText(
-                    R.string.about_commentary_credit,
-                    verbatim(names.getValue(pack.id)),
-                    CalendarText.CommentaryCredit(pack).asUiText(),
-                    verbatim(pack.licence),
-                ).resolve(),
+                text = stringResource(row.corpus.title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            val total = row.builtIn.size + row.downloadable.size
+            Text(
+                text = pluralStringResource(R.plurals.learning_texts_count, total, total),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Icon(
+            imageVector = ImageVector.vectorResource(R.drawable.ic_expand_more),
+            // The row says what it is and whether it is open.
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.rotate(if (expanded) 180f else 0f),
+        )
     }
 }
+
+/**
+ * A corpus's list: a line naming those built in, then its pack under a one-step action, then every other one. Also
+ * what the reader's sheet offers, for the text being read.
+ */
+@Composable
+fun CorpusList(row: CorpusRow, viewModel: LearningTextsViewModel, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        if (row.builtIn.isNotEmpty()) {
+            Text(
+                text = uiText(R.string.learning_texts_built_in, verbatim(ordered(row.builtIn).joinToString(", ") { it.second })).resolve(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        if (row.pack.isNotEmpty()) {
+            PackHeader(row, viewModel)
+            CommentaryRows(row.pack, viewModel)
+        }
+        if (row.more.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.learning_texts_more),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+            )
+            CommentaryRows(row.more, viewModel)
+        }
+    }
+}
+
+/** "The pack · 45 MB" with one action: get the rest of it, stop getting it, or remove it. */
+@Composable
+private fun PackHeader(row: CorpusRow, viewModel: LearningTextsViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.learning_texts_pack),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        DisableSelection {
+            when {
+                row.packInProgress -> TextButton(onClick = { viewModel.cancelPack(row.corpus) }) { Text(stringResource(R.string.learning_texts_cancel)) }
+                row.packInstalled -> TextButton(onClick = { viewModel.removePack(row.corpus) }) { Text(stringResource(R.string.learning_texts_remove_all)) }
+                else -> TextButton(onClick = { viewModel.downloadPack(row.corpus) }) {
+                    Text(uiText(R.string.learning_texts_download_all, sizeText(row.packMissingBytes)).resolve())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentaryRows(rows: List<CommentaryRow>, viewModel: LearningTextsViewModel) {
+    val names = rows.associate { it.pack.id to it.pack.nameText.resolve() }
+    val locale = AppLocales.displayLocale(LocalConfiguration.current)
+    orderedPacks(rows, { it.pack }, { names.getValue(it.pack.id) }, locale).forEach { row ->
+        CommentaryRowView(row, names.getValue(row.pack.id), viewModel)
+    }
+}
+
+/** One commentary: its name and size, and its one button; tapped, who it is by and its licence. */
+@Composable
+private fun CommentaryRowView(row: CommentaryRow, name: String, viewModel: LearningTextsViewModel) {
+    var details by rememberSaveable(row.pack.id) { mutableStateOf(false) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(role = Role.Button) { details = !details }
+                    .padding(vertical = 6.dp),
+            ) {
+                Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = when (val state = row.state) {
+                        is PackState.Failed -> stringResource(state.reason.message)
+                        PackState.Queued -> stringResource(R.string.learning_texts_queued)
+                        else -> sizeText(row.pack.bytes).resolve()
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (row.state is PackState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DisableSelection { RowButton(row, name, viewModel) }
+        }
+        if (details) {
+            Text(
+                text = uiText(R.string.learning_texts_credit, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(licenceText(row.pack.licence))).resolve(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+    }
+}
+
+/** Download; a ring while it comes (tap to stop); remove once it is here. */
+@Composable
+private fun RowButton(row: CommentaryRow, name: String, viewModel: LearningTextsViewModel) {
+    val id = row.pack.id
+    when (val state = row.state) {
+        PackState.NotInstalled, is PackState.Failed -> {
+            val label = uiText(R.string.learning_texts_download_one, verbatim(name)).resolve()
+            IconButton(onClick = { viewModel.download(id) }, modifier = Modifier.semantics { contentDescription = label }) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        PackState.Queued, is PackState.Downloading, PackState.Installing -> {
+            val label = uiText(R.string.learning_texts_cancel_one, verbatim(name)).resolve()
+            IconButton(onClick = { viewModel.cancel(id) }, modifier = Modifier.semantics { contentDescription = label }) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (state is PackState.Downloading) {
+                        CircularProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    }
+                }
+            }
+        }
+        PackState.Installed -> {
+            val label = uiText(R.string.learning_texts_remove_one, verbatim(name)).resolve()
+            IconButton(onClick = { viewModel.remove(id) }, modifier = Modifier.semantics { contentDescription = label }) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_delete_outline), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** [packs] with their names, most-learned first, as the lists order them. */
+@Composable
+private fun ordered(packs: List<CommentaryPack>): List<Pair<CommentaryPack, String>> {
+    val names = packs.associate { it.id to it.nameText.resolve() }
+    val locale = AppLocales.displayLocale(LocalConfiguration.current)
+    return orderedPacks(packs, { it }, { names.getValue(it.id) }, locale).map { it to names.getValue(it.id) }
+}
+
+/**
+ * A commentary's licence as the manifest words it (in English), with its two phrases that are words rather than names
+ * in the app's language: "Public domain", and the note on a licence Sefaria leaves unstated.
+ */
+@Composable
+fun licenceText(licence: String): String = licence
+    .replace(UnstatedLicence, stringResource(R.string.licence_unstated))
+    .replace(PublicDomain, stringResource(R.string.about_licence_public_domain))
+
+private const val UnstatedLicence = "Licence not stated by Sefaria; treated as CC BY-NC per Sefaria's guidance"
+private const val PublicDomain = "Public domain"

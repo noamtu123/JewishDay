@@ -196,7 +196,10 @@ private fun JewishDayNavHost(
                                 )
                             }
                             composable(ReaderRoute.Pattern) {
-                                ReaderScreen(onBack = { navController.popBackStack() })
+                                ReaderScreen(
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) },
+                                )
                             }
                             composable(AppDestination.Mizrach.route) { MizrachScreen() }
                             composable(AppDestination.Settings.route) {

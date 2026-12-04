@@ -34,6 +34,8 @@ dependencies {
     // compiler can trust these types without the module depending on Compose itself.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime.annotation)
+    // Decodes the books' brotli blocks.
+    implementation(libs.brotli.dec)
 
     testImplementation(libs.junit)
 }

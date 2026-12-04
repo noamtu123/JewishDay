@@ -4,13 +4,14 @@ package com.noamtu.jewishday.feature.reader
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,11 +45,11 @@ import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
-import com.noamtu.jewishday.feature.commentary.BundleRowView
+import com.noamtu.jewishday.feature.commentary.CorpusRow
 import com.noamtu.jewishday.feature.commentary.PackState
 import com.noamtu.jewishday.feature.commentary.nameText
 import com.noamtu.jewishday.feature.commentary.orderedPacks
-import com.noamtu.jewishday.feature.commentary.title
+import com.noamtu.jewishday.feature.commentary.sizeText
 import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
@@ -66,8 +70,9 @@ internal fun CommentarySheetView(
     commentGap: Dp,
     showPoints: Boolean,
     onDismiss: () -> Unit,
-    onDownload: (String) -> Unit,
-    onCancel: (String) -> Unit,
+    onDownloadPack: () -> Unit,
+    onCancelPack: () -> Unit,
+    onChoose: () -> Unit,
 ) {
     var selected by rememberSaveable(sheet.ref) { mutableIntStateOf(0) }
     // The tabs in the order the lists use: the most-learned first, then by name.
@@ -105,22 +110,34 @@ internal fun CommentarySheetView(
                 }
                 Comments(sources[index], textStyle, commentGap, showPoints, Modifier.weight(1f, fill = false))
             }
-            sheet.more?.takeIf { it.state != PackState.Installed }?.let { row ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                ) {
-                    BundleRowView(
-                        row = row,
-                        onDownload = { onDownload(row.bundle.id) },
-                        onCancel = { onCancel(row.bundle.id) },
-                        onRemove = {},
-                        title = uiText(R.string.reader_commentary_more_on, uiText(row.bundle.corpus.title)).resolve(),
-                    )
+            sheet.more?.let { row ->
+                MoreCommentaries(row, onDownloadPack, onCancelPack, onChoose)
+            }
+        }
+    }
+}
+
+/**
+ * The quiet line under the commentaries: the text's pack to get in one step (or stop getting), and the way to choose
+ * any one commentary. Nothing while all of them are here.
+ */
+@Composable
+private fun MoreCommentaries(row: CorpusRow, onDownloadPack: () -> Unit, onCancelPack: () -> Unit, onChoose: () -> Unit) {
+    if (row.downloadable.all { it.state == PackState.Installed }) return
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    DisableSelection {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when {
+                row.packInProgress -> TextButton(onClick = onCancelPack) { Text(stringResource(R.string.reader_more_stop)) }
+                !row.packInstalled -> TextButton(onClick = onDownloadPack) {
+                    Text(uiText(R.string.reader_more_pack, sizeText(row.packMissingBytes)).resolve())
                 }
             }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onChoose) { Text(stringResource(R.string.reader_more_choose)) }
         }
     }
 }
@@ -128,9 +145,20 @@ internal fun CommentarySheetView(
 /** A commentary's comments on the line, then those on its whole amud or chapter, in Hebrew whatever the app's language. */
 @Composable
 private fun Comments(source: SheetSource, textStyle: TextStyle, gap: Dp, showPoints: Boolean, modifier: Modifier = Modifier) {
+    val hebrew = AppLocales.displayLocale(LocalConfiguration.current).language in setOf("he", "iw")
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         SelectionContainer(modifier = modifier) {
             LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp)) {
+                source.note?.let { note ->
+                    item {
+                        Text(
+                            text = if (hebrew) note.hebrew else note.english,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                }
                 items(source.comments) { comment -> Comment(comment, textStyle, gap, showPoints) }
                 if (source.sectionComments.isNotEmpty()) {
                     item {
