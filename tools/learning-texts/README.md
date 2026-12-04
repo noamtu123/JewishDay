@@ -215,11 +215,38 @@ computer, `DafPageScreenshotTest` draws them as PNGs with the same code and font
 Two more flags help to measure a page against the print. `-PdafPageScans=/folder` takes JPEGs named like the PNGs
 (`Berakhot-2a.jpg`) and writes `<page>-compare.png`, the scan on the left and the render on the right at one height.
 The Vilna scans used were the Internet Archive's `Talmud_Bavli_Vilna_images` (Public Domain Mark), and they stay
-outside the repository. `-PdafPageTexts=/folder` reads `texts/bavli/<Tractate>.txt|.idx` from that folder before the
-app's own, to try another Gemara edition without building it in.
+outside the repository. `-PdafPageWording=/folder` sets the Gemara in the Vilna wording from its downloads unpacked there
+(`vilna-berakhot/Berakhot.tb` …), and `-PdafPageSquareFont=/file.ttf` sets it in another font, to try one.
 
 The proportions in `DafPageSpec` were measured on the scan of Berakhot 2a: the column widths and gaps, the margins, and
 the line pitch of each kind of text. Only those measurements were taken; nothing of the scan is in the app.
+
+### The Gemara in the Vilna wording
+
+The reader's Bavli (the William Davidson text) spells out the abbreviations the Vilna print keeps, so set as a page its
+Gemara runs a third to three quarters longer than the print's. The page view sets it instead in Hebrew Wikisource's
+Talmud Bavli (CC BY-SA 4.0, by way of Sefaria's export, already pinned in `sources.lock.tsv`), the Vilna wording,
+abbreviations and all, segment for segment as the Davidson text. With it the Gemara breaks almost line for line as
+printed.
+
+```
+python3 -I tools/learning-texts/vilna_wording.py          # build/page-texts/vilna-<tractate>.zip and the manifest
+python3 -I tools/learning-texts/vilna_wording.py survey   # what is left in brackets, to check the cleaning
+```
+
+Changed: the markup (as `build.py` cleans the Bavli), the verse references Wikisource adds in brackets (the print gives
+them in its Torah Or margin), and ASCII quote marks, which become ׳ and ״. A bracket of Vilna's own ("(לא)", "(אמר
+רב)") has no book name, and stays.
+
+Each tractate is a download of its own, 11-212 KB (3.4 MB for all 37; Shekalim has none, its Vilna pages being the
+Yerushalmi's), in the commentary packs' format, listed in `app/src/main/assets/tzurat-hadaf/vilna-wording.tsv` and kept
+apart from the commentaries, so the reader never lists it. The page uses an amud's wording only where its segments
+match the reader's text, and sets the reader's text otherwise or without the download. Publishing: upload
+`build/page-texts/*.zip` to the release the manifest's `#base` names (texts-3), with the commentary packs.
+
+A narrower square font was tried against the scans (Noto Serif Hebrew at 62.5-87.5% of its width): it puts more words
+on a line than the print, so it was left out. Frank Ruhl Libre at the measured size breaks as the print does; the Gemara
+is set at its weight 500, as heavy as the print's type.
 
 ### Portal HaDaf HaYomi
 

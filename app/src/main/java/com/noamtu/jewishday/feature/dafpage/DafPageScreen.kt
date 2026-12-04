@@ -116,7 +116,7 @@ private const val SwipeShare = 0.2f
 fun DafPageScreen(
     onBack: () -> Unit,
     onOpenPortal: (ShasPage) -> Unit,
-    onOpenReader: (ShasPage) -> Unit,
+    onOpenReader: (page: ShasPage, line: String?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DafPageViewModel = hiltViewModel(),
 ) {
@@ -179,7 +179,7 @@ fun DafPageScreen(
                 DafPageLoad.Ready -> state.content?.let { content ->
                     PageCanvas(
                         content = content,
-                        onTap = { block -> if (block.kind == BlockKind.Gemara) onOpenReader(state.page) else opened = block },
+                        onTap = { block -> if (block.kind == BlockKind.Gemara) onOpenReader(state.page, block.address) else opened = block },
                         onSwipe = { towardsNext -> if (towardsNext) viewModel.showNext() else viewModel.showPrevious() },
                     )
                 }

@@ -213,7 +213,7 @@ private fun JewishDayNavHost(
                                 DafPageScreen(
                                     onBack = { navController.popBackStack() },
                                     onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
-                                    onOpenReader = { page -> navController.openDafInReader(page) },
+                                    onOpenReader = { page, line -> navController.openDafInReader(page, line) },
                                 )
                             }
                             composable(PortalRoute.Pattern) { entry ->
