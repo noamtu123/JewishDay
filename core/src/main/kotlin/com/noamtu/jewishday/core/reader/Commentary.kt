@@ -65,7 +65,9 @@ public data class CommentaryPack(
     val corpus: CommentaryCorpus,
     val nameEn: String,
     val nameHe: String,
+    // As the English and the Hebrew page word it (see CommentaryLicence in the app, which picks by language).
     val licence: String,
+    val licenceHe: String,
     val licenceUrl: String,
     val nonCommercial: Boolean,
     val tier: PackTier,
@@ -101,7 +103,7 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
         packs.filter { it.corpus == corpus && it.kind == PackKind.Introduction }
 
     public companion object {
-        private const val Columns = 15
+        private const val Columns = 16
 
         /** Reads commentary-packs.tsv: a row for each commentary. */
         public fun parse(text: String): CommentaryManifest {
@@ -120,16 +122,17 @@ public data class CommentaryManifest(val baseUrl: String, val packs: List<Commen
                             nameEn = fields[2],
                             nameHe = fields[3],
                             licence = fields[4],
-                            licenceUrl = fields[5],
-                            nonCommercial = fields[6] == "true",
-                            tier = requireNotNull(PackTier.entries.firstOrNull { it.id == fields[7] }) { "Unknown tier ${fields[7]}" },
-                            file = fields[8],
-                            bytes = fields[9].toLong(),
-                            sha256 = fields[10],
-                            books = fields[11].toInt(),
-                            credit = fields[12],
-                            creditHe = fields[13],
-                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[14] }) { "Unknown kind ${fields[14]}" },
+                            licenceHe = fields[5],
+                            licenceUrl = fields[6],
+                            nonCommercial = fields[7] == "true",
+                            tier = requireNotNull(PackTier.entries.firstOrNull { it.id == fields[8] }) { "Unknown tier ${fields[8]}" },
+                            file = fields[9],
+                            bytes = fields[10].toLong(),
+                            sha256 = fields[11],
+                            books = fields[12].toInt(),
+                            credit = fields[13],
+                            creditHe = fields[14],
+                            kind = requireNotNull(PackKind.entries.firstOrNull { it.id == fields[15] }) { "Unknown kind ${fields[15]}" },
                         )
                     }
                 }

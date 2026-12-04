@@ -14,6 +14,7 @@ Three ways, tried in this order for each comment:
 A comment none of these places is left out, and counted.
 """
 
+import bisect
 import collections
 import csv
 import os
@@ -47,6 +48,8 @@ BOOK_ALIASES = {"bereshit": "genesis", "bereishit": "genesis", "shemot": "exodus
 # least this share of them, and only for comments whose headword matches at least MIN_SCORE of its words in order.
 DH_PRECISION = 0.95
 MIN_SCORE = 0.75
+# How many of a comment's opening words place_in_order matches (the Rosh quotes a passage's first words).
+OPENING_WORDS = 6
 MIN_DH_TRIALS = 20
 
 
@@ -678,4 +681,98 @@ def place(corpus, base, comments, base_titles, links, glosses=None):
     for comment in comments:
         report[comment.how or "unplaced"] += 1
     report["dh_trusted"] = int(trusted)
+    return report
+
+
+def steady_run(positions):
+    """The indexes of the longest run of [positions] (None skipped) that never goes back: the comments in the text's order."""
+    tails, links, ends = [], {}, []  # patience sorting, non-decreasing
+    for i, at in enumerate(positions):
+        if at is None:
+            continue
+        k = bisect.bisect_right(tails, at)
+        if k == len(tails):
+            tails.append(at)
+            ends.append(i)
+        else:
+            tails[k] = at
+            ends[k] = i
+        links[i] = ends[k - 1] if k else None
+    run, i = [], ends[-1] if ends else None
+    while i is not None:
+        run.append(i)
+        i = links[i]
+    return set(run)
+
+
+def opening_place(comment, candidates, low, high):
+    """
+    The index of the segment, of [candidates] between [low] and [high] (either None), that the comment's opening
+    words quote: the best run of them found there, the first such segment; None when no segment has most of them.
+    """
+    words = words_of(re.split(r"[.:]", re.sub(r"<[^>]*>", "", comment), maxsplit=1)[0])
+    while words and is_leader(words[0]):
+        words = words[1:]
+    words = words[:OPENING_WORDS]
+    if len(words) < 3:
+        return None
+    best, at = 0.0, None
+    for i in range(low or 0, (high if high is not None else len(candidates) - 1) + 1):
+        score = dh_score(words, candidates[i][1])
+        if score > best:
+            best, at = score, i
+    return at if best >= MIN_SCORE else None
+
+
+def place_in_order(base, comments, base_titles):
+    """
+    For a work that goes through each tractate in order, a comment per passage that opens with the passage's own
+    words (the Rosh, by chapter and siman): places each comment nothing placed yet on the segment its opening words
+    quote, between the comments before and after it that are placed in the text's order. Tried first on those placed
+    comments, each between its neighbours; used only if that finds their amud DH_PRECISION of the time (at least
+    MIN_DH_TRIALS tries). Returns {"tried", "right", "right_line", "placed", "trusted"}.
+    """
+    report = collections.Counter()
+    groups = collections.defaultdict(list)
+    for comment in comments:
+        if comment.how == "heading":
+            continue
+        book = node_book(base, comment.node[1], base_titles)
+        if book:
+            groups[book[0]].append((comment, book))
+    plans = []
+    for name, group in groups.items():
+        candidates = list(group[0][1][1].items())
+        index = {address: i for i, (address, _) in enumerate(candidates)}
+        at = [index.get(c.address) if c.how and c.book == name else None for c, _ in group]
+        steady = steady_run(at)
+        anchors = [at[i] if i in steady else None for i in range(len(group))]
+        kept = sorted(steady)
+        for k, i in enumerate(kept):
+            low = anchors[kept[k - 1]] if k else None
+            high = anchors[kept[k + 1]] if k + 1 < len(kept) else None
+            found = opening_place(group[i][0].raw, candidates, low, high)
+            if found is not None:
+                report["tried"] += 1
+                report["right_line"] += found == anchors[i]
+                report["right"] += section_of("bavli", candidates[found][0]) == section_of("bavli", candidates[anchors[i]][0])
+        plans.append((name, group, candidates, anchors))
+    trusted = report["tried"] >= MIN_DH_TRIALS and report["right"] >= DH_PRECISION * report["tried"]
+    report["trusted"] = int(trusted)
+    if not trusted:
+        return report
+    for name, group, candidates, anchors in plans:
+        low = None
+        for i, (comment, _) in enumerate(group):
+            if anchors[i] is not None:
+                low = anchors[i]
+                continue
+            if comment.how:
+                continue
+            high = next((a for a in anchors[i + 1:] if a is not None), None)
+            found = opening_place(comment.raw, candidates, low, high)
+            if found is not None:
+                comment.book, comment.address, comment.how = name, candidates[found][0], "headword"
+                low = found
+                report["placed"] += 1
     return report

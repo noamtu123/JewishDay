@@ -72,7 +72,7 @@ class LearningTextsViewModelTest {
     private val yachin = zip("mishnah-yachin")
 
     private fun pack(id: String, tier: PackTier, data: ByteArray? = null, corpus: CommentaryCorpus = CommentaryCorpus.Bavli) = CommentaryPack(
-        id = id, corpus = corpus, nameEn = id, nameHe = id, licence = "Public domain", licenceUrl = "", nonCommercial = false,
+        id = id, corpus = corpus, nameEn = id, nameHe = id, licence = "Public domain", licenceHe = "נחלת הכלל", licenceUrl = "", nonCommercial = false,
         tier = tier, file = if (data == null) "" else "$id.zip", bytes = data?.size?.toLong() ?: 0, sha256 = data?.let(::sha256) ?: "",
         books = 1, credit = "", creditHe = "",
     )

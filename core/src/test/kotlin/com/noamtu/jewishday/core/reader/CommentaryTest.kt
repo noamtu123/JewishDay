@@ -101,10 +101,10 @@ class CommentaryTest {
     fun theManifestListsEveryCommentaryWithItsTier() {
         val manifest = CommentaryManifest.parse(
             "# comment\n#base\thttps://example.org/texts-3/\n# id\tcorpus\n" +
-                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\t\tfalse\tbasic\t\t4000000\t\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
-                "bavli-ritva\tbavli\tRitva\tריטב״א\tPublic domain\t\tfalse\tpack\tbavli-ritva.zip\t3000000\tabc\t17\tMunkatch.\tמונקאטש.\tcommentary\n" +
-                "bavli-meiri\tbavli\tMeiri\tמאירי\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\textended\tbavli-meiri.zip\t7000000\tdef\t30\tWarsaw.\tורשא.\tcommentary\n" +
-                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\t\ttrue\tpack\tx.zip\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
+                "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\tנחלת הכלל\t\tfalse\tbasic\t\t4000000\t\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
+                "bavli-ritva\tbavli\tRitva\tריטב״א\tPublic domain\tנחלת הכלל\t\tfalse\tpack\tbavli-ritva.zip\t3000000\tabc\t17\tMunkatch.\tמונקאטש.\tcommentary\n" +
+                "bavli-meiri\tbavli\tMeiri\tמאירי\tCC BY-NC 4.0\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\textended\tbavli-meiri.zip\t7000000\tdef\t30\tWarsaw.\tורשא.\tcommentary\n" +
+                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\tCC BY-NC 4.0\t\ttrue\tpack\tx.zip\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
         )
         assertEquals("https://example.org/texts-3/", manifest.baseUrl)
         assertEquals(listOf("bavli-rashi", "bavli-ritva", "bavli-meiri"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
@@ -113,6 +113,7 @@ class CommentaryTest {
         assertEquals(listOf("bavli-meiri"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Extended).map { it.id })
         assertTrue(manifest.pack("bavli-meiri")!!.nonCommercial)
         assertEquals(7_000_000L, manifest.pack("bavli-meiri")!!.bytes)
+        assertEquals("נחלת הכלל", manifest.pack("bavli-ritva")!!.licenceHe)
         // Introductions are offered where a book begins, never among a line's commentaries.
         assertTrue(manifest.packsFor(CommentaryCorpus.Rambam).isEmpty())
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.introductionsFor(CommentaryCorpus.Rambam).map { it.id })
@@ -188,6 +189,12 @@ class CommentaryTest {
         // Every corpus has its basic commentaries and a pack; a work split by licence is one commentary.
         assertTrue(CommentaryCorpus.entries.all { corpus -> PackTier.entries.take(2).all { manifest.tier(corpus, it).isNotEmpty() } })
         assertTrue(manifest.packs.none { it.id.endsWith("-more") })
+        // Every licence line in Hebrew too, with nothing left in English but the licences' own names.
+        val english = Regex("""[A-Za-z]+""")
+        manifest.packs.forEach { pack ->
+            val words = english.findAll(pack.licenceHe).map { it.value }.toSet() - setOf("CC", "BY", "NC", "SA")
+            assertTrue("${pack.id}: ${pack.licenceHe}", pack.licenceHe.isNotBlank() && words.isEmpty())
+        }
         assertEquals(listOf("rambam-steinsaltz-introductions"), manifest.packs.filter { it.kind == PackKind.Introduction }.map { it.id })
     }
 }

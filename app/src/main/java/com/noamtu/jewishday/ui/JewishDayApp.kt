@@ -38,10 +38,12 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.feature.about.AboutScreen
 import com.noamtu.jewishday.feature.about.TextSourcesScreen
@@ -201,7 +203,16 @@ private fun JewishDayNavHost(
                                     onOpenReader = { link -> navController.navigateSecondaryTo(ReaderRoute.of(link.track, link.date)) },
                                 )
                             }
-                            composable(ReaderRoute.Pattern) {
+                            composable(
+                                ReaderRoute.Pattern,
+                                // The line to open the day at, when one is asked for (see ReaderRoute).
+                                arguments = listOf(
+                                    navArgument(ReaderRoute.LineArg) {
+                                        type = NavType.StringType
+                                        nullable = true
+                                    },
+                                ),
+                            ) {
                                 ReaderScreen(
                                     onBack = { navController.popBackStack() },
                                     onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) },

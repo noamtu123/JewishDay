@@ -35,6 +35,9 @@ TORAH_VERSION = "Miqra according to the Masorah"
 SCHEMA = "schema|"
 
 MIN_PLACED = 0.90
+# Works that go through each tractate in order, a comment per passage opening with its words: what links leave
+# unplaced is placed by those words, between its placed neighbours (placement.place_in_order).
+IN_ORDER = {"bavli-rosh"}
 
 # A Bavli work keyed by daf that places under MIN_PLACED of its comments on their lines: the rest are filed under
 # the amud itself (the address "12b"), which the reader shows below a line's own comments, when the work's dafs
@@ -379,6 +382,7 @@ def build_work(work, rows, base, links, clean, gloss=None):
     placed = collections.defaultdict(lambda: collections.defaultdict(list))  # book -> address -> comments
     versions, used_schemas, licences, non_commercial, no_base, unlinked = [], [], {}, False, set(), set()
     dh = [0, 0]
+    in_order = collections.Counter()
     amud_check = [0, 0]  # linked comments of daf-keyed nodes whose link is on their own amud, of how many
     sequences = []  # per book of the work: [(amud a line placement puts it on or None, text, own amud or None, row)]
     for row in titles:
@@ -393,6 +397,11 @@ def build_work(work, rows, base, links, clean, gloss=None):
                                  gloss if work["id"] in GLOSSED else None)
         dh[0] += report["dh_right"]
         dh[1] += report["dh_tried"]
+        if work["id"] in IN_ORDER:
+            ordered = placement.place_in_order(base, comments, base_titles)
+            for key in ("tried", "right", "right_line", "placed", "trusted"):
+                in_order[key] += ordered[key]
+            in_order["titles"] += 1
         books = set()
         sequence, title_check = [], [0, 0]
         sequences.append((sequence, title_check))
@@ -478,8 +487,12 @@ def build_work(work, rows, base, links, clean, gloss=None):
         excluded = f"places only {share:.1%} of its comments"
         if work["corpus"] in SECTIONED:
             excluded += ", and none of the rest can be filed under its amud for sure"
+        if in_order["tried"]:
+            excluded += (f"; by its opening words, in order, its linked comments land on the amud the link names "
+                         f"{in_order['right'] / in_order['tried']:.1%} of the time ({in_order['tried']} tried; "
+                         f"{placement.DH_PRECISION:.0%} needed)")
     credit, credit_he = credits(used_schemas, versions) if versions else ("", "")
     return files, {"comments": total, "placed": share, "how": how, "books": len(placed), "licences": licences,
                    "non_commercial": non_commercial, "credit": credit, "credit_he": credit_he, "excluded": excluded,
-                   "dh": dh, "by_amud": by_amud, "amud_check": amud_check, "neighbours": neighbours, "torah_only": bool(placed) and all(book in TORAH for book in placed),
+                   "dh": dh, "in_order": in_order, "by_amud": by_amud, "amud_check": amud_check, "neighbours": neighbours, "torah_only": bool(placed) and all(book in TORAH for book in placed),
                    "torah": sum(1 for book in placed if book in TORAH)}

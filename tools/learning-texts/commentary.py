@@ -16,6 +16,7 @@ import collections
 import shutil
 import concurrent.futures
 import difflib
+import functools
 import hashlib
 import io
 import json
@@ -68,18 +69,22 @@ TIERS = {
                  "yerushalmi-beur-hagra"],
     },
     "mishnah": {
-        "basic": ["mishnah-bartenura", MISHNAH_EXPLANATION],
+        # And what the Vilna Shas prints around Kinnim and Middot (checked against its 1885 printing, archive.org
+        # "talmud-bavli-shas-vilna_images", vol. 19), for the daf yomi's days there, as far as Sefaria has it: the
+        # Raavad on Kinnim (beside an anonymous פירוש, Tosafot, the Raza and the Rosh, which Sefaria lacks) and
+        # R' Shemaiah on Middot (beside the Rambam, in the pack, and the Rosh, which Sefaria lacks).
+        "basic": ["mishnah-bartenura", MISHNAH_EXPLANATION, "mishnah-raavad", "mishnah-r-shemaiah-on-mishnah-middot"],
         "pack": ["mishnah-tosafot-yom-tov", "mishnah-ikar-tosafot-yom-tov", "mishnah-yachin", "mishnah-boaz", "mishnah-rambam",
                  "mishnah-rash-mishantz", "mishnah-melekhet-shelomoh", "mishnah-tosafot-rabbi-akiva-eiger", "mishnah-rabbeinu-yonah",
                  "mishnah-midrash-shmuel-on-avot"],
     },
     "rambam": {
         # The commentaries printed on the page around the Rambam in the usual editions (he.wikipedia.org, "נושאי כליו
-        # של הרמב"ם"), but for Hagahot Maimoniyot, which Sefaria does not have.
+        # של הרמב"ם"), but for Hagahot Maimoniyot, which Sefaria does not have; and Steinsaltz's introductions.
         "basic": ["rambam-raavad", "rambam-maggid-mishneh", "rambam-kessef-mishneh", "rambam-lechem-mishneh", "rambam-migdal-oz",
-                  "rambam-mishneh-lamelech"],
-        "pack": ["rambam-ohr-sameach", "rambam-kiryat-sefer", "rambam-commentary-of-mahari-kurkus-and-radbaz",
-                 "rambam-steinsaltz-introductions"],
+                  "rambam-mishneh-lamelech", "rambam-commentary-of-mahari-kurkus-and-radbaz", "rambam-yekar-tiferet",
+                  "rambam-steinsaltz-introductions"],
+        "pack": ["rambam-ohr-sameach", "rambam-kiryat-sefer"],
     },
     "tanakh": {
         "basic": ["tanakh-rashi", "tanakh-metzudat-david", "tanakh-metzudat-zion"],
@@ -97,8 +102,6 @@ MERGES = {
         "rambam-yekar-tiferet", "tanakh-alshich", "tanakh-immanuel-of-rome", "tanakh-malbim", "tanakh-malbim-beur-hamilot",
         "tanakh-radak", "tanakh-ramban")},
 }
-MORE_BOOKS = {"bavli": "some tractates", "yerushalmi": "some tractates", "mishnah": "some tractates",
-              "rambam": "some books", "tanakh": "some books"}
 
 # Where the Vilna Shas prints another commentary in Rashi's column, marked by a note it prints in the text, the
 # comments after that note are filed as that commentary, under its own name: (pack, book) -> [(the note's words, the
@@ -108,7 +111,7 @@ MORE_BOOKS = {"bavli": "some tractates", "yerushalmi": "some tractates", "mishna
 SPLITS = {("bavli-rashi", "Makkot"): [("לשון תלמידו ר' יהודה בר' נתן", "bavli-riban")]}
 SPLIT_PACKS = {
     "bavli-riban": {
-        "nameEn": "Riban", "nameHe": "ריב״ן", "licence": "Public domain", "licenceUrl": "", "nonCommercial": False,
+        "nameEn": "Riban", "nameHe": "ריב״ן", "labels": {"Makkot": ("Public domain", "")}, "nonCommercial": False,
         "credit": "R. Yehuda ben Natan, Rashi's son-in-law and student, who went on with Rashi's commentary on Makkot "
                   "from 19b, as the Vilna edition prints it (Romm, 1880-86). Via Sefaria.",
         "creditHe": "ר׳ יהודה בן נתן, חתנו ותלמידו של רש״י, שהשלים את פירושו למכות מדף יט ע״ב, כפי שנדפס בדפוס וילנא "
@@ -346,27 +349,62 @@ LICENCE_LABELS = {"Public Domain": PUBLIC_DOMAIN, "PD": PUBLIC_DOMAIN, "CC0": ("
                   "CC-BY": CC_BY, "CC-BY-SA": CC_BY_SA, "CC-BY-NC": CC_BY_NC}
 
 
-def pack_licence(default, by_book):
-    """
-    The licence a pack shows: its own (Torat Emet's terms, say) when every book carries the expected field, else the
-    commonest one with the exceptions named ("Public domain; Sanhedrin: CC BY-SA 4.0").
-    """
+def book_labels(default, by_book):
+    """Each book's licence (label, url), from its version's licence field: [default] for one it gives none we know."""
     if default == TORAT_EMET:
         # Sefaria labels Torat Emet's files "Public Domain" or "unknown"; Torat Emet's own terms are what bind.
-        return default
-    # Compare what is shown: "PD" and "Public Domain" are one licence.
-    labels = {book: LICENCE_LABELS.get(field, default) for book, field in by_book.items()}
-    counts = {}
-    for label in labels.values():
-        counts[label] = counts.get(label, 0) + 1
-    if len(counts) <= 1:
-        return default
-    main = max(counts, key=counts.get)
-    others = [f"{', '.join(sorted(b for b, l in labels.items() if l == other))}: {other[0]}"
-              for other in sorted(counts) if other != main]
-    # The stricter terms' link, since they bind the books they cover.
-    strictest = [other[1] for other in sorted(counts) if other != main and other[1]]
-    return f"{main[0]}; " + "; ".join(others), (strictest[0] if strictest else main[1])
+        return {book: default for book in by_book}
+    return {book: LICENCE_LABELS.get(field, default) for book, field in by_book.items()}
+
+
+# Licences from the most to the least restrictive: a commentary under several links to the strictest's terms.
+STRICTNESS = [TORAT_EMET, CC_BY_NC, UNSTATED, CC_BY_SA, CC_BY, ("CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"),
+              PUBLIC_DOMAIN]
+LABELS_HE = {PUBLIC_DOMAIN[0]: "נחלת הכלל", UNSTATED[0]: "לא צוין בספריא; CC BY-NC, כהנחיית ספריא"}
+TORAH_HE = {"Genesis": "בראשית", "Exodus": "שמות", "Leviticus": "ויקרא", "Numbers": "במדבר", "Deuteronomy": "דברים"}
+
+
+@functools.lru_cache(maxsize=None)
+def hebrew_book_names():
+    """{(corpus, book): its Hebrew name}, from the base texts' own Sefaria files ("משנה ערכין" is "ערכין")."""
+    names = {("tanakh", book): name for book, name in TORAH_HE.items()}
+    prefixes = ("משנה תורה, ", "תלמוד ירושלמי ", "משנה ")
+    for row in sources.read_lock(build.LOCK):
+        if row[0] in BASE_DEPTH:
+            title = json.loads(works.read_checked(row))["heTitle"]
+            for prefix in prefixes:
+                title = title.removeprefix(prefix)
+            names[(row[0], row[1])] = title
+    return names
+
+
+def hebrew_name(names, corpus, book):
+    """[book]'s Hebrew name, as a work's files name it ("Bava_Batra"; "Avot" for the base text's "Pirkei Avot")."""
+    book = book.replace("_", " ")
+    return names.get((corpus, book)) or names[(corpus, BOOK_ALIASES.get(book, book))]
+
+
+BOOK_ALIASES = {"Avot": "Pirkei Avot"}
+
+
+def licence_lines(corpus, labels):
+    """
+    (English, Hebrew, link) of a commentary's licence from each book's ([labels]: book -> (label, url), or a tuple of
+    them for a book whose comments come under more than one): the commonest, then each other with its books, a book
+    under several named "in part" under each but the commonest; the link is the strictest's.
+    """
+    names = hebrew_book_names()
+    counts = collections.Counter(label for value in labels.values() for label in (value if isinstance(value[0], tuple) else (value,)))
+    main = max(sorted(counts), key=lambda label: (counts[label], -STRICTNESS.index(label)))
+    english, hebrew = [main[0]], [LABELS_HE.get(main[0], main[0])]
+    for label in sorted((label for label in counts if label != main), key=STRICTNESS.index):
+        books = sorted(book for book, value in labels.items() if label in (value if isinstance(value[0], tuple) else (value,)))
+        mixed = {book for book in books if isinstance(labels[book][0], tuple)}
+        english.append(", ".join(book + (" (in part)" if book in mixed else "") for book in books) + f": {label[0]}")
+        hebrew.append(", ".join(hebrew_name(names, corpus, book) + (" (בחלקו)" if book in mixed else "") for book in books)
+                      + f": {LABELS_HE.get(label[0], label[0])}")
+    link = next(label[1] for label in STRICTNESS if label in counts and label[1]) if any(l[1] for l in counts) else ""
+    return "; ".join(english), "; ".join(hebrew), link
 
 
 # How deep each corpus's base text is, and how a position in it becomes the reader's address.
@@ -712,6 +750,7 @@ def merge_works(manifest):
             continue
         shared = {name[:-4] for name in WORK_FILES[part_id] if name.endswith(".idx")} & {
             name[:-4] for name in WORK_FILES[into_id] if name.endswith(".idx")}
+        mixed = set()
         for book in sorted(shared):
             # A book both versions have: the main version's comments, and the other's only where it has none (verses
             # or segments it leaves out), joined in the text's order.
@@ -719,6 +758,8 @@ def merge_works(manifest):
             covered = {address for address, _ in ours}
             added = [entry for entry in theirs if entry[0] not in covered]
             write_book(WORK_FILES[into_id], book, sorted(ours + added, key=lambda entry: address_key(entry[0])))
+            if added:
+                mixed.add(book.replace("_", " "))
             print(f"{part_id}: {book}: {len(ours)} comments of {into_id} kept, {len(added)} of its {len(theirs)} added "
                   f"where {into_id} has none")
         WORK_FILES[into_id].update({name: content for name, content in WORK_FILES[part_id].items()
@@ -726,9 +767,12 @@ def merge_works(manifest):
         into.setdefault("parts", []).append(part)
         into["books"] += part["books"] - len(shared)
         into["nonCommercial"] = into["nonCommercial"] or part["nonCommercial"]
-        if part["licence"] != into["licence"]:
-            into["licence"] = f"{into['licence']}; {MORE_BOOKS[into['corpus']]}: {part['licence']}"
-            into["licenceUrl"] = into["licenceUrl"] or part["licenceUrl"]
+        # Each book keeps its licence; a book both give comments to comes under both, where they differ.
+        labels = dict(into["labels"])
+        for book, label in part["labels"].items():
+            if book not in labels or (book in mixed and labels[book] != label):
+                labels[book] = (labels[book], label) if book in labels else label
+        into["labels"] = labels
         manifest.remove(part)
         print(f"{part_id}: merged into {into_id}")
 
@@ -738,8 +782,9 @@ def notice(work):
     parts = [work] + work.get("parts", [])
     lines = [f"{work['nameEn']} / {work['nameHe']}"]
     for part in parts:
-        lines += [part["credit"], part["creditHe"],
-                  f"Licence: {part['licence']}" + (f" ({part['licenceUrl']})" if part["licenceUrl"] else "")]
+        english, hebrew, link = licence_lines(work["corpus"], part["labels"])
+        lines += [part["credit"], part["creditHe"], f"Licence: {english}" + (f" ({link})" if link else ""),
+                  f"רישיון: {hebrew}"]
     if work["nonCommercial"]:
         lines.append("For non-commercial use only.")
     return ("\n".join(lines) + "\n").encode()
@@ -766,6 +811,8 @@ def assemble(manifest):
         if stale.endswith(".zip"):
             os.remove(os.path.join(OUT, stale))
     for work in manifest:
+        work["licence"], work["licenceHe"], work["licenceUrl"] = licence_lines(work["corpus"], work["labels"])
+    for work in manifest:
         files = blocked_files(dict(WORK_FILES[work["id"]], **{"NOTICE.txt": notice(work)}))
         if notes_file(work["id"]):
             files["notes.tsv"] = notes_file(work["id"])
@@ -785,7 +832,7 @@ def assemble(manifest):
         for tier in ("basic", "pack", "extended"):
             chosen = [work for work in manifest if work["corpus"] == corpus and work["tier"] == tier]
             print(f"{corpus} {tier}: {len(chosen)} commentaries, {sum(work['bytes'] for work in chosen) / 1e6:.1f} MB")
-    columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceUrl", "nonCommercial", "tier", "file", "bytes",
+    columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceHe", "licenceUrl", "nonCommercial", "tier", "file", "bytes",
                "sha256", "books", "credit", "creditHe", "kind"]
     cell = lambda value: str(value).lower() if isinstance(value, bool) else str(value)
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
@@ -868,12 +915,12 @@ def build_packs():
             totals["books"] += 1
             files[f"{name}.txt"] = ("\n".join(lines) + "\n").encode()
             files[f"{name}.idx"] = ("\n".join(index) + "\n").encode()
-        licence, licence_url = pack_licence((licence, licence_url), licence_by_book)
+        labels = book_labels((licence, licence_url), licence_by_book)
         archive = deterministic_zip(files)
         WORK_FILES[pack_id] = files
         manifest.append({
             "id": pack_id, "corpus": corpus, "nameEn": name_en, "nameHe": name_he, "credit": credit, "creditHe": credit_he,
-            "licence": licence, "licenceUrl": licence_url, "nonCommercial": non_commercial, "books": totals["books"],
+            "labels": labels, "nonCommercial": non_commercial, "books": totals["books"],
             "kind": "introduction" if pack_id in INTRODUCTIONS else "commentary",
         })
         share = totals["matched"] / totals["groups"] if totals["groups"] else 0
@@ -942,9 +989,6 @@ def build_works(work_rows, manifest):
             print(f"  left out {work['id']}: {totals['excluded']}")
             continue
         labels = {book: WORK_LICENCES[field] for book, field in totals["licences"].items()}
-        counts = collections.Counter(labels.values())
-        main = max(sorted(counts), key=counts.get)
-        licence, licence_url = main if len(counts) == 1 else work_licence(main, labels)
         archive = deterministic_zip(files)
         file_name = f"{work['id']}.zip"
         if totals["torah_only"]:
@@ -957,21 +1001,13 @@ def build_works(work_rows, manifest):
         WORK_FILES[work["id"]] = files
         manifest.append({
             "id": work["id"], "corpus": work["corpus"], "nameEn": work["name_en"], "nameHe": work["name_he"],
-            "credit": totals["credit"], "creditHe": totals["credit_he"], "licence": licence, "licenceUrl": licence_url,
+            "credit": totals["credit"], "creditHe": totals["credit_he"], "labels": labels,
             "nonCommercial": totals["non_commercial"], "books": totals["books"], "kind": "commentary",
         })
         report.append((work["id"], totals, len(archive)))
         print(f"{work['id']}: {totals['books']} books, {totals['comments']} comments, {totals['placed']:.2%} placed, "
               f"{len(archive) / 1e6:.2f} MB")
     return report + [(pack_id, dict(totals, torah_only_pack=True), size) for pack_id, totals, size in torah_only], left_out
-
-
-def work_licence(main, labels):
-    """The main licence with the books under another named, the stricter terms' link given."""
-    others = sorted({label for label in labels.values() if label != main})
-    named = [f"{', '.join(sorted(b for b, l in labels.items() if l == other))}: {other[0]}" for other in others]
-    strictest = [other[1] for other in others if other[1]]
-    return f"{main[0]}; " + "; ".join(named), (strictest[-1] if strictest else main[1])
 
 
 def write_works_report(out, work_rows, report, left_out):
