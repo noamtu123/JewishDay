@@ -98,7 +98,7 @@ fun TextSourcesScreen(
                     Entry(
                         name = names.getValue(pack.id),
                         detail = CalendarText.CommentaryCredit(pack).asUiText().resolve(),
-                        licence = licenceText(pack.licence),
+                        licence = licenceText(pack),
                         licenceUrl = pack.licenceUrl.ifBlank { null },
                     )
                 }

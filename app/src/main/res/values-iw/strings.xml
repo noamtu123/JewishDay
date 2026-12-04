@@ -433,8 +433,6 @@
     <string name="about_texts_terms">תנאי תורת אמת</string>
     <!-- A text's licence: free of copyright. -->
     <string name="about_licence_public_domain">נחלת הכלל</string>
-    <!-- A commentary's licence when Sefaria does not state one: Sefaria asks that it be treated as CC BY-NC. Keep CC BY-NC. -->
-    <string name="licence_unstated">לא צוין; CC BY-NC, כהנחיית ספריא</string>
     <string name="reader_line_spacing">ריווח שורות</string>
     <string name="reader_line_spacing_compact">צפוף</string>
     <string name="reader_line_spacing_normal">רגיל</string>

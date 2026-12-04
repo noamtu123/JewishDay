@@ -5,6 +5,8 @@ package com.noamtu.jewishday.feature.reader
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -172,7 +174,9 @@ fun ReaderScreen(
     }
 
     key(state.date, state.load) {
-        val listState = rememberLazyListState(state.scroll?.item ?: 0, state.scroll?.offset ?: 0)
+        // The line the reader was opened at, if it is in the portion: the list opens on it (the header is item 0).
+        val line = state.line?.let { address -> state.portion?.blocks?.indexOfFirst { it is ReaderBlock.Segment && it.address == address } }?.takeIf { it >= 0 }
+        val listState = if (line != null) rememberLazyListState(line + 1) else rememberLazyListState(state.scroll?.item ?: 0, state.scroll?.offset ?: 0)
         if (state.load == ReaderLoad.Ready) {
             RememberScroll(listState) { item, offset -> viewModel.saveScroll(state.date, item, offset) }
         }
@@ -222,6 +226,8 @@ fun ReaderScreen(
                             commented = commented,
                             tappable = tappable,
                             introduced = introduced,
+                            line = line,
+                            onLineShown = viewModel::lineShown,
                             onOpenCommentary = viewModel::openCommentary,
                             onOpenIntroduction = viewModel::openIntroduction,
                             onScale = { zoom -> viewModel.setTextScale(state.textScale * zoom) },
@@ -445,12 +451,27 @@ private fun ReaderText(
     commented: Set<CommentaryRef>,
     tappable: Set<CommentaryRef>,
     introduced: Set<CommentaryRef>,
+    line: Int?,
+    onLineShown: () -> Unit,
     onOpenCommentary: (ReaderBlock.Segment) -> Unit,
     onOpenIntroduction: (ReaderBlock.Introduction) -> Unit,
     onScale: (Float) -> Unit,
     onScaleDone: () -> Unit,
 ) {
     val portion = state.portion ?: return
+    // The line the reader was opened at is lit for a moment, then fades; after that the reader keeps its own place.
+    val lit = remember { line }
+    val glow = remember { Animatable(if (lit != null) 1f else 0f) }
+    val glowColor = MaterialTheme.colorScheme.primary
+    val lineShown by rememberUpdatedState(onLineShown)
+    LaunchedEffect(Unit) {
+        if (state.line == null) return@LaunchedEffect
+        if (lit != null) {
+            delay(LineLitMillis)
+            glow.animateTo(0f, tween(LineFadeMillis))
+        }
+        lineShown()
+    }
     val openLabel = stringResource(R.string.reader_commentary_open)
     val markColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     // The pinch handler outlives this composition; it must call the latest lambdas, not the first.
@@ -487,7 +508,7 @@ private fun ReaderText(
             ) {
                 item(key = "header") { PortionHeader(state) }
                 // Keyed by position: stage 2 hangs commentary on a segment's address, tapped from here.
-                itemsIndexed(portion.blocks, key = { index, _ -> index }) { _, block ->
+                itemsIndexed(portion.blocks, key = { index, _ -> index }) { index, block ->
                     when (block) {
                         is ReaderBlock.Heading -> BlockHeading(block.heading)
                         is ReaderBlock.Segment -> {
@@ -503,6 +524,7 @@ private fun ReaderText(
                                         start = if (block.note) 16.dp else 0.dp,
                                         bottom = if (block.book.collection == TextCollection.Tanakh) state.lineSpacing.verseGap else state.lineSpacing.paragraphGap,
                                     )
+                                    .then(if (index == lit) Modifier.drawBehind { drawRect(glowColor.copy(alpha = LineGlow * glow.value)) } else Modifier)
                                     // A quiet mark at the line's start: there is commentary on it on the phone.
                                     .then(if (hasCommentary) Modifier.startMark(markColor) else Modifier)
                                     .then(
@@ -655,6 +677,10 @@ private fun DayBar(state: ReaderUiState, onPrevious: () -> Unit, onNext: () -> U
         }
     }
 }
+
+private const val LineLitMillis = 1_200L
+private const val LineFadeMillis = 1_000
+private const val LineGlow = 0.16f
 
 /** Saves where the list rests, a moment after it stops moving. */
 @Composable

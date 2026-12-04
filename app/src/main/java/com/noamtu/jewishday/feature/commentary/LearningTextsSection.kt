@@ -240,7 +240,7 @@ private fun CommentaryRowView(row: CommentaryRow, name: String, viewModel: Learn
         }
         if (details) {
             Text(
-                text = uiText(R.string.learning_texts_credit, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(licenceText(row.pack.licence))).resolve(),
+                text = uiText(R.string.learning_texts_credit, CalendarText.CommentaryCredit(row.pack).asUiText(), verbatim(licenceText(row.pack))).resolve(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -289,14 +289,7 @@ private fun ordered(packs: List<CommentaryPack>): List<Pair<CommentaryPack, Stri
     return orderedPacks(packs, { it }, { names.getValue(it.id) }, locale).map { it to names.getValue(it.id) }
 }
 
-/**
- * A commentary's licence as the manifest words it (in English), with its two phrases that are words rather than names
- * in the app's language: "Public domain", and the note on a licence Sefaria leaves unstated.
- */
+/** A commentary's licence, as the manifest words it in the app's language. */
 @Composable
-fun licenceText(licence: String): String = licence
-    .replace(UnstatedLicence, stringResource(R.string.licence_unstated))
-    .replace(PublicDomain, stringResource(R.string.about_licence_public_domain))
-
-private const val UnstatedLicence = "Licence not stated by Sefaria; treated as CC BY-NC per Sefaria's guidance"
-private const val PublicDomain = "Public domain"
+fun licenceText(pack: CommentaryPack): String =
+    if (AppLocales.displayLocale(LocalConfiguration.current).language in setOf("he", "iw")) pack.licenceHe else pack.licence

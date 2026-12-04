@@ -86,7 +86,9 @@ and `NOTICE.txt`: its name, who it is by, the edition, and its licence. The buil
 sorted entries), so a rebuild from the same lock gives byte-identical zips. It writes, and these are committed:
 
 - `app/src/main/assets/commentary-packs.tsv`: the manifest the app reads, a row per commentary: its id, corpus, names,
-  licence, tier, file, size and SHA-256 (empty when built in), books, credit and kind.
+  licence in English and in Hebrew (the commonest first, then each other with its books, a book that mixes two marked
+  "in part") and its link (the strictest's), whether it is non-commercial, tier, file, size and SHA-256 (empty when
+  built in), books, credit and kind.
 - `tools/learning-texts/commentary-alignment.md`: how many of each commentary's comments land on a segment of the
   bundled base text, the volumes left out for their licence field, and the first misses.
 

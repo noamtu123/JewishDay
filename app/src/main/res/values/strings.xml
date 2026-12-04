@@ -786,8 +786,6 @@
     <string name="about_texts_terms">Torat Emet\'s terms</string>
     <!-- A text's licence: free of copyright. -->
     <string name="about_licence_public_domain">Public domain</string>
-    <!-- A commentary's licence when Sefaria does not state one: Sefaria asks that it be treated as CC BY-NC. Keep CC BY-NC. -->
-    <string name="licence_unstated">Not stated; CC BY-NC, as Sefaria advises</string>
     <!-- Reader: spoken name of the button that changes the space between lines. -->
     <string name="reader_line_spacing">Line spacing</string>
     <!-- Reader: spoken state of the line spacing button: lines close together. -->

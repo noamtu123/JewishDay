@@ -2,6 +2,7 @@
 
 package com.noamtu.jewishday.feature.reader
 
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -45,13 +46,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The reader's route: one track's reading for one civil day. */
+/**
+ * The reader's route: one track's reading for one civil day, and optionally the [line] to open it at — a segment's
+ * address in its book, as [ReaderBlock.Segment.address] gives it ("2a:5" in the Bavli), the first line of the portion
+ * with that address. The reader opens with that line at the top and lights it for a moment; without one, where the
+ * reader last left the day.
+ */
 object ReaderRoute {
-    const val Pattern = "reader/{track}/{date}"
+    const val Pattern = "reader/{track}/{date}?line={line}"
     const val TrackArg = "track"
     const val DateArg = "date"
+    const val LineArg = "line"
 
-    fun of(track: OfflineLearningTrack, date: LocalDate): String = "reader/${track.type.storageValue}/$date"
+    fun of(track: OfflineLearningTrack, date: LocalDate, line: String? = null): String =
+        "reader/${track.type.storageValue}/$date" + (line?.let { "?line=${Uri.encode(it)}" } ?: "")
 }
 
 /** One commentary in the sheet: the pack, and its comments on the line and on the line's whole amud or chapter. */
@@ -94,6 +102,8 @@ data class ReaderUiState(
     val lineSpacing: LineSpacing = LineSpacing.Normal,
     // Where to open the list: the remembered place in this day's portion, or the top.
     val scroll: ReaderScroll? = null,
+    // The line the reader was opened at (see ReaderRoute), until it has been shown.
+    val line: String? = null,
     val previousDay: LocalDate? = null,
     val nextDay: LocalDate? = null,
 )
@@ -112,6 +122,9 @@ class ReaderViewModel @Inject constructor(
     private val track: OfflineLearningTrack = savedStateHandle.get<String>(ReaderRoute.TrackArg)
         ?.let { value -> OfflineLearningTrack.entries.firstOrNull { it.type == DailyLearningType.fromStorageValue(value) } }
         ?: OfflineLearningTrack.DafYomiBavli
+
+    // The line asked for in the route: it belongs to the day the reader opens on, and is shown once.
+    private var line: String? = savedStateHandle.get<String>(ReaderRoute.LineArg)
 
     private val _state = MutableStateFlow(
         stateFor(
@@ -221,9 +234,17 @@ class ReaderViewModel @Inject constructor(
         textScale = preferences.textScale,
         lineSpacing = preferences.lineSpacing,
         scroll = preferences.scroll(track)?.takeIf { it.date == date },
+        line = line,
     )
 
+    /** The line the reader was opened at has been shown: going on, the reader keeps its own place. */
+    fun lineShown() {
+        line = null
+        _state.update { it.copy(line = null) }
+    }
+
     private fun load(date: LocalDate) {
+        if (date != _state.value.date) line = null
         loading?.cancel()
         _state.value = stateFor(date)
         loading = viewModelScope.launch {

@@ -308,7 +308,7 @@ Works left out:
 - bavli-pilpula-charifta (Pilpula Charifta): places none of its comments: on Avodah Zarah, Bava Batra, Bava Metzia, Makkot, Sanhedrin, Shevuot, but keyed by its own sections (parsha, chapter and paragraph) with no links to the verses or segments
 - bavli-rif (Rif): places only 78.6% of its comments, and none of the rest can be filed under its amud for sure
 - bavli-rishon-letzion (Rishon Letzion): comments on Avot DeRabbi Natan, Tractate Soferim, which the reader does not have
-- bavli-rosh (Rosh): places only 70.5% of its comments, and none of the rest can be filed under its amud for sure
+- bavli-rosh (Rosh): places only 70.9% of its comments, and none of the rest can be filed under its amud for sure; by its opening words, in order, its linked comments land on the amud the link names 86.1% of the time (1522 tried; 95% needed)
 - bavli-shita-mekubetzet (Shita Mekubetzet): places only 94.4% of its comments even on their amud (13.4% of them on the amud alone)
 - bavli-tosafot-harosh (Tosafot HaRosh): places only 93.7% of its comments even on their amud (10.3% of them on the amud alone)
 - bavli-tumat-yesharim (Tumat Yesharim): comments on Avot DeRabbi Natan, which the reader does not have
