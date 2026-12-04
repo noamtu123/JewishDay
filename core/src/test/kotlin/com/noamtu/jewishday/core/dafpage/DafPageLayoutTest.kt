@@ -3,10 +3,10 @@
 package com.noamtu.jewishday.core.dafpage
 
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.DirectoryTextStore
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
 import com.noamtu.jewishday.core.reader.TextLibrary
-import com.noamtu.jewishday.core.reader.TextStore
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,7 +17,7 @@ import org.junit.Test
 /** The page view's content and layout, with a stand-in for the fonts: every letter the same width in its style. */
 class DafPageLayoutTest {
     private val assets = File(System.getProperty("learningTexts"))
-    private val store = TextStore { path -> File(assets, path).takeIf(File::exists)?.readText() }
+    private val store = DirectoryTextStore(assets)
     private val texts = TextLibrary(store)
     private val spec = DafPageSpec()
     private val measure = TextMeasure { text, style -> text.length * spec.size(style) * 0.5f }
@@ -33,7 +33,9 @@ class DafPageLayoutTest {
         val book = file.substringBeforeLast('.')
         val loaded = texts.book(TextBook(TextCollection.Bavli, book.replace('_', ' '))) ?: return@CommentaryLibrary null
         val addresses = (0 until loaded.index.lineCount).map(loaded.index::address).distinct()
-        if (file.endsWith(".txt")) {
+        if (file.endsWith(".blk")) {
+            null
+        } else if (file.endsWith(".txt")) {
             addresses.joinToString("\n") { "<b>דבור המתחיל</b> – " + List(words) { "מלה" }.joinToString(" ") }
         } else {
             addresses.withIndex().joinToString("\n") { (i, address) -> "$address\t$i\t1" }
@@ -45,6 +47,34 @@ class DafPageLayoutTest {
         val content = source.content(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!))
         assertNotNull("$tractate $amud", content)
         return content!! to layOutDafPage(content, spec, measure)
+    }
+
+    // A stand-in for the Vilna wording's download of Berakhot: "נוסח" and the address on each of its segments, or, with
+    // [skipping], without the segment it names.
+    private fun fakeWording(skipping: String? = null) = CommentaryLibrary { path ->
+        val (pack, file) = path.split('/')
+        if (pack != vilnaWordingPack("Berakhot") || file.endsWith(".blk")) return@CommentaryLibrary null
+        val loaded = texts.book(TextBook(TextCollection.Bavli, "Berakhot")) ?: return@CommentaryLibrary null
+        val addresses = (0 until loaded.index.lineCount).map(loaded.index::address).distinct().filter { it != skipping }
+        if (file.endsWith(".txt")) {
+            addresses.joinToString("\n") { "נוסח $it" }
+        } else {
+            addresses.withIndex().joinToString("\n") { (i, address) -> "$address\t$i\t1" }
+        }
+    }
+
+    @Test
+    fun theGemaraIsSetInTheVilnaWordingWhereItsDownloadIsOnThePhone() {
+        val page = ShasPage(vilnaTractate("Berakhot")!!, Amud.parse("39b")!!)
+        val vilna = DafPageSource(texts, fakePacks(0, 0), store, fakeWording()).content(page)!!
+        val text = vilna.gemara.joinToString(" ") { block -> block.runs.joinToString("") { it.text } }
+        assertTrue(text, text.contains("נוסח 39b:1"))
+        assertEquals(vilna.gemara.size, Regex("נוסח 39b:").findAll(text).count())
+        // Another tractate's page, and an amud whose segments the download does not match, keep the reader's text.
+        val other = DafPageSource(texts, fakePacks(0, 0), store, fakeWording()).content(ShasPage(vilnaTractate("Shabbat")!!, Amud.parse("21b")!!))!!
+        assertFalse(other.gemara.any { block -> block.runs.any { "נוסח" in it.text } })
+        val short = DafPageSource(texts, fakePacks(0, 0), store, fakeWording(skipping = "39b:2")).content(page)!!
+        assertFalse(short.gemara.any { block -> block.runs.any { "נוסח" in it.text } })
     }
 
     private fun wordsOf(blocks: List<PageBlock>) = blocks.sumOf { block -> block.runs.joinToString("") { it.text }.split(' ').count(String::isNotEmpty) }

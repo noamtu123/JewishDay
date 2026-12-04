@@ -55,24 +55,23 @@ GLOSSED = {"bavli-chidushei-halachot", "bavli-chidushei-agadot", "bavli-rashash"
 GLOSS_PACKS = {"rashi": "bavli-rashi", "tosafot": "bavli-tosafot"}
 
 
-def glosses(out):
-    """{book: {address: {"rashi": [headword words], "tosafot": [...]}}} from the built Rashi and Tosafot packs."""
-    import zipfile
+def glosses(work_files):
+    """{book: {address: {"rashi": [headword words], "tosafot": [...]}}} from the built Rashi and Tosafot ({name: bytes})."""
     found = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(list)))
     for source, pack_id in GLOSS_PACKS.items():
-        with zipfile.ZipFile(os.path.join(out, f"{pack_id}.zip")) as archive:
-            for name in archive.namelist():
-                if not name.endswith(".idx"):
-                    continue
-                book = name[:-4]
-                lines = archive.read(book + ".txt").decode().split("\n")
-                for entry in archive.read(name).decode().splitlines():
-                    address, first, count = entry.split("\t")
-                    for line in lines[int(first):int(first) + int(count)]:
-                        bold = re.match(r"<b>(.*?)</b>", line)
-                        words = [w for w in placement.words_of(bold.group(1) if bold else "") if w not in ("וכו", "כו")]
-                        if words:
-                            found[book][address][source].append(words)
+        files = work_files[pack_id]
+        for name, content in files.items():
+            if not name.endswith(".idx"):
+                continue
+            book = name[:-4]
+            lines = files[book + ".txt"].decode().split("\n")
+            for entry in content.decode().splitlines():
+                address, first, count = entry.split("\t")
+                for line in lines[int(first):int(first) + int(count)]:
+                    bold = re.match(r"<b>(.*?)</b>", line)
+                    words = [w for w in placement.words_of(bold.group(1) if bold else "") if w not in ("וכו", "כו")]
+                    if words:
+                        found[book][address][source].append(words)
     return found
 
 # Freest first. Torat Emet's texts are the non-commercial terms of Torat Emet, whatever their field says. A version

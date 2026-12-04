@@ -70,10 +70,13 @@ public data class ReaderPortion(val plan: ReadingPlan, val blocks: List<ReaderBl
     public val hasPoints: Boolean = blocks.any { it is ReaderBlock.Segment && it.text.hasHebrewPoints() }
 }
 
-/** Where the reader's books are kept: the app's assets today, perhaps a downloaded pack tomorrow. */
+/** Where the reader's books are kept: the app's assets, and the commentaries downloaded. */
 public fun interface TextStore {
-    /** The file at [path] (e.g. "texts/bavli/Berakhot.txt"), or null if there is none. */
+    /** The file at [path] (e.g. "texts/bavli/Berakhot.idx"), as text, or null if there is none. */
     public fun read(path: String): String?
+
+    /** [length] bytes of the file at [path] from [offset] (a book's brotli block), or null if there is none. */
+    public fun bytes(path: String, offset: Long, length: Int): ByteArray? = null
 }
 
 /** One book, read and indexed. */
@@ -92,9 +95,8 @@ public class TextLibrary(private val store: TextStore) {
     @Synchronized
     public fun book(book: TextBook): LoadedBook? {
         cache[book]?.let { return it }
-        val text = store.read(book.textPath) ?: return null
+        val lines = store.lines(book.textPath.removeSuffix(".txt")) ?: return null
         val index = store.read(book.indexPath) ?: return null
-        val lines = text.removeSuffix("\n").split('\n')
         return LoadedBook(lines, TextIndex.parse(index, lines.size)).also { cache[book] = it }
     }
 

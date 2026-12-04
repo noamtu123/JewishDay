@@ -204,6 +204,7 @@ private fun JewishDayNavHost(
                             composable(ReaderRoute.Pattern) {
                                 ReaderScreen(
                                     onBack = { navController.popBackStack() },
+                                    onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) },
                                     onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
                                     onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
                                 )

@@ -10,6 +10,7 @@ import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
+import com.noamtu.jewishday.core.reader.CommentaryNote
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
 import com.noamtu.jewishday.core.reader.ReaderBlock
@@ -17,10 +18,12 @@ import com.noamtu.jewishday.core.reader.ReaderPortion
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.readingPlan
-import com.noamtu.jewishday.feature.commentary.BundleRow
 import com.noamtu.jewishday.feature.commentary.CommentaryPackStore
+import com.noamtu.jewishday.feature.commentary.CorpusRow
 import com.noamtu.jewishday.feature.commentary.PackState
-import com.noamtu.jewishday.feature.commentary.bundleRows
+import com.noamtu.jewishday.feature.commentary.canDownload
+import com.noamtu.jewishday.feature.commentary.corpusRows
+import com.noamtu.jewishday.feature.commentary.inProgress
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
 import com.noamtu.jewishday.i18n.title
@@ -53,19 +56,25 @@ object ReaderRoute {
 
 /** One commentary in the sheet: the pack, and its comments on the line and on the line's whole amud or chapter. */
 @Immutable
-data class SheetSource(val pack: CommentaryPack, val comments: List<String>, val sectionComments: List<String> = emptyList())
+data class SheetSource(
+    val pack: CommentaryPack,
+    val comments: List<String>,
+    val sectionComments: List<String> = emptyList(),
+    // One short line on the name printed over it, where that is not sure.
+    val note: CommentaryNote? = null,
+)
 
 /**
  * The sheet of a tapped line, or of a book's introduction: where its texts are filed, the book whose introduction it
  * is (null for a line), the commentaries on the phone that have something there, and the text's download of the
- * others ([more]; null when it has none).
+ * others ([more]: its commentaries by tier, to get the rest).
  */
 @Immutable
 data class CommentarySheet(
     val ref: CommentaryRef,
     val introducing: TextBook?,
     val sources: List<SheetSource>,
-    val more: BundleRow? = null,
+    val more: CorpusRow? = null,
 )
 
 /** Whether the day's text is still being read, is there, or is missing from the bundle. */
@@ -164,9 +173,14 @@ class ReaderViewModel @Inject constructor(
         val ref = open?.ref ?: return@combine null
         val candidates = if (open.introducing != null) packs.manifest.introductionsFor(ref.corpus) else packs.manifest.packsFor(ref.corpus)
         val sources = candidates.filter { packs.stateOf(it, bundleStates) == PackState.Installed }.map { pack ->
-            SheetSource(pack, packs.library.comments(pack.id, ref), if (open.introducing == null) packs.library.sectionComments(pack.id, ref) else emptyList())
+            SheetSource(
+                pack = pack,
+                comments = packs.library.comments(pack.id, ref),
+                sectionComments = if (open.introducing == null) packs.library.sectionComments(pack.id, ref) else emptyList(),
+                note = packs.library.note(pack.id, ref),
+            )
         }.filter { it.comments.isNotEmpty() || it.sectionComments.isNotEmpty() }
-        val more = bundleRows(packs.manifest, bundleStates).firstOrNull { it.bundle.corpus == ref.corpus }
+        val more = corpusRows(packs.manifest) { packs.stateOf(it, bundleStates) }.firstOrNull { it.corpus == ref.corpus }
         CommentarySheet(ref, open.introducing, sources, more)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -183,9 +197,15 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Downloads the text's commentaries not built in ([id] is the download's). */
-    fun downloadPack(id: String) = packs.download(id)
+    /** Downloads the open sheet's text's pack: each of its commentaries not on the phone yet. */
+    fun downloadPack() {
+        commentary.value?.more?.pack?.filter { it.state.canDownload }?.forEach { packs.download(it.pack.id) }
+    }
 
-    fun cancelPack(id: String) = packs.cancel(id)
+    /** Stops the pack's downloads under way or waiting. */
+    fun cancelPack() {
+        commentary.value?.more?.pack?.filter { it.state.inProgress }?.forEach { packs.cancel(it.pack.id) }
+    }
 
     init {
         load(_state.value.date)

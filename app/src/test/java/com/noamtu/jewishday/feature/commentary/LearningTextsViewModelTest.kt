@@ -2,11 +2,12 @@
 
 package com.noamtu.jewishday.feature.commentary
 
-import com.noamtu.jewishday.core.reader.CommentaryBundle
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
+import com.noamtu.jewishday.core.reader.PackTier
+import com.noamtu.jewishday.core.reader.TextStore
 import com.noamtu.jewishday.testing.MainDispatcherRule
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,8 +30,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The commentaries on the phone: the built-in ones, and each corpus's one download through every state it goes through,
- * with a downloader that stays on the phone.
+ * The commentaries on the phone: the built-in ones, and each other one's own download through every state it goes
+ * through, alone or with the rest of its corpus's pack, with a downloader that stays on the phone.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LearningTextsViewModelTest {
@@ -44,16 +45,16 @@ class LearningTextsViewModelTest {
         root.deleteRecursively()
     }
 
-    /** A corpus's download: pack.txt, and a folder per commentary with its Berakhot. */
-    private fun zip(id: String, works: List<String>, extra: Map<String, String> = emptyMap()): ByteArray {
+    /** A commentary's download: pack.txt naming it, and its Berakhot, flat. */
+    private fun zip(id: String, extra: Map<String, String> = emptyMap()): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            val entries = mutableMapOf("pack.txt" to "$id\n")
-            works.forEach { work ->
-                entries["$work/Berakhot.txt"] = "<b>מאימתי</b> $work.\nמשעה שהכהנים.\n"
-                entries["$work/Berakhot.idx"] = "2a:1\t0\t2\n"
-                entries["$work/NOTICE.txt"] = "$work\n"
-            }
+            val entries = mapOf(
+                "pack.txt" to "$id\n",
+                "Berakhot.txt" to "<b>מאימתי</b> $id.\nמשעה שהכהנים.\n",
+                "Berakhot.idx" to "2a:1\t0\t2\n",
+                "NOTICE.txt" to "$id\n",
+            )
             (entries + extra).forEach { (name, text) ->
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(text.toByteArray())
@@ -65,25 +66,25 @@ class LearningTextsViewModelTest {
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private val bavli = zip("bavli", listOf("bavli-ritva", "bavli-ran"))
-    private val mishnah = zip("mishnah", listOf("mishnah-yachin"))
+    private val ritva = zip("bavli-ritva")
+    private val ran = zip("bavli-ran")
+    private val meiri = zip("bavli-meiri")
+    private val yachin = zip("mishnah-yachin")
 
-    private fun pack(id: String, location: String, corpus: CommentaryCorpus = CommentaryCorpus.Bavli) = CommentaryPack(
-        id = id, corpus = corpus, nameEn = id, nameHe = id, licence = "Public domain", licenceUrl = "",
-        nonCommercial = false, location = location, books = 1, credit = "", creditHe = "",
+    private fun pack(id: String, tier: PackTier, data: ByteArray? = null, corpus: CommentaryCorpus = CommentaryCorpus.Bavli) = CommentaryPack(
+        id = id, corpus = corpus, nameEn = id, nameHe = id, licence = "Public domain", licenceUrl = "", nonCommercial = false,
+        tier = tier, file = if (data == null) "" else "$id.zip", bytes = data?.size?.toLong() ?: 0, sha256 = data?.let(::sha256) ?: "",
+        books = 1, credit = "", creditHe = "",
     )
 
-    private fun bundle(id: String, corpus: CommentaryCorpus, bytes: ByteArray, works: Int) =
-        CommentaryBundle(id, corpus, "commentary-$id.zip", bytes.size.toLong(), 0, sha256(bytes), works)
-
     private val manifest = CommentaryManifest(
-        "https://example.org/texts-2/",
-        listOf(bundle("bavli", CommentaryCorpus.Bavli, bavli, 2), bundle("mishnah", CommentaryCorpus.Mishnah, mishnah, 1)),
+        "https://example.org/texts-3/",
         listOf(
-            pack("bavli-rashi", CommentaryPack.BuiltIn),
-            pack("bavli-ritva", "bavli"),
-            pack("bavli-ran", "bavli"),
-            pack("mishnah-yachin", "mishnah", CommentaryCorpus.Mishnah),
+            pack("bavli-rashi", PackTier.Basic),
+            pack("bavli-ritva", PackTier.Pack, ritva),
+            pack("bavli-ran", PackTier.Pack, ran),
+            pack("bavli-meiri", PackTier.Extended, meiri),
+            pack("mishnah-yachin", PackTier.Pack, yachin, CommentaryCorpus.Mishnah),
         ),
     )
 
@@ -108,13 +109,13 @@ class LearningTextsViewModelTest {
         }
     }
 
-    private val files = mapOf("commentary-bavli.zip" to bavli, "commentary-mishnah.zip" to mishnah)
+    private val files = mapOf("bavli-ritva.zip" to ritva, "bavli-ran.zip" to ran, "bavli-meiri.zip" to meiri, "mishnah-yachin.zip" to yachin)
 
     private fun TestScope.store(downloader: PackDownloader, manifest: CommentaryManifest = this@LearningTextsViewModelTest.manifest) =
         CommentaryPackStore(
             manifest = manifest,
             root = root,
-            builtIn = { path -> assets[path] },
+            builtIn = TextStore { path -> assets[path] },
             downloader = downloader,
             scope = this,
             io = StandardTestDispatcher(testScheduler),
@@ -122,6 +123,10 @@ class LearningTextsViewModelTest {
         )
 
     private fun ref() = CommentaryRef(CommentaryCorpus.Bavli, "Berakhot", "2a:1")
+
+    private fun LearningTextsViewModel.bavli() = uiState.value.rows.first { it.corpus == CommentaryCorpus.Bavli }
+
+    private fun CorpusRow.stateOf(id: String) = downloadable.first { it.pack.id == id }.state
 
     @Test
     fun aBuiltInCommentaryIsThereWithoutADownload() = runTest {
@@ -135,35 +140,70 @@ class LearningTextsViewModelTest {
     }
 
     @Test
-    fun aDownloadIsVerifiedUnpackedAndReadForEachOfItsCommentaries() = runTest {
+    fun eachCorpusListsItsCommentariesByTier() = runTest {
+        val row = LearningTextsViewModel(store(FakeDownloader(files))).bavli()
+        assertEquals(listOf("bavli-rashi"), row.builtIn.map { it.id })
+        assertEquals(listOf("bavli-ritva", "bavli-ran"), row.pack.map { it.pack.id })
+        assertEquals(listOf("bavli-meiri"), row.more.map { it.pack.id })
+        assertEquals((ritva.size + ran.size).toLong(), row.packMissingBytes)
+    }
+
+    @Test
+    fun aDownloadIsVerifiedUnpackedAndRead() = runTest {
         val downloader = FakeDownloader(files)
         val store = store(downloader)
         val viewModel = LearningTextsViewModel(store)
-        assertEquals(listOf("bavli", "mishnah"), viewModel.uiState.value.rows.map { it.bundle.id })
-        assertEquals(listOf("bavli-ritva", "bavli-ran"), viewModel.uiState.value.rows.first().contents.map { it.id })
-        assertEquals(listOf("bavli-rashi"), viewModel.uiState.value.rows.first().builtIn.map { it.id })
 
-        viewModel.download("bavli")
-        assertEquals(PackState.Queued, viewModel.uiState.value.rows.first().state)
+        viewModel.download("bavli-meiri")
+        assertEquals(PackState.Queued, viewModel.bavli().stateOf("bavli-meiri"))
         advanceUntilIdle()
 
-        assertEquals(PackState.Installed, viewModel.uiState.value.rows.first().state)
+        assertEquals(PackState.Installed, viewModel.bavli().stateOf("bavli-meiri"))
         assertEquals(1, viewModel.uiState.value.installed)
-        assertEquals(listOf("https://example.org/texts-2/commentary-bavli.zip"), downloader.requested)
+        assertEquals(listOf("https://example.org/texts-3/bavli-meiri.zip"), downloader.requested)
         assertTrue(viewModel.uiState.value.usedBytes > 0)
-        assertEquals(listOf("<b>מאימתי</b> bavli-ritva.", "משעה שהכהנים."), store.library.comments("bavli-ritva", ref()))
-        assertEquals(PackState.Installed, store.stateOf(manifest.pack("bavli-ran")!!))
+        assertEquals(listOf("<b>מאימתי</b> bavli-meiri.", "משעה שהכהנים."), store.library.comments("bavli-meiri", ref()))
         // Nothing half-done is left beside it.
-        assertEquals(listOf("bavli"), root.list()!!.toList())
+        assertEquals(listOf("bavli-meiri"), root.list()!!.toList())
+    }
+
+    @Test
+    fun thePackDownloadsEachOfItsCommentariesAndRemovesThemTogether() = runTest {
+        val downloader = FakeDownloader(files)
+        val viewModel = LearningTextsViewModel(store(downloader))
+        viewModel.downloadPack(CommentaryCorpus.Bavli)
+        assertTrue(viewModel.bavli().packInProgress)
+        advanceUntilIdle()
+        assertTrue(viewModel.bavli().packInstalled)
+        assertEquals(0L, viewModel.bavli().packMissingBytes)
+        // The pack only: not the extended commentary, not another corpus's.
+        assertEquals(setOf("bavli-ritva.zip", "bavli-ran.zip"), downloader.requested.map { it.substringAfterLast('/') }.toSet())
+
+        viewModel.removePack(CommentaryCorpus.Bavli)
+        advanceUntilIdle()
+        assertFalse(viewModel.bavli().packInstalled)
+        assertEquals(0L, viewModel.uiState.value.usedBytes)
+        assertTrue(root.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun cancellingThePackStopsWhatIsUnderWayAndLeavesNothing() = runTest {
+        val viewModel = LearningTextsViewModel(store(FakeDownloader(files)))
+        viewModel.downloadPack(CommentaryCorpus.Bavli)
+        viewModel.cancelPack(CommentaryCorpus.Bavli)
+        advanceUntilIdle()
+        assertEquals(listOf(PackState.NotInstalled, PackState.NotInstalled), viewModel.bavli().pack.map { it.state })
+        assertTrue(root.list().isNullOrEmpty())
     }
 
     @Test
     fun noConnectionIsAFailureThatCanBeRetried() = runTest {
         val viewModel = LearningTextsViewModel(store(FakeDownloader(files, fail = true)))
-        viewModel.download("bavli")
+        viewModel.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.Failed(PackFailure.Network), viewModel.uiState.value.rows.first().state)
-        assertFalse(File(root, "bavli").exists())
+        assertEquals(PackState.Failed(PackFailure.Network), viewModel.bavli().stateOf("bavli-ritva"))
+        assertTrue(viewModel.bavli().stateOf("bavli-ritva").canDownload)
+        assertFalse(File(root, "bavli-ritva").exists())
     }
 
     @Test
@@ -174,104 +214,107 @@ class LearningTextsViewModelTest {
         val downloader = PackDownloader { _, target, onBytes, _ ->
             offsets += if (target.isFile) target.length() else 0L
             if (offline) {
-                target.writeBytes(bavli.copyOf(bavli.size / 2))
+                target.writeBytes(ritva.copyOf(ritva.size / 2))
                 offline = false
                 throw IOException("connection lost")
             }
-            target.appendBytes(bavli.copyOfRange(target.length().toInt(), bavli.size))
-            onBytes(bavli.size.toLong())
+            target.appendBytes(ritva.copyOfRange(target.length().toInt(), ritva.size))
+            onBytes(ritva.size.toLong())
         }
         val viewModel = LearningTextsViewModel(store(downloader))
-        viewModel.download("bavli")
+        viewModel.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.Failed(PackFailure.Network), viewModel.uiState.value.rows.first().state)
-        viewModel.download("bavli")
+        assertEquals(PackState.Failed(PackFailure.Network), viewModel.bavli().stateOf("bavli-ritva"))
+        viewModel.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.Installed, viewModel.uiState.value.rows.first().state)
-        assertEquals(listOf(0L, bavli.size / 2L), offsets)
-        assertEquals(listOf("bavli"), root.list()!!.toList())
+        assertEquals(PackState.Installed, viewModel.bavli().stateOf("bavli-ritva"))
+        assertEquals(listOf(0L, ritva.size / 2L), offsets)
+        assertEquals(listOf("bavli-ritva"), root.list()!!.toList())
     }
 
     @Test
     fun aDamagedFileIsRefused() = runTest {
-        val viewModel = LearningTextsViewModel(store(FakeDownloader(mapOf("commentary-bavli.zip" to mishnah))))
-        viewModel.download("bavli")
+        val viewModel = LearningTextsViewModel(store(FakeDownloader(mapOf("bavli-ritva.zip" to ran))))
+        viewModel.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.Failed(PackFailure.Checksum), viewModel.uiState.value.rows.first().state)
-        assertFalse(File(root, "bavli").exists())
+        assertEquals(PackState.Failed(PackFailure.Checksum), viewModel.bavli().stateOf("bavli-ritva"))
+        assertFalse(File(root, "bavli-ritva").exists())
     }
 
     @Test
-    fun aDownloadThatWouldWriteOutsideItsCommentariesIsRefused() = runTest {
-        val sneaky = zip("bavli", listOf("bavli-ritva"), mapOf("elsewhere/x.txt" to "x"))
-        val sneakyManifest = manifest.copy(bundles = listOf(bundle("bavli", CommentaryCorpus.Bavli, sneaky, 2)))
-        val store = store(FakeDownloader(mapOf("commentary-bavli.zip" to sneaky)), sneakyManifest)
-        store.download("bavli")
+    fun aDownloadThatWouldWriteOutsideItsFolderIsRefused() = runTest {
+        val sneaky = zip("bavli-ritva", mapOf("../x.txt" to "x"))
+        val sneakyManifest = manifest.copy(packs = manifest.packs.map { if (it.id == "bavli-ritva") it.copy(bytes = sneaky.size.toLong(), sha256 = sha256(sneaky)) else it })
+        val store = store(FakeDownloader(mapOf("bavli-ritva.zip" to sneaky)), sneakyManifest)
+        store.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.Failed(PackFailure.Storage), store.states.value["bavli"])
-        assertFalse(File(root, "bavli").exists())
+        assertEquals(PackState.Failed(PackFailure.Storage), store.states.value["bavli-ritva"])
+        assertFalse(File(root, "bavli-ritva").exists())
+        assertFalse(File(root.parentFile, "x.txt").exists())
     }
 
     @Test
-    fun cancellingStopsTheDownloadAndLeavesNothing() = runTest {
-        val viewModel = LearningTextsViewModel(store(FakeDownloader(files)))
-        viewModel.download("bavli")
-        viewModel.cancel("bavli")
+    fun anotherCommentarysFileIsRefusedEvenWhenItsChecksumIsListed() = runTest {
+        // The manifest's bytes and digest for Ritva are Ran's file: its pack.txt names another commentary.
+        val mixedUp = manifest.copy(packs = manifest.packs.map { if (it.id == "bavli-ritva") it.copy(bytes = ran.size.toLong(), sha256 = sha256(ran)) else it })
+        val store = store(FakeDownloader(mapOf("bavli-ritva.zip" to ran)), mixedUp)
+        store.download("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.NotInstalled, viewModel.uiState.value.rows.first().state)
-        assertTrue(root.list().isNullOrEmpty())
+        assertEquals(PackState.Failed(PackFailure.Storage), store.states.value["bavli-ritva"])
+        assertFalse(File(root, "bavli-ritva").exists())
     }
 
     @Test
     fun removingDeletesTheDownload() = runTest {
         val store = store(FakeDownloader(files))
         val viewModel = LearningTextsViewModel(store)
-        viewModel.download("bavli")
+        viewModel.download("bavli-ritva")
         advanceUntilIdle()
-        viewModel.remove("bavli")
+        viewModel.remove("bavli-ritva")
         advanceUntilIdle()
-        assertEquals(PackState.NotInstalled, viewModel.uiState.value.rows.first().state)
+        assertEquals(PackState.NotInstalled, viewModel.bavli().stateOf("bavli-ritva"))
         assertEquals(0L, viewModel.uiState.value.usedBytes)
-        assertFalse(File(root, "bavli").exists())
+        assertFalse(File(root, "bavli-ritva").exists())
         assertTrue(store.library.comments("bavli-ritva", ref()).isEmpty())
     }
 
     @Test
     fun anInstalledDownloadIsSeenAgainAfterARestartAndWhatAnEarlierVersionLeftIsCleared() = runTest {
-        store(FakeDownloader(files)).download("bavli")
+        store(FakeDownloader(files)).download("bavli-ritva")
         advanceUntilIdle()
-        // A pack per commentary, as an earlier version kept them, and a process death in the middle of unpacking.
-        File(root, "bavli-rashi").mkdirs()
-        File(root, ".partial-mishnah").mkdirs()
+        // A download per corpus, as the previous version kept them, and a process death in the middle of unpacking.
+        File(root, "bavli").mkdirs()
+        File(root, ".partial-mishnah-yachin").mkdirs()
         val again = store(FakeDownloader(files))
         advanceUntilIdle()
-        assertEquals(PackState.Installed, again.states.value["bavli"])
-        assertEquals(listOf("bavli"), root.list()!!.toList())
+        assertEquals(PackState.Installed, again.states.value["bavli-ritva"])
+        assertEquals(listOf("bavli-ritva"), root.list()!!.toList())
     }
 
     @Test
     fun downloadsAskedForTogetherAllArrive() = runTest {
         val downloader = FakeDownloader(files)
-        val viewModel = LearningTextsViewModel(store(downloader))
-        viewModel.download("bavli")
-        viewModel.download("mishnah")
-        assertEquals(listOf(PackState.Queued, PackState.Queued), viewModel.uiState.value.rows.map { it.state })
+        val store = store(downloader)
+        val ids = listOf("bavli-ritva", "bavli-ran", "bavli-meiri", "mishnah-yachin")
+        ids.forEach(store::download)
+        // A few at a time: the rest wait their turn.
+        assertTrue(ids.all { store.states.value[it] == PackState.Queued })
         advanceUntilIdle()
-        assertEquals(listOf(PackState.Installed, PackState.Installed), viewModel.uiState.value.rows.map { it.state })
-        assertEquals(2, downloader.requested.size)
+        assertTrue(ids.all { store.states.value[it] == PackState.Installed })
+        assertEquals(4, downloader.requested.size)
     }
 
     @Test
     fun aDeveloperInstallsADownloadFromAFileOnlyIfItIsTheManifestsOwn() = runTest {
         val store = store(FakeDownloader(files))
-        assertNull(store.installFromStream(zip("other", listOf("x")).inputStream()))
-        assertEquals("mishnah", store.installFromStream(mishnah.inputStream()))
-        assertEquals(PackState.Installed, store.states.value["mishnah"])
+        assertNull(store.installFromStream(zip("other").inputStream()))
+        assertEquals("mishnah-yachin", store.installFromStream(yachin.inputStream()))
+        assertEquals(PackState.Installed, store.states.value["mishnah-yachin"])
     }
 
     @Test
     fun aListPutsTheMostLearnedFirstAndTheRestByName() {
-        val packs = listOf("bavli-zeta", "bavli-tosafot", "bavli-alpha", "bavli-rashi").map { pack(it, "bavli") }
+        val packs = listOf("bavli-zeta", "bavli-tosafot", "bavli-alpha", "bavli-rashi").map { pack(it, PackTier.Pack) }
         assertEquals(
             listOf("bavli-rashi", "bavli-tosafot", "bavli-alpha", "bavli-zeta"),
             orderedPacks(packs, { it }, { it.id.removePrefix("bavli-") }, java.util.Locale.ENGLISH).map { it.id },

@@ -3,6 +3,7 @@
 package com.noamtu.jewishday.core.dafpage
 
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.DirectoryTextStore
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.TextStore
 import java.awt.BasicStroke
@@ -28,8 +29,9 @@ import org.junit.Test
  * Rashi and Tosafot come from the app's built-in commentaries; the packs folder holds the margins' commentaries, each in a
  * folder of its id (bavli-rabbeinu-chananel/Berakhot.txt, …), as the Bavli's download unpacks them.
  * With a folder of scans of the printed page (Berakhot-2a.jpg …), each amud that has one is also drawn beside it, at
- * the same height, to compare (Berakhot-2a-compare.png). -PdafPageTexts=<folder> reads texts from there before the
- * app's own (texts/bavli/Berakhot.txt …), to try another edition of the Gemara. Skipped unless asked for.
+ * the same height, to compare (Berakhot-2a-compare.png). -PdafPageWording=<folder> holds the Vilna wording's downloads
+ * unpacked (vilna-berakhot/Berakhot.tb …, from tools/learning-texts/vilna_wording.py), to set the Gemara in it, and
+ * -PdafPageSquareFont=<file> sets the Gemara in another font, to try one. Skipped unless asked for.
  */
 class DafPageScreenshotTest {
     private val out = System.getProperty("dafPageScreenshots")?.let(::File)
@@ -41,16 +43,15 @@ class DafPageScreenshotTest {
         val output = out!!.also { it.mkdirs() }
         System.setProperty("java.awt.headless", "true")
         val assets = File(System.getProperty("learningTexts"))
-        val texts = System.getProperty("dafPageTexts")?.let(::File)
-        val store = TextStore { path -> listOfNotNull(texts?.let { File(it, path) }, File(assets, path)).firstOrNull(File::exists)?.readText() }
+        val store = DirectoryTextStore(assets)
         val packs = System.getProperty("dafPagePacks")?.let(::File)
         // Rashi and Tosafot are built in (assets/commentary/); the margins' commentaries are read from the folder given.
-        val commentary = CommentaryLibrary { path ->
-            listOfNotNull(File(assets, "commentary/$path"), packs?.let { File(it, path) }).firstOrNull(File::exists)?.readText()
-        }
-        val source = DafPageSource(TextLibrary(store), commentary, store)
+        val commentary = CommentaryLibrary(folders(File(assets, "commentary"), packs))
+        val wording = System.getProperty("dafPageWording")?.let { CommentaryLibrary(DirectoryTextStore(File(it))) }
+        val source = DafPageSource(TextLibrary(store), commentary, store, wording)
         val fonts = File(System.getProperty("dafPageFonts"))
-        val square = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "frank_ruhl_libre.ttf"))
+        val squareFile = System.getProperty("dafPageSquareFont")?.let(::File) ?: File(fonts, "frank_ruhl_libre.ttf")
+        val square = Font.createFont(Font.TRUETYPE_FONT, squareFile)
         val rashi = Font.createFont(Font.TRUETYPE_FONT, File(fonts, "noto_rashi_hebrew.ttf"))
         val spec = DafPageSpec()
         val frc = FontRenderContext(null, RenderingHints.VALUE_TEXT_ANTIALIAS_ON, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
@@ -61,7 +62,7 @@ class DafPageScreenshotTest {
                 else -> square
             }
             val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead, RunStyle.Folio)
-            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else TextAttribute.WEIGHT_REGULAR))
+            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else if (style == RunStyle.Gemara) TextAttribute.WEIGHT_MEDIUM else TextAttribute.WEIGHT_REGULAR))
         }
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 
@@ -115,4 +116,15 @@ class DafPageScreenshotTest {
         g.dispose()
         return out
     }
+}
+
+/** The files of the first of [roots] that has each one. */
+private fun folders(vararg roots: File?): TextStore = object : TextStore {
+    private val stores = roots.filterNotNull().map { it to DirectoryTextStore(it) }
+
+    private fun storeOf(path: String) = stores.firstOrNull { (root, _) -> File(root, path).isFile }?.second
+
+    override fun read(path: String): String? = storeOf(path)?.read(path)
+
+    override fun bytes(path: String, offset: Long, length: Int): ByteArray? = storeOf(path)?.bytes(path, offset, length)
 }

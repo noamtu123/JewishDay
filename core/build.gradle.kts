@@ -34,6 +34,8 @@ dependencies {
     // compiler can trust these types without the module depending on Compose itself.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime.annotation)
+    // Decodes the books' brotli blocks.
+    implementation(libs.brotli.dec)
 
     testImplementation(libs.junit)
 }
@@ -49,13 +51,14 @@ tasks.test {
     systemProperty("learningTexts", texts.asFile.parentFile.absolutePath)
     // The page view's margins, and its fonts for the screenshots DafPageScreenshotTest draws when asked to
     // (-PdafPageScreenshots=<folder>, with -PdafPagePacks=<folder of unpacked commentary packs> for the margins'
-    // commentaries, -PdafPageScans=<folder of printed pages' scans> to draw each beside its scan, and
-    // -PdafPageTexts=<folder> for another edition's texts).
+    // commentaries, -PdafPageScans=<folder of printed pages' scans> to draw each beside its scan,
+    // -PdafPageWording=<folder of the unpacked Vilna wording downloads> and -PdafPageSquareFont=<font file> to try one).
     inputs.dir(layout.projectDirectory.dir("../app/src/main/assets/tzurat-hadaf"))
         .withPropertyName("pageMargins").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("dafPageFonts", layout.projectDirectory.dir("../app/src/main/res/font").asFile.absolutePath)
     providers.gradleProperty("dafPageScreenshots").orNull?.let { systemProperty("dafPageScreenshots", it) }
     providers.gradleProperty("dafPagePacks").orNull?.let { systemProperty("dafPagePacks", it) }
     providers.gradleProperty("dafPageScans").orNull?.let { systemProperty("dafPageScans", it) }
-    providers.gradleProperty("dafPageTexts").orNull?.let { systemProperty("dafPageTexts", it) }
+    providers.gradleProperty("dafPageWording").orNull?.let { systemProperty("dafPageWording", it) }
+    providers.gradleProperty("dafPageSquareFont").orNull?.let { systemProperty("dafPageSquareFont", it) }
 }

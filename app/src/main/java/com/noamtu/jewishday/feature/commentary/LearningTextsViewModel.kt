@@ -5,10 +5,10 @@ package com.noamtu.jewishday.feature.commentary
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.noamtu.jewishday.core.reader.CommentaryBundle
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.CommentaryPack
+import com.noamtu.jewishday.core.reader.PackTier
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,39 +16,53 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-/** A corpus's one download as the lists show it: where it stands, and the commentaries in it and built in. */
+/** One downloadable commentary as the lists show it. */
 @Immutable
-data class BundleRow(
-    val bundle: CommentaryBundle,
-    val state: PackState,
-    val contents: List<CommentaryPack>,
-    val builtIn: List<CommentaryPack>,
-)
+data class CommentaryRow(val pack: CommentaryPack, val state: PackState)
 
-/** Everything the Learning texts screen shows: each corpus's download, and the space the installed ones take. */
+/** A corpus's commentaries, by tier: those built in, its pack, and every other one. */
 @Immutable
-data class LearningTextsUiState(val rows: List<BundleRow> = emptyList(), val usedBytes: Long = 0) {
-    val installed: Int get() = rows.count { it.state == PackState.Installed }
+data class CorpusRow(
+    val corpus: CommentaryCorpus,
+    val builtIn: List<CommentaryPack>,
+    val pack: List<CommentaryRow>,
+    val more: List<CommentaryRow>,
+) {
+    val downloadable: List<CommentaryRow> get() = pack + more
+
+    /** How many of its downloadable commentaries are on the phone. */
+    val installed: Int get() = downloadable.count { it.state == PackState.Installed }
+
+    /** What getting the rest of the pack takes. */
+    val packMissingBytes: Long get() = pack.filter { it.state.canDownload }.sumOf { it.pack.bytes }
+
+    val packInstalled: Boolean get() = pack.isNotEmpty() && pack.all { it.state == PackState.Installed }
+
+    val packInProgress: Boolean get() = pack.any { it.state.inProgress }
 }
 
-/** The rows of [manifest]'s downloads, in the order of the corpora. */
-fun bundleRows(manifest: CommentaryManifest, states: Map<String, PackState>): List<BundleRow> =
-    CommentaryCorpus.entries.mapNotNull { corpus ->
-        manifest.bundleFor(corpus)?.let { bundle ->
-            BundleRow(
-                bundle = bundle,
-                state = states[bundle.id] ?: PackState.NotInstalled,
-                contents = manifest.packsIn(bundle),
-                builtIn = manifest.packs.filter { it.corpus == corpus && it.builtIn },
-            )
-        }
+/** Everything the Learning texts screen shows: each corpus's commentaries, and the space the downloaded ones take. */
+@Immutable
+data class LearningTextsUiState(val rows: List<CorpusRow> = emptyList(), val usedBytes: Long = 0) {
+    val installed: Int get() = rows.sumOf { it.installed }
+}
+
+/** The rows of [manifest]'s corpora, in their order, each commentary's state from [stateOf]. */
+fun corpusRows(manifest: CommentaryManifest, stateOf: (CommentaryPack) -> PackState): List<CorpusRow> =
+    CommentaryCorpus.entries.map { corpus ->
+        CorpusRow(
+            corpus = corpus,
+            builtIn = manifest.tier(corpus, PackTier.Basic),
+            pack = manifest.tier(corpus, PackTier.Pack).map { CommentaryRow(it, stateOf(it)) },
+            more = manifest.tier(corpus, PackTier.Extended).map { CommentaryRow(it, stateOf(it)) },
+        )
     }
 
 @HiltViewModel
 class LearningTextsViewModel @Inject constructor(private val store: CommentaryPackStore) : ViewModel() {
     val uiState: StateFlow<LearningTextsUiState> = combine(store.states, store.usedBytes) { states, used ->
-        LearningTextsUiState(bundleRows(store.manifest, states), used)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, LearningTextsUiState(bundleRows(store.manifest, store.states.value)))
+        LearningTextsUiState(corpusRows(store.manifest) { store.stateOf(it, states) }, used)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LearningTextsUiState(corpusRows(store.manifest) { store.stateOf(it) }))
 
     /** The built-in commentaries, for the credits. */
     val builtIn: List<CommentaryPack> get() = store.manifest.packs.filter { it.builtIn }
@@ -58,10 +72,22 @@ class LearningTextsViewModel @Inject constructor(private val store: CommentaryPa
     fun cancel(id: String) = store.cancel(id)
 
     fun remove(id: String) = store.remove(id)
+
+    /** Downloads [corpus]'s pack: each of its commentaries not on the phone yet, a few at a time. */
+    fun downloadPack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state.canDownload }.forEach { store.download(it.pack.id) }
+
+    /** Stops the pack's downloads under way or waiting. */
+    fun cancelPack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state.inProgress }.forEach { store.cancel(it.pack.id) }
+
+    /** Removes the pack's commentaries, freeing their space. */
+    fun removePack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state == PackState.Installed }.forEach { store.remove(it.pack.id) }
+
+    // From the store's states as they are now, not the screen's, which follow a moment later.
+    private fun packOf(corpus: CommentaryCorpus) = store.manifest.tier(corpus, PackTier.Pack).map { CommentaryRow(it, store.stateOf(it)) }
 }
 
-/** Whether a download in this state can be asked for: it is not on the phone, or its last try failed. */
+/** Whether a commentary in this state can be asked for: it is not on the phone, or its last try failed. */
 val PackState.canDownload: Boolean get() = this == PackState.NotInstalled || this is PackState.Failed
 
-/** Whether a download is on its way: waiting its turn, downloading or being unpacked. */
+/** Whether a commentary is on its way: waiting its turn, downloading or being unpacked. */
 val PackState.inProgress: Boolean get() = this == PackState.Queued || this is PackState.Downloading || this == PackState.Installing

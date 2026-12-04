@@ -8,6 +8,7 @@ import com.noamtu.jewishday.core.reader.CommentaryLibrary
 import com.noamtu.jewishday.core.reader.SegmentRef
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
+import com.noamtu.jewishday.core.reader.TextIndex
 import com.noamtu.jewishday.core.reader.TextLibrary
 import com.noamtu.jewishday.core.reader.TextSpan
 import com.noamtu.jewishday.core.reader.TextStore
@@ -115,10 +116,14 @@ public data class DafPageContent(
 @Immutable
 public data class PagePack(val id: String, val title: String, val side: MarginSide? = null)
 
+/** The id of [book]'s download of the Gemara in the Vilna wording ("Bava Metzia" → "vilna-bava-metzia"). */
+public fun vilnaWordingPack(book: String): String = "vilna-" + book.lowercase().replace(' ', '-').replace("'", "")
+
 /** The packs the page shows in the inner column, the first with comments on the amud winning. */
 public val InnerPacks: List<PagePack> = listOf(
     PagePack("bavli-rashi", "רש״י"),
     PagePack("bavli-rashbam", "רשב״ם"),
+    PagePack("bavli-riban", "ריב״ן"),
     PagePack("bavli-mefaresh-tamid", "המפרש"),
 )
 
@@ -128,8 +133,6 @@ public val OuterPacks: List<PagePack> = listOf(PagePack("bavli-tosafot", "תוס
 /** The commentaries the page sets in its margins, as the Vilna page does, wherever a pack has them. */
 public val MarginPacks: List<PagePack> = listOf(
     PagePack("bavli-rabbeinu-chananel", "רבינו חננאל"),
-    // The tractates Sefaria has in another edition: the same work, under the same title.
-    PagePack("bavli-rabbeinu-chananel-more", "רבינו חננאל"),
     PagePack("bavli-rav-nissim-gaon", "רב נסים גאון"),
     PagePack("bavli-rabbeinu-gershom", "רבינו גרשום"),
     PagePack("bavli-tosafot-yeshanim", "תוספות ישנים"),
@@ -146,10 +149,26 @@ public class DafPageSource(
     private val texts: TextLibrary,
     private val commentary: CommentaryLibrary,
     private val store: TextStore,
+    // The Gemara in the Vilna print's own wording, a download per tractate ([vilnaWordingPack]); where a tractate has
+    // none, the page sets the reader's text.
+    private val wording: CommentaryLibrary? = null,
 ) {
     private val margins = object : LinkedHashMap<String, Map<String, List<Pair<Char, String>>>>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Map<String, List<Pair<Char, String>>>>): Boolean =
             size > 2
+    }
+
+    /**
+     * The amud's segments in the Vilna wording, by address, when the download for [bookName] is on the phone and has
+     * exactly the amud's segments, as it has wherever both follow Sefaria's numbering: else null.
+     */
+    private fun vilnaWording(bookName: String, assetName: String, index: TextIndex, lines: IntRange): Map<String, String>? {
+        val pack = wording?.book(vilnaWordingPack(bookName), assetName) ?: return null
+        val addresses = lines.map(index::address).distinct()
+        val amud = addresses.firstOrNull()?.substringBefore(':') ?: return null
+        val theirs = pack.index.addresses.filter { it.substringBefore(':') == amud }.toSet()
+        if (theirs != addresses.toSet()) return null
+        return addresses.associateWith { address -> pack.comments(address).singleOrNull() ?: return null }
     }
 
     /** The page of [page], or null when its Gemara is not bundled (Kinnim, Middot) or the amud is missing. */
@@ -160,6 +179,7 @@ public class DafPageSource(
         val index = loaded.index
         val lines = index.lines(TextSpan.Segments(SegmentRef(page.amud.key), SegmentRef(page.amud.key))) ?: return null
         val references = marginReferences(book.assetName)
+        val vilna = vilnaWording(bookName, book.assetName, index, lines)
 
         // The perek of the amud's first line, and its number (its place among the book's perakim).
         var perekNumber = 0
@@ -176,9 +196,9 @@ public class DafPageSource(
         var einMishpat = 0
         var masoret = 0
         for (line in lines) {
-            val text = loaded.lines[line]
-            if (text.isBlank()) continue
             val address = index.address(line)
+            val text = vilna?.get(address) ?: loaded.lines[line]
+            if (text.isBlank()) continue
             if (HadranPattern.containsMatchIn(text)) {
                 gemara += PageBlock(BlockKind.Gemara, listOf(Run(text.cleanGemara(), RunStyle.GemaraBold)), Gemara, address, standalone = true)
                 opens = true
