@@ -3,11 +3,10 @@
 
     python3 -I tools/learning-texts/vilna_wording.py   # writes build/page-texts/*.zip and the page view's manifest
 
-The reader's Bavli is the William Davidson text, which spells out the abbreviations the Vilna print keeps (א״ר, ר׳,
-וכו׳): set as a page, its Gemara runs a third to three quarters longer than the print's, so no line breaks where the
-print's does. Hebrew Wikisource's Talmud Bavli (CC BY-SA, by way of Sefaria's export, already pinned in
-sources.lock.tsv for its מתני׳/גמ׳ markers) is the Vilna wording, abbreviations and all, segment for segment as the
-Davidson text (build.py checks the two line up). With it the page's Gemara breaks almost line for line as printed.
+The reader's Bavli is the William Davidson text, which spells out the abbreviations every printed Gemara keeps (א״ר, ר׳,
+אח״כ, וכו׳) and is punctuated as a translation is: set as a page, it does not read as a Gemara. Hebrew Wikisource's
+Talmud Bavli (CC BY-SA, by way of Sefaria's export, already pinned in sources.lock.tsv for its מתני׳/גמ׳ markers) is the
+printed wording, abbreviations and all, segment for segment as the Davidson text (build.py checks the two line up).
 
 What is changed: the markup (as build.py cleans the Bavli), the verse references Wikisource adds in brackets
 ("(דברים יא, טו)"), which the print gives in its Torah Or margin, not in the text, and the ASCII geresh and gershayim,

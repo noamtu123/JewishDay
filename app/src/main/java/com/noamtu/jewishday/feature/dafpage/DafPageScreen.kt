@@ -256,9 +256,9 @@ private class PagePaints(context: Context, private val spec: DafPageSpec) {
     private fun weight(style: RunStyle): Int = when (style) {
         RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead -> 700
         RunStyle.Folio -> 600
-        // The Vilna Gemara's type is heavier than a book face's regular: 500 keeps Frank Ruhl's widths, so every line
-        // still breaks where the print's does (measured on Berakhot 39b).
-        RunStyle.Gemara -> 500
+        // A printed Gemara's type, square and Rashi script alike, is heavier than a book face's regular: at 500 both
+        // fonts keep their widths, so no line breaks elsewhere (compared on Berakhot 39b).
+        RunStyle.Gemara, RunStyle.Comment -> 500
         else -> 400
     }
 

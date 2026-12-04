@@ -62,7 +62,7 @@ class DafPageScreenshotTest {
                 else -> square
             }
             val bold = style in setOf(RunStyle.GemaraBold, RunStyle.CommentHead, RunStyle.MarginBold, RunStyle.MarginTitle, RunStyle.Opening, RunStyle.TractateOpening, RunStyle.CommentLead, RunStyle.Folio)
-            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else if (style == RunStyle.Gemara) TextAttribute.WEIGHT_MEDIUM else TextAttribute.WEIGHT_REGULAR))
+            base.deriveFont(mapOf(TextAttribute.SIZE to spec.size(style), TextAttribute.WEIGHT to if (bold) TextAttribute.WEIGHT_BOLD else if (style == RunStyle.Gemara || style == RunStyle.Comment) TextAttribute.WEIGHT_MEDIUM else TextAttribute.WEIGHT_REGULAR))
         }
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 

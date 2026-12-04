@@ -5,6 +5,7 @@ package com.noamtu.jewishday.core.dafpage
 import androidx.compose.runtime.Immutable
 import com.noamtu.jewishday.core.i18n.gematriaLetters
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.LoadedBook
 import com.noamtu.jewishday.core.reader.SegmentRef
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
@@ -212,7 +213,7 @@ public class DafPageSource(
                     'M' -> runs += Run("(" + gematriaLetters(++masoret) + ") ", RunStyle.Marker)
                 }
             }
-            runs += gemaraRuns(text)
+            runs += gemaraRuns(if (vilna != null) text else printedMarks(text, passageEnds = endsPassage(loaded, index, line)))
             gemara += PageBlock(BlockKind.Gemara, runs, Gemara, address, opensPerek = opens)
             opens = false
             if (address !in segments) segments += address
@@ -281,6 +282,12 @@ public class DafPageSource(
         references
     }
 
+    /** Whether the passage ends with [line]: the next one opens a perek, a mishnah or its Gemara, or ends the perek. */
+    private fun endsPassage(book: LoadedBook, index: TextIndex, line: Int): Boolean {
+        val next = book.lines.getOrNull(line + 1) ?: return true
+        return index.perekStartingAt(line + 1) != null || PassageStart.containsMatchIn(next) || HadranPattern.containsMatchIn(next)
+    }
+
     private companion object {
         const val Gemara = "גמרא"
         val HadranPattern = Regex("^(<b>)?הדרן עלך")
@@ -296,6 +303,21 @@ private val Spaces = Regex("""\s+""")
 private fun String.cleanGemara(): String = styledSegment(this, points = false).text.cleanText()
 
 private fun String.cleanText(): String = replace(ModernPunctuation, "").replace(Spaces, " ").trim()
+
+/**
+ * The reader's text with a printed page's marks: its translation's periods and colons go (a printed Gemara has neither
+ * after "אמר רבא" or between sentences), and a colon ends the segment where a passage does ([passageEnds]).
+ */
+private fun printedMarks(line: String, passageEnds: Boolean): String {
+    val bare = line.replace(SentenceMarks, "").trimEnd()
+    return if (passageEnds) "$bare:" else bare
+}
+
+// A period or colon of the translation's (not the ׳ of an abbreviation), and an ellipsis.
+private val SentenceMarks = Regex("""\s*(?:[.:]|…)(?=\s|$|<)""")
+
+// A segment that opens with its label: a mishnah (מתני׳) or the Gemara on it (גמ׳).
+private val PassageStart = Regex("""^(?:<b>)?\s*(?:מתני|גמ)['׳]""")
 
 private fun gemaraRuns(line: String): List<Run> {
     val styled = styledSegment(line, points = false)

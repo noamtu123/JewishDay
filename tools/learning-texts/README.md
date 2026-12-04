@@ -223,11 +223,12 @@ the line pitch of each kind of text. Only those measurements were taken; nothing
 
 ### The Gemara in the Vilna wording
 
-The reader's Bavli (the William Davidson text) spells out the abbreviations the Vilna print keeps, so set as a page its
-Gemara runs a third to three quarters longer than the print's. The page view sets it instead in Hebrew Wikisource's
-Talmud Bavli (CC BY-SA 4.0, by way of Sefaria's export, already pinned in `sources.lock.tsv`), the Vilna wording,
-abbreviations and all, segment for segment as the Davidson text. With it the Gemara breaks almost line for line as
-printed.
+The reader's Bavli (the William Davidson text) spells out the abbreviations every printed Gemara keeps (ר׳, א״ר, אח״כ,
+ת״ר, whatever the edition: Vilna, Oz VeHadar, Metivta, Steinsaltz) and is punctuated as a translation is. The page view
+sets it instead in Hebrew Wikisource's Talmud Bavli (CC BY-SA 4.0, by way of Sefaria's export, already pinned in
+`sources.lock.tsv`): the printed wording, abbreviations and all, with a colon where a passage ends, segment for segment
+as the Davidson text. Without the download, the page sets the reader's text without its periods and colons, a colon
+ending each passage before a mishnah, its Gemara or a new perek.
 
 ```
 python3 -I tools/learning-texts/vilna_wording.py          # build/page-texts/vilna-<tractate>.zip and the manifest
