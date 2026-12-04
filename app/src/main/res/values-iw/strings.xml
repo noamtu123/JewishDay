@@ -441,6 +441,7 @@
     <string name="dafpage_open_portal">פתיחה בפורטל הדף היומי</string>
     <string name="dafpage_no_browser">אין בטלפון אפליקציה שיכולה לפתוח את הקישור.</string>
     <string name="dafpage_missing">בקנים ובמדות אין גמרא, ולכן אין להן צורת הדף. הדפים שלהן נמצאים בפורטל הדף היומי.</string>
+    <string name="dafpage_failed">לא ניתן היה להציג כאן את הדף. בפורטל הדף היומי הוא נמצא כפי שנדפס.</string>
     <string name="dafpage_packs_missing">בהורדה, הדף בא בנוסח הדפוס עצמו ועם הפירושים שבשוליו (רבינו חננאל, גליון הש״ס …).</string>
     <string name="dafpage_download_packs">הורדה (%1$s)</string>
     <string name="dafpage_previous_amud">העמוד הקודם</string>

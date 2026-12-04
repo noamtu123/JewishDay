@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Paint
 import android.graphics.Picture
 import android.graphics.Typeface
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -176,9 +177,11 @@ fun DafPageScreen(
                         textAlign = TextAlign.Center,
                     )
                 }
+                DafPageLoad.Failed -> PageFailed(onOpenPortal = { onOpenPortal(state.page) })
                 DafPageLoad.Ready -> state.content?.let { content ->
                     PageCanvas(
                         content = content,
+                        onOpenPortal = { onOpenPortal(state.page) },
                         onTap = { block -> if (block.kind == BlockKind.Gemara) onOpenReader(state.page, block.address) else opened = block },
                         onSwipe = { towardsNext -> if (towardsNext) viewModel.showNext() else viewModel.showPrevious() },
                     )
@@ -210,6 +213,28 @@ private fun PacksNotice(state: DafPageUiState, onDownload: () -> Unit) {
             TextButton(onClick = onDownload) {
                 Text(uiText(R.string.dafpage_download_packs, sizeText(state.missingBytes)).resolve())
             }
+        }
+    }
+}
+
+// What the page view shows when an amud could not be set: a short word, and the amud as printed, on the Portal.
+@Composable
+private fun PageFailed(onOpenPortal: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SelectionContainer {
+            Text(
+                text = stringResource(R.string.dafpage_failed),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        TextButton(onClick = onOpenPortal, modifier = Modifier.padding(top = 12.dp)) {
+            Text(stringResource(R.string.dafpage_open_portal))
         }
     }
 }
@@ -269,21 +294,36 @@ private class PagePaints(context: Context, private val spec: DafPageSpec) {
 }
 
 @Composable
-private fun PageCanvas(content: DafPageContent, onTap: (PageBlock) -> Unit, onSwipe: (towardsNext: Boolean) -> Unit) {
+private fun PageCanvas(
+    content: DafPageContent,
+    onOpenPortal: () -> Unit,
+    onTap: (PageBlock) -> Unit,
+    onSwipe: (towardsNext: Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val spec = remember { DafPageSpec() }
-    val paints = remember(context) { PagePaints(context, spec) }
+    // The fonts, the layout and the recording each fail as this page's failure, not the app's.
+    val paints = remember(context) { runCatching { PagePaints(context, spec) } }
     // Laid out away from the main thread: a page is a few thousand words.
-    val page by produceState<DafPage?>(null, content) {
-        value = withContext(Dispatchers.Default) { layOutDafPage(content, spec, TextMeasure(paints::measure)) }
+    val page by produceState<Result<DafPage>?>(null, content, paints) {
+        value = withContext(Dispatchers.Default) {
+            paints.mapCatching { layOutDafPage(content, spec, TextMeasure(it::measure)) }
+        }
     }
     val ink = MaterialTheme.colorScheme.onSurface
-    val laidOut = page ?: run {
+    val result = page ?: run {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
     // Recorded once per page and colour, then replayed at each zoom: text in a recording stays text, drawn sharp.
-    val picture = remember(laidOut, ink) { record(laidOut, paints, ink) }
+    val recorded = remember(result, ink) {
+        result.mapCatching { laidOut -> laidOut to record(laidOut, paints.getOrThrow(), ink) }
+            .onFailure { Log.w("DafPage", "Could not set ${content.page}", it) }
+    }
+    val (laidOut, picture) = recorded.getOrNull() ?: run {
+        PageFailed(onOpenPortal)
+        return
+    }
     val tap by rememberUpdatedState(onTap)
     val swipe by rememberUpdatedState(onSwipe)
 

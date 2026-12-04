@@ -3,6 +3,7 @@
 package com.noamtu.jewishday.core.dafpage
 
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
+import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.DirectoryTextStore
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
@@ -206,6 +207,23 @@ class DafPageLayoutTest {
             val last = loaded.index.address(loaded.index.lineCount - 1).substringBefore(':')
             assertEquals(book, tractate.first.key, first)
             assertEquals(book, tractate.last.key, last)
+        }
+    }
+
+    // The page view's own manifest is read when its screen opens: a row the parser refuses (as when the pack manifest
+    // gained its Hebrew licence column and this one did not) closed the app there. Every tractate with a Gemara has its
+    // download, under the id the page asks for, at the release the commentary packs are on.
+    @Test
+    fun theVilnaWordingManifestReadsWithADownloadForEveryTractate() {
+        val manifest = CommentaryManifest.parse(File(assets, "tzurat-hadaf/vilna-wording.tsv").readText())
+        val packs = CommentaryManifest.parse(File(assets, "commentary-packs.tsv").readText())
+        assertEquals(packs.baseUrl, manifest.baseUrl)
+        val books = VilnaShas.mapNotNull { it.book }.filter { it != "Shekalim" }
+        assertEquals(books.map(::vilnaWordingPack).sorted(), manifest.packs.map { it.id }.sorted())
+        manifest.packs.forEach { pack ->
+            assertFalse(pack.id, pack.builtIn)
+            assertTrue(pack.id, pack.bytes > 0 && pack.sha256.length == 64 && pack.file == pack.id + ".zip")
+            assertTrue(pack.id, pack.licenceHe.isNotBlank())
         }
     }
 }

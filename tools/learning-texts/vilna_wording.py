@@ -14,7 +14,7 @@ which become the Hebrew marks.
 
 A tractate is a download of its own (`vilna-<tractate>.zip`, in the commentary packs' format: its text as brotli blocks
 with an .idx of one segment per line), listed in `app/src/main/assets/tzurat-hadaf/vilna-wording.tsv` (the commentary
-manifest's columns). The page view fetches the tractate it shows; where it has none, it sets today's text. Publishing:
+manifest's columns, all of them: the app refuses a row short of one). The page view fetches the tractate it shows; where it has none, it sets today's text. Publishing:
 upload the zips to the release the manifest's #base names, with the commentary packs.
 """
 
@@ -36,6 +36,8 @@ MANIFEST = os.path.join(build.ROOT, "app", "src", "main", "assets", "tzurat-hada
 BASE = "https://github.com/noamtu123/JewishDay/releases/download/texts-3/"
 
 LICENCE, LICENCE_URL = "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"
+# The licence as the Hebrew screens word it (the manifest's licenceHe): a CC licence is named the same in both.
+LICENCE_HE = LICENCE
 CREDIT = "Hebrew Wikisource, Talmud Bavli (Vilna wording), adapted: markup, bracketed verse references and quote marks. Via Sefaria."
 CREDIT_HE = "ויקיטקסט העברית, תלמוד בבלי (נוסח וילנא), בעיבוד: סימון, ציוני פסוקים בסוגריים ומירכאות. דרך ספריא."
 
@@ -105,7 +107,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     manifest = ["# The page view's Gemara in the Vilna wording (tools/learning-texts/vilna_wording.py writes this file; do not edit).",
                 f"#base\t{BASE}",
-                "# id\tcorpus\tnameEn\tnameHe\tlicence\tlicenceUrl\tnonCommercial\ttier\tfile\tbytes\tsha256\tbooks\tcredit\tcreditHe\tkind"]
+                "# id\tcorpus\tnameEn\tnameHe\tlicence\tlicenceHe\tlicenceUrl\tnonCommercial\ttier\tfile\tbytes\tsha256\tbooks\tcredit\tcreditHe\tkind"]
     total = 0
     for (_, name), data in sorted(files.items()):
         packed, segments = tractate_files(name, data)
@@ -114,7 +116,7 @@ def main():
         with open(os.path.join(OUT, file), "wb") as out:
             out.write(archive)
         total += len(archive)
-        manifest.append("\t".join([pack_id(name), "bavli", f"Vilna wording: {name}", "נוסח וילנא", LICENCE, LICENCE_URL, "false",
+        manifest.append("\t".join([pack_id(name), "bavli", f"Vilna wording: {name}", "נוסח וילנא", LICENCE, LICENCE_HE, LICENCE_URL, "false",
                                    "extended", file, str(len(archive)), sources.sha256(archive), "1", CREDIT, CREDIT_HE, "commentary"]))
         print(f"{name}: {segments} segments, {len(archive)} bytes")
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:

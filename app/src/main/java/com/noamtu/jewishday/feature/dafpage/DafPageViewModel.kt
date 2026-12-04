@@ -3,6 +3,7 @@
 package com.noamtu.jewishday.feature.dafpage
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,8 +74,11 @@ fun routedPage(tractateArg: String?, amudArg: String?): ShasPage {
     return ShasPage(tractate, amud)
 }
 
-/** Whether an amud is still being gathered, is there, or has no Gemara to show (Kinnim, Middot). */
-enum class DafPageLoad { Loading, Ready, Missing }
+/**
+ * Whether an amud is still being gathered, is there, has no Gemara to show (Kinnim, Middot), or could not be set (a
+ * fault in its data or its layout: the screen then offers Portal HaDaf HaYomi's page instead of closing the app).
+ */
+enum class DafPageLoad { Loading, Ready, Missing, Failed }
 
 /** The page view's screen: the amud, its content, and what of the page's own downloads is not on the phone yet. */
 @Immutable
@@ -109,15 +114,24 @@ class DafPageViewModel @Inject constructor(
     init {
         // Once the reader has fetched the print's wording, each tractate's (some 50-150 KB) follows as it is opened.
         viewModelScope.launch {
-            combine(page, wording.packs.states) { page, states -> page to states }.collect { (page, states) ->
-                val id = wordingPack(page)?.id ?: return@collect
-                if (states[id]?.canDownload == true && states.values.any { it == PackState.Installed }) wording.packs.download(id)
-            }
+            combine(page, wording.packs.states) { page, states -> page to states }
+                .catch { Log.w(Tag, "Stopped fetching the Vilna wording", it) }
+                .collect { (page, states) ->
+                    val id = wordingPack(page)?.id ?: return@collect
+                    if (states[id]?.canDownload == true && states.values.any { it == PackState.Installed }) wording.packs.download(id)
+                }
         }
     }
 
     val state: StateFlow<DafPageUiState> = combine(page, marginStates, wording.packs.states) { page, marginStates, wordingStates ->
-        val content = source.content(page)
+        // An experimental screen: whatever goes wrong in gathering a page shows as that page's failure, and the next
+        // amud is tried afresh.
+        val content = try {
+            source.content(page)
+        } catch (failure: Exception) {
+            Log.w(Tag, "Could not gather $page", failure)
+            return@combine DafPageUiState(page, load = DafPageLoad.Failed, hasPrevious = previousPage(page) != null, hasNext = nextPage(page) != null)
+        }
         val wordingPack = wordingPack(page)
         val missing = margins.zip(marginStates).filter { (_, state) -> state != PackState.Installed } +
             listOfNotNull(wordingPack?.let { it to (wordingStates[it.id] ?: PackState.NotInstalled) }).filter { (_, state) -> state != PackState.Installed }
@@ -147,6 +161,10 @@ class DafPageViewModel @Inject constructor(
     }
 
     private fun wordingPack(page: ShasPage): CommentaryPack? = page.tractate.book?.let { wording.packs.manifest.pack(vilnaWordingPack(it)) }
+
+    private companion object {
+        const val Tag = "DafPage"
+    }
 }
 
 /**
@@ -171,7 +189,13 @@ object DafPageModule {
         @ApplicationScope scope: CoroutineScope,
         settings: CommentarySettings,
     ): VilnaWordingStore {
-        val manifest = CommentaryManifest.parse(context.assets.open(WordingManifest).bufferedReader().use { it.readText() })
+        // A manifest the app cannot read (a test guards against one) costs the page its print wording, not the app.
+        val manifest = try {
+            CommentaryManifest.parse(context.assets.open(WordingManifest).bufferedReader().use { it.readText() })
+        } catch (failure: Exception) {
+            Log.w("DafPage", "Could not read $WordingManifest", failure)
+            CommentaryManifest(baseUrl = "", packs = emptyList())
+        }
         return VilnaWordingStore(
             CommentaryPackStore(
                 manifest = manifest,
