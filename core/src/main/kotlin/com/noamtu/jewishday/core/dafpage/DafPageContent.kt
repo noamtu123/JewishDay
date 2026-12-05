@@ -254,6 +254,9 @@ public class DafPageSource(
         var opens = index.perekStartingAt(lines.first) != null
         var einMishpat = 0
         var masoret = 0
+        // A perek ending on the amud: its Hadran line, and how many of the amud's segments come before it.
+        var hadranLine: String? = null
+        var hadranAt = 0
         for (line in lines) {
             val address = index.address(line)
             val text = vilna?.get(address) ?: loaded.lines[line]
@@ -261,6 +264,8 @@ public class DafPageSource(
             if (HadranPattern.containsMatchIn(text)) {
                 val hadran = text.cleanGemara()
                 gemara += PageBlock(BlockKind.Gemara, listOf(Run(hadran, RunStyle.Hadran)), Gemara, address, standalone = true)
+                hadranLine = hadran
+                hadranAt = segments.size
                 // At a tractate's end the print sets its siyum under the Hadran.
                 TractateEnd.find(hadran)?.let { gemara += siyum(it.groupValues[1], address, Gemara) }
                 opens = true
@@ -283,9 +288,16 @@ public class DafPageSource(
         val amudKey = page.amud.key
         fun comments(packs: List<PagePack>, kind: BlockKind): Pair<PagePack, List<PageBlock>>? = packs.firstNotNullOfOrNull { pack ->
             val loadedPack = commentary.book(pack.id, book.assetName) ?: return@firstNotNullOfOrNull null
-            val blocks = (segments + amudKey).flatMap { address ->
+            fun blocksOf(addresses: List<String>) = addresses.flatMap { address ->
                 loadedPack.comments(address).map { PageBlock(kind, commentRuns(it, firstWordHead = kind == BlockKind.Outer, plainHead = kind == BlockKind.Inner), pack.title, address) }
             }
+            // Where a perek ends between its comments, the commentary repeats the Hadran line, as the Vilna does.
+            val before = blocksOf(segments.take(hadranAt))
+            val after = blocksOf(segments.drop(hadranAt) + amudKey)
+            val hadran = hadranLine?.takeIf { before.isNotEmpty() && after.isNotEmpty() }?.let {
+                PageBlock(kind, listOf(Run(it, RunStyle.CommentHead)), pack.title, before.last().address, standalone = true)
+            }
+            val blocks = before + listOfNotNull(hadran) + after
             blocks.takeIf { it.isNotEmpty() }?.let { pack to it }
         }
         val inner = comments(InnerPacks, BlockKind.Inner)
@@ -309,7 +321,9 @@ public class DafPageSource(
             references[address].orEmpty().filter { it.first == 'E' }.map { (_, text) ->
                 val number = Run(gematriaLetters(++einMishpatNumber) + " ", RunStyle.MarginNumber)
                 val letter = Run(gematriaLetters(++einMishpatLetter) + " ", RunStyle.Margin)
-                PageBlock(BlockKind.EinMishpat, listOf(number, letter, Run(text, RunStyle.Margin)), "עין משפט נר מצוה", address)
+                // Its references parted by spaces, and the entry closed by a colon, as the Vilna sets them.
+                val printed = text.replace(EntryComma, " ").trimEnd(' ', ',', '.', ':') + " :"
+                PageBlock(BlockKind.EinMishpat, listOf(number, letter, Run(printed, RunStyle.Margin)), "עין משפט נר מצוה", address)
             }
         }
         if (einMishpatBlocks.isNotEmpty()) marginWorks += MarginWork("עין משפט נר מצוה", einMishpatBlocks, MarginSide.Outer)
@@ -468,6 +482,9 @@ private val HeadEnds = setOf('.', ':', '\'', '׳', ',')
 
 // A verse cited by chapter and verse, as the digital texts add it ("(במדבר כ״א:י״א)"): the print has none such in its
 // commentaries (its own references, "(ברכות דף ז:)", stay).
+// A comma between an Ein Mishpat entry's references.
+private val EntryComma = Regex(",\\s*")
+
 // A Hadran line that ends the tractate: "הדרן עלך הרואה וסליקא לה מסכת ברכות".
 private val TractateEnd = Regex("""וסליקא\s+לה\s+מסכת\s+(.+?)[\s:.]*$""")
 
@@ -560,7 +577,7 @@ private fun commentRuns(comment: String, margin: Boolean = false, firstWordHead:
 }
 
 private val PerekOrdinals = listOf(
-    "ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני", "תשיעי", "עשירי",
+    "ראשון", "שני", "שלישי", "רביעי", "חמישי", "ששי", "שביעי", "שמיני", "תשיעי", "עשירי",
 )
 
 // "פרק ראשון" … "פרק עשירי", then as a Vilna page counts on: "אחד עשר", "שנים עשר" … "עשרים וארבעה".

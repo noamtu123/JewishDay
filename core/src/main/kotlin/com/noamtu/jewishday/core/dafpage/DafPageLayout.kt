@@ -67,6 +67,9 @@ public data class DafPageSpec(
     val headerSize: Float = 52f,
     val headerLine: Float = 72f,
     val hadranSize: Float = 48f,
+    // The Gemara's bold words (מתני׳, גמ׳, a perek's first word under its Hadran), heavier and a little larger than its
+    // text, as on the Vilna's Bava Metzia 59b.
+    val gemaraBoldSize: Float = 40f,
     val openingSize: Float = 62f,
     val tractateOpeningSize: Float = 80f,
     val markerSize: Float = 16f,
@@ -94,7 +97,8 @@ public data class DafPageSpec(
     val textHeight: Float = 2340f,
 ) {
     public fun size(style: RunStyle): Float = when (style) {
-        RunStyle.Gemara, RunStyle.GemaraBold -> gemaraSize
+        RunStyle.Gemara -> gemaraSize
+        RunStyle.GemaraBold -> gemaraBoldSize
         RunStyle.Hadran, RunStyle.SiyumWord -> hadranSize
         RunStyle.Opening -> openingSize
         RunStyle.TractateOpening -> tractateOpeningSize
@@ -809,11 +813,19 @@ private class DafPageSetter(
                 continue
             }
             val start = bottoms.getValue(side)
-            val y = if (start > top) rule(columns.getValue(side), start + gap / 2) + gap / 2 else start
             // Its entries run on, one after another, as the print sets a long work in a narrow column.
             val flow = flow(work.blocks, spec.marginLine, RunStyle.Margin, runOn = true, centredTitle = title)
             flow.column = columns.getValue(side)
-            flow.y = y
+            flow.y = if (start > top) start + gap else start
+            // A foot work (Gilyon HaShas) is not split: if it does not fit whole in the margin, it goes whole to the foot
+            // under its title, as on the Vilna's Berakhot 2a.
+            if (work.foot && endOf(flow) > limit + spec.marginLine) {
+                val foot = flow(work.blocks, spec.marginLine, RunStyle.Margin, runOn = true, inlineTitle = title)
+                overflow += foot
+                flows += work to foot
+                continue
+            }
+            if (start > top) rule(columns.getValue(side), start + gap / 2)
             setLinesUntil(flow, limit)
             bottoms[side] = flow.y
             flows += work to flow
