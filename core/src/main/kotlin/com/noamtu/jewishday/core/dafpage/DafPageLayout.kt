@@ -65,16 +65,19 @@ public data class DafPageSpec(
     val marginTitleSize: Float = 21f,
     val marginNumberSize: Float = 26f,
     val headerSize: Float = 52f,
+    // The Arabic page number in the head, a little smaller than the head's letters, as on the Vilna 39b scan ("78").
+    val pageNumberSize: Float = 34f,
     val headerLine: Float = 72f,
     val hadranSize: Float = 48f,
     // The Gemara's bold words (מתני׳, גמ׳, a perek's first word under its Hadran), heavier and a little larger than its
     // text, as on the Vilna's Bava Metzia 59b.
     val gemaraBoldSize: Float = 40f,
-    val openingSize: Float = 62f,
+    val openingSize: Float = 72f,
     val tractateOpeningSize: Float = 80f,
     val markerSize: Float = 16f,
     val openingLines: Int = 4,
-    val openingFrameLines: Int = 3,
+    // A perek's opening box stands four Gemara lines high, as the Vilna's do (Berakhot 13a's "היה").
+    val openingFrameLines: Int = 4,
     // The room the tractate's opening frame takes, in Gemara lines; the frame itself is a little lower and shorter.
     val tractateOpeningLines: Int = 7,
     // A commentary's large first word: its size, and how many of the column's lines it stands beside.
@@ -110,6 +113,7 @@ public data class DafPageSpec(
         RunStyle.MarginNumber -> marginNumberSize
         RunStyle.Marker -> markerSize
         RunStyle.Header, RunStyle.Folio -> headerSize
+        RunStyle.PageNumber -> pageNumberSize
     }
 }
 
@@ -296,11 +300,21 @@ private class DafPageSetter(
         // folio at its outer end.
         val headBaseline = top + spec.headerSize * 0.85f
         placeSpread(printable(content.header), RunStyle.Header, (bodyLeft + bodyRight) / 2, headBaseline, spec.headerSize * 0.9f)
-        // The corner has the daf's number alone, as printed ("ב"; the amud bar below the page says which side).
-        val folio = content.folio.trimEnd('.', ':')
-        val folioWidth = measure.width(folio, RunStyle.Folio)
-        val folioX = if (content.innerOnRight) bodyLeft else bodyRight - folioWidth
-        runs += PlacedRun(folio, RunStyle.Folio, folioX, headBaseline, folioWidth, -1)
+        // The outer corner, as the Vilna Shas prints it: on amud a the daf's number and, outside it, the page's number
+        // in Arabic figures ("צז 193" on Chullin 97a); on amud b that page number alone ("78" on Berakhot 39b, "4" on 2b).
+        val amudA = content.folio.endsWith('.')
+        val daf = content.page.amud.daf
+        val pageNumber = (if (amudA) daf * 2 - 1 else daf * 2).toString()
+        val numberWidth = measure.width(pageNumber, RunStyle.PageNumber)
+        val folio = content.folio.trimEnd('.', ':').takeIf { amudA }
+        val folioWidth = folio?.let { measure.width(it, RunStyle.Folio) } ?: 0f
+        val gap = if (folio != null) spec.headerSize * 0.3f else 0f
+        val outerX = if (content.innerOnRight) bodyLeft else bodyRight - numberWidth
+        runs += PlacedRun(pageNumber, RunStyle.PageNumber, outerX, headBaseline, numberWidth, -1)
+        folio?.let {
+            val folioX = if (content.innerOnRight) bodyLeft + numberWidth + gap else bodyRight - numberWidth - gap - folioWidth
+            runs += PlacedRun(it, RunStyle.Folio, folioX, headBaseline, folioWidth, -1)
+        }
         val bodyTop = top + spec.headerLine
 
         val bodyBottom = setBody(bodyLeft, bodyRight, bodyTop)
@@ -553,9 +567,12 @@ private class DafPageSetter(
         flow.y += height
     }
 
-    // A frame as a printed opening's: two thin rules, and between them a chain of lozenges, a square one at each corner.
+    // A frame as a printed opening's, our own pattern in the spirit of the Vilna's boxes: a double rule outside, a thin
+    // rule inside, and between them a chain of lozenges, large and small by turns, a square one at each corner.
     private fun ornateFrame(frame: Frame, band: Float) {
         frames += frame
+        val double = band * 0.16f
+        frames += Frame(frame.left + double, frame.top + double, frame.right - double, frame.bottom - double)
         frames += Frame(frame.left + band, frame.top + band, frame.right - band, frame.bottom - band)
         val half = band / 2
         val left = frame.left + half
@@ -564,15 +581,15 @@ private class DafPageSetter(
         val bottom = frame.bottom - half
         listOf(left to top, right to top, left to bottom, right to bottom).forEach { (x, y) -> ornament += Lozenge(x, y, half * 0.8f, half * 0.8f) }
         // Along each side, lozenges close enough to touch, filling the band as a printed border's chain does.
-        fun run(from: Float, to: Float, at: (Float) -> Lozenge) {
+        fun run(from: Float, to: Float, at: (Float, Float) -> Lozenge) {
             val count = ((to - from) / (band * 0.8f)).toInt().coerceAtLeast(1)
             val step = (to - from) / count
-            for (i in 0 until count) ornament += at(from + step * (i + 0.5f))
+            for (i in 0 until count) ornament += at(from + step * (i + 0.5f), if (i % 2 == 0) 0.62f else 0.88f)
         }
-        run(left + half, right - half) { x -> Lozenge(x, top, half * 0.75f, half * 0.85f) }
-        run(left + half, right - half) { x -> Lozenge(x, bottom, half * 0.75f, half * 0.85f) }
-        run(top + half, bottom - half) { y -> Lozenge(left, y, half * 0.85f, half * 0.75f) }
-        run(top + half, bottom - half) { y -> Lozenge(right, y, half * 0.85f, half * 0.75f) }
+        run(left + half, right - half) { x, k -> Lozenge(x, top, half * 0.75f * k, half * 0.85f * k) }
+        run(left + half, right - half) { x, k -> Lozenge(x, bottom, half * 0.75f * k, half * 0.85f * k) }
+        run(top + half, bottom - half) { y, k -> Lozenge(left, y, half * 0.85f * k, half * 0.75f * k) }
+        run(top + half, bottom - half) { y, k -> Lozenge(right, y, half * 0.85f * k, half * 0.75f * k) }
     }
 
     // An opening word's caption (its reference letters, מתני׳), centred on [centre].
@@ -781,9 +798,20 @@ private class DafPageSetter(
                     seen += work
                     // The outer margin's works are parted by a printer's rule; the inner one's only by their titles.
                     if (newTitle) at = (if (place && !beside) rule(column, at + gap / 2) else at + gap / 2) + gap / 2
-                    val flow = flow(listOf(block), spec.marginLine, RunStyle.Margin, centredTitle = work.title.takeIf { newTitle })
+                    // Beside the Gemara a later work's title (תורה אור) stands just over its first entry, at the line it
+                    // belongs to, as on the Vilna's Bava Metzia 59b, so the entry itself stays level with its line.
+                    val titleOver = newTitle && beside
+                    val flow = flow(listOf(block), spec.marginLine, RunStyle.Margin, centredTitle = work.title.takeIf { newTitle && !beside })
                     flow.column = column
                     val level = anchors[block.address]?.takeIf { beside && levelled }?.let { it - spec.marginLine * 0.74f } ?: at
+                    if (titleOver) {
+                        val title = flow(emptyList(), spec.marginLine, RunStyle.Margin, centredTitle = work.title)
+                        title.column = column
+                        title.y = 0f
+                        title.y = maxOf(at, level - endOf(title))
+                        if (place) setLinesUntil(title, Float.POSITIVE_INFINITY) else title.y = endOf(title)
+                        at = title.y
+                    }
                     flow.y = maxOf(at, level)
                     if (place) setLinesUntil(flow, Float.POSITIVE_INFINITY) else flow.y = endOf(flow)
                     at = flow.y

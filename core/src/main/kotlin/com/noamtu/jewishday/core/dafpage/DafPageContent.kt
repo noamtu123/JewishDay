@@ -67,6 +67,9 @@ public enum class RunStyle {
 
     /** The running head's page number. */
     Folio,
+
+    /** The volume's page number in Arabic figures, beside the folio, as the Vilna Shas prints it. */
+    PageNumber,
 }
 
 /** A stretch of text in one style. */
