@@ -10,9 +10,9 @@ import androidx.compose.runtime.Immutable
 // The page, in page units (any scale; the app draws it to fit the screen and zooms it as a whole):
 //
 //   ┌ inner margin ┬──────────────── body ────────────────┬ outer margin ┐
-//   │ Masoret      │ Rashi ─ 4 lines ─┬─ Tosafot 4 lines   │ Ein Mishpat,  │
-//   │ HaShas …     │ Rashi │ Gemara    │ Tosafot           │ Torah Or …    │
-//   │              │ Rashi │ Gemara    │ Tosafot           │               │
+//   │ Masoret      │ Rashi ─ 4 lines ─┬─ Tosafot 4 lines   │ Ein Mishpat   │
+//   │ HaShas,      │ Rashi │ Gemara    │ Tosafot           │ …             │
+//   │ Torah Or …   │ Rashi │ Gemara    │ Tosafot           │               │
 //
 // Rashi is always on the inner side (the binding's: the right of amud aleph, the left of amud bet), Tosafot on the outer.
 // The two commentaries open the page with [DafPageSpec.openingLines] lines each across half the body, over the
@@ -25,7 +25,7 @@ import androidx.compose.runtime.Immutable
 // [DafPageSpec.openingFrameLines] lines high, the column's lines set in beside it; the tractate's first amud opens
 // with its first word larger still, in a tall frame centred over the Gemara, which begins under it.
 // The margins list their works one under another, their titles level with the running head: Ein Mishpat in the outer
-// margin with Torah Or run on under it, Masoret HaShas in the inner one, each entry there beside its Gemara line; the long works
+// margin, Masoret HaShas and Torah Or in the inner one, each entry there beside its Gemara line; the long works
 // (Rabbeinu Chananel, Rav Nissim Gaon …, Gilyon HaShas last) fill the outer margin down to the body's foot, and run on
 // across the foot of the page. A line is justified as the print justifies it: its spaces open,
 // and past a point its letters widen a little instead, so no line gapes. An opening word stands in an ornamental frame.
@@ -45,7 +45,7 @@ public fun interface TextMeasure {
 public data class DafPageSpec(
     val pageWidth: Float = 1460f,
     val pagePadding: Float = 30f,
-    // The outer margin (Ein Mishpat, Torah Or, the long commentaries) is wider than the inner one (Masoret HaShas).
+    // The outer margin (Ein Mishpat, the long commentaries) is wider than the inner one (Masoret HaShas, Torah Or).
     val outerMarginWidth: Float = 155f,
     val innerMarginWidth: Float = 65f,
     val marginGap: Float = 15f,
@@ -737,9 +737,9 @@ private class DafPageSetter(
     private fun isLabel(pieces: List<Run>): Boolean =
         pieces.all { it.style == RunStyle.Marker } || pieces.joinToString("") { it.text } in setOf("מתני׳", "גמ׳", "מתני'", "גמ'")
 
-    // The margins. The fixed works keep to their own side, the outer one's stacked from the top (Ein Mishpat, then
-    // Torah Or), the inner one's each level with the Gemara line it refers to, or as close under it as the entries
-    // before allow (Masoret HaShas). A side's first work is titled at its head, a later one where its first entry is. The
+    // The margins. The fixed works keep to their own side, the outer one's stacked from the top (Ein Mishpat), the
+    // inner one's each level with the Gemara line it refers to, or as close under it as the entries before allow
+    // (Masoret HaShas, Torah Or). A side's first work is titled at its head, a later one where its first entry is. The
     // long works follow, each under its title and a rule, in the outer margin while it has room beside the body, the
     // foot works (Gilyon HaShas) last; what does not fit runs on across the foot of the page, a work that starts there
     // opening with its title. Returns the bottom of it all.
