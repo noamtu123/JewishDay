@@ -592,9 +592,10 @@ private class DafPageSetter(
     // The letter a compositor would set wide: the last letter of one of the line's last words (at its left), where it
     // is one of ה ם ת ר ד, in plain Gemara type. [WideLetter.extra] is left for the caller to fill.
     private fun wideLetter(line: List<Token>): WideLetter? {
-        for (i in line.indices.reversed().take(3)) {
+        // As the print widens it: in the line's last word only.
+        line.indices.lastOrNull()?.let { i ->
             val token = line[i]
-            if (token.opening || token.lead || token.tractateOpening) continue
+            if (token.opening || token.lead || token.tractateOpening) return null
             token.pieces.indices.reversed().forEach { p ->
                 val piece = token.pieces[p]
                 if (piece.style != RunStyle.Gemara) return@forEach

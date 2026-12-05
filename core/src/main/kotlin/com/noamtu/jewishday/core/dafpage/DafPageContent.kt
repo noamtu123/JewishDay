@@ -318,15 +318,16 @@ public class DafPageSource(
         var cited: Pair<String, String>? = null
         val torahOr = (segments + amudKey).mapNotNull { address ->
             val texts = references[address].orEmpty().filter { it.first == 'T' }.flatMap { (_, text) -> text.split(';') }
-            val printed = texts.joinToString(" ") { reference ->
-                val match = VerseReference.matchEntire(reference.trim()) ?: return@joinToString reference.trim()
+            // A new book is set off from the reference before it by a full stop: "ישעיה נד . תהלים קיט".
+            val printed = texts.mapIndexed { i, reference ->
+                val match = VerseReference.matchEntire(reference.trim()) ?: return@mapIndexed reference.trim()
                 val (bookName, chapter) = match.destructured
                 when {
                     cited == bookName to chapter -> "שם שם"
                     cited?.first == bookName -> "שם $chapter"
-                    else -> "$bookName $chapter"
+                    else -> (if (i > 0) ". " else "") + "$bookName $chapter"
                 }.also { cited = bookName to chapter }
-            }
+            }.joinToString(" ")
             printed.takeIf { it.isNotBlank() }?.let { PageBlock(BlockKind.TorahOr, listOf(Run(it, RunStyle.Margin)), "תורה אור", address) }
         }
         if (torahOr.isNotEmpty()) marginWorks += MarginWork("תורה אור", torahOr, MarginSide.Inner)
