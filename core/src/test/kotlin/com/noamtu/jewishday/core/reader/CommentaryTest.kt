@@ -102,14 +102,14 @@ class CommentaryTest {
         val manifest = CommentaryManifest.parse(
             "# comment\n#base\thttps://example.org/texts-3/\n# id\tcorpus\n" +
                 "bavli-rashi\tbavli\tRashi\tרש״י\tPublic domain\tנחלת הכלל\t\tfalse\tbasic\t\t4000000\t\t36\tVilna edition.\tדפוס וילנא.\tcommentary\n" +
-                "bavli-ritva\tbavli\tRitva\tריטב״א\tPublic domain\tנחלת הכלל\t\tfalse\tpack\tbavli-ritva.zip\t3000000\tabc\t17\tMunkatch.\tמונקאטש.\tcommentary\n" +
+                "bavli-ritva\tbavli\tRitva\tריטב״א\tPublic domain\tנחלת הכלל\t\tfalse\tsimple\tbavli-ritva.zip\t3000000\tabc\t17\tMunkatch.\tמונקאטש.\tcommentary\n" +
                 "bavli-meiri\tbavli\tMeiri\tמאירי\tCC BY-NC 4.0\tCC BY-NC 4.0\thttps://creativecommons.org/licenses/by-nc/4.0/\ttrue\textended\tbavli-meiri.zip\t7000000\tdef\t30\tWarsaw.\tורשא.\tcommentary\n" +
-                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\tCC BY-NC 4.0\t\ttrue\tpack\tx.zip\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
+                "rambam-steinsaltz-introductions\trambam\tSteinsaltz introductions\tהקדמות שטיינזלץ\tCC BY-NC 4.0\tCC BY-NC 4.0\t\ttrue\tsimple\tx.zip\t1\tghi\t84\tKoren.\tקורן.\tintroduction\n",
         )
         assertEquals("https://example.org/texts-3/", manifest.baseUrl)
         assertEquals(listOf("bavli-rashi", "bavli-ritva", "bavli-meiri"), manifest.packsFor(CommentaryCorpus.Bavli).map { it.id })
         assertTrue(manifest.pack("bavli-rashi")!!.builtIn)
-        assertEquals(listOf("bavli-ritva"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Pack).map { it.id })
+        assertEquals(listOf("bavli-ritva"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Simple).map { it.id })
         assertEquals(listOf("bavli-meiri"), manifest.tier(CommentaryCorpus.Bavli, PackTier.Extended).map { it.id })
         assertTrue(manifest.pack("bavli-meiri")!!.nonCommercial)
         assertEquals(7_000_000L, manifest.pack("bavli-meiri")!!.bytes)
@@ -186,8 +186,13 @@ class CommentaryTest {
         // A download is its own file, with its size and checksum; a built-in commentary is in the app.
         assertTrue(manifest.packs.filterNot { it.builtIn }.all { it.file == "${it.id}.zip" && it.sha256.length == 64 && it.bytes > 0 })
         assertTrue(manifest.packs.filter { it.builtIn }.all { assets.resolve("commentary").resolve(it.id).resolve("NOTICE.txt").isFile })
-        // Every corpus has its basic commentaries and a pack; a work split by licence is one commentary.
-        assertTrue(CommentaryCorpus.entries.all { corpus -> PackTier.entries.take(2).all { manifest.tier(corpus, it).isNotEmpty() } })
+        // Every corpus has its basic commentaries and a simple pack; a work split by licence is one commentary.
+        assertTrue(CommentaryCorpus.entries.all { corpus -> listOf(PackTier.Basic, PackTier.Simple).all { manifest.tier(corpus, it).isNotEmpty() } })
+        // The works the Bavli page prints in its margins are in the app, so the page is whole without a download.
+        assertEquals(
+            setOf("bavli-rabbeinu-chananel", "bavli-rav-nissim-gaon", "bavli-rabbeinu-gershom", "bavli-tosafot-yeshanim", "bavli-gilyon-hashas"),
+            manifest.packs.filter { it.tier == PackTier.Margin }.map { it.id }.toSet(),
+        )
         assertTrue(manifest.packs.none { it.id.endsWith("-more") })
         // Every licence line in Hebrew too, with nothing left in English but the licences' own names.
         val english = Regex("""[A-Za-z]+""")

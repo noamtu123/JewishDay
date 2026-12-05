@@ -48,15 +48,20 @@ public enum class PackKind(public val id: String) {
     Introduction("introduction"),
 }
 
-/** Where a commentary is: built into the app, in its corpus's pack (downloaded in one step), or on its own. */
+/**
+ * Where a commentary is: built into the app and shown ([Basic]); built in for the Bavli's page and shown in the reader
+ * once switched on ([Margin]); in its corpus's simple pack, downloaded in one step ([Simple]); or in the extended one,
+ * whose step gets the simple pack too, so everything ([Extended]). Each downloadable one can also be had on its own.
+ */
 public enum class PackTier(public val id: String) {
     Basic("basic"),
-    Pack("pack"),
+    Margin("margin"),
+    Simple("simple"),
     Extended("extended"),
 }
 
 /**
- * One commentary (a "pack" of its comments), as the manifest lists it: built into the app ([PackTier.Basic]), or a file
+ * One commentary (a "pack" of its comments), as the manifest lists it: built into the app ([builtIn]), or a file
  * of its own to download ([file], [bytes], [sha256]), alone or with the rest of its corpus's pack.
  */
 @Immutable
@@ -82,7 +87,7 @@ public data class CommentaryPack(
     val kind: PackKind = PackKind.Commentary,
 ) {
     /** Whether it comes with the app rather than as a download. */
-    val builtIn: Boolean get() = tier == PackTier.Basic
+    val builtIn: Boolean get() = tier == PackTier.Basic || tier == PackTier.Margin
 }
 
 /** Every commentary, and where the downloadable ones are published. */

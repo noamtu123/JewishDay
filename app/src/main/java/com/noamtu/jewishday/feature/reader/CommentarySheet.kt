@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
+import com.noamtu.jewishday.core.reader.PackTier
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextHeading
 import com.noamtu.jewishday.feature.commentary.CorpusRow
@@ -59,8 +60,8 @@ import com.noamtu.jewishday.i18n.uiText
 /**
  * A tapped line's commentary (or a book's introduction): a tab for each commentary on the phone that has something on
  * the line or its amud (or chapter), the comments selectable like the text, the dibbur hamatchil bold as the edition
- * prints it, those on the whole amud after the line's own under a small heading. Below them, while the text's download
- * of the other commentaries is not on the phone, a quiet row offers it, with what it holds.
+ * prints it, those on the whole amud after the line's own under a small heading. Below them, while the text's simple
+ * pack is not on the phone, a quiet row offers it, with its size, and the way to every other commentary.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,9 +132,9 @@ private fun MoreCommentaries(row: CorpusRow, onDownloadPack: () -> Unit, onCance
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when {
-                row.packInProgress -> TextButton(onClick = onCancelPack) { Text(stringResource(R.string.reader_more_stop)) }
-                !row.packInstalled -> TextButton(onClick = onDownloadPack) {
-                    Text(uiText(R.string.reader_more_pack, sizeText(row.packMissingBytes)).resolve())
+                row.packInProgress(PackTier.Simple) -> TextButton(onClick = onCancelPack) { Text(stringResource(R.string.reader_more_stop)) }
+                !row.packInstalled(PackTier.Simple) -> TextButton(onClick = onDownloadPack) {
+                    Text(uiText(R.string.reader_more_pack, sizeText(row.missingBytes(PackTier.Simple))).resolve())
                 }
             }
             Spacer(Modifier.weight(1f))

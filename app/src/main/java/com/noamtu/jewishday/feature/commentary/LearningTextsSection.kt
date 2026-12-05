@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -18,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.i18n.CalendarText
 import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryPack
+import com.noamtu.jewishday.core.reader.PackTier
 import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.asUiText
@@ -56,8 +59,9 @@ import com.noamtu.jewishday.ui.components.ScreenSurface
 import com.noamtu.jewishday.ui.components.readableWidth
 
 /**
- * Learning texts, opened from Settings: for each text, the commentaries that come with the app, its pack (gotten in one
- * step or one by one) and every other one, each to download or remove; and the space the downloaded ones take.
+ * Learning texts, opened from Settings: for each text, the commentaries that come with the app (those for the page with
+ * a switch for the reader), its simple pack and its extended one (each gotten in one step or one by one, each
+ * commentary to download or remove); and the space the downloaded ones take.
  */
 @Composable
 fun LearningTextsScreen(
@@ -134,7 +138,7 @@ private fun CorpusHeader(row: CorpusRow, expanded: Boolean, onToggle: () -> Unit
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
-            val total = row.builtIn.size + row.downloadable.size
+            val total = row.builtIn.size + row.margin.size + row.downloadable.size
             Text(
                 text = pluralStringResource(R.plurals.learning_texts_count, total, total),
                 style = MaterialTheme.typography.bodySmall,
@@ -152,8 +156,9 @@ private fun CorpusHeader(row: CorpusRow, expanded: Boolean, onToggle: () -> Unit
 }
 
 /**
- * A corpus's list: a line naming those built in, then its pack under a one-step action, then every other one. Also
- * what the reader's sheet offers, for the text being read.
+ * A corpus's list: a line naming those built in, then those built in for the page, each with its switch for the
+ * reader, then its simple pack and its extended one (everything), each under a one-step action. Also what the reader's
+ * sheet offers, for the text being read.
  */
 @Composable
 fun CorpusList(row: CorpusRow, viewModel: LearningTextsViewModel, modifier: Modifier = Modifier) {
@@ -166,40 +171,75 @@ fun CorpusList(row: CorpusRow, viewModel: LearningTextsViewModel, modifier: Modi
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
-        if (row.pack.isNotEmpty()) {
-            PackHeader(row, viewModel)
-            CommentaryRows(row.pack, viewModel)
-        }
-        if (row.more.isNotEmpty()) {
+        if (row.margin.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.learning_texts_margin))
             Text(
-                text = stringResource(R.string.learning_texts_more),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+                text = stringResource(R.string.learning_texts_margin_detail),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CommentaryRows(row.more, viewModel)
+            MarginRows(row.margin, viewModel)
+        }
+        if (row.simple.isNotEmpty()) {
+            PackHeader(row, PackTier.Simple, viewModel)
+            CommentaryRows(row.simple, viewModel)
+        }
+        if (row.extended.isNotEmpty()) {
+            PackHeader(row, PackTier.Extended, viewModel)
+            CommentaryRows(row.extended, viewModel)
         }
     }
 }
 
-/** "The pack · 45 MB" with one action: get the rest of it, stop getting it, or remove it. */
 @Composable
-private fun PackHeader(row: CorpusRow, viewModel: LearningTextsViewModel) {
+private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
+/**
+ * "Simple pack" (or "Extended pack, everything") with one action: get the rest of it, with what that takes; stop
+ * getting it; or remove it.
+ */
+@Composable
+private fun PackHeader(row: CorpusRow, tier: PackTier, viewModel: LearningTextsViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(R.string.learning_texts_pack),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f).semantics { heading() },
+        SectionHeading(
+            stringResource(if (tier == PackTier.Simple) R.string.learning_texts_simple else R.string.learning_texts_extended),
+            Modifier.weight(1f),
         )
         DisableSelection {
             when {
-                row.packInProgress -> TextButton(onClick = { viewModel.cancelPack(row.corpus) }) { Text(stringResource(R.string.learning_texts_cancel)) }
-                row.packInstalled -> TextButton(onClick = { viewModel.removePack(row.corpus) }) { Text(stringResource(R.string.learning_texts_remove_all)) }
-                else -> TextButton(onClick = { viewModel.downloadPack(row.corpus) }) {
-                    Text(uiText(R.string.learning_texts_download_all, sizeText(row.packMissingBytes)).resolve())
+                row.packInProgress(tier) -> TextButton(onClick = { viewModel.cancelPack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_cancel)) }
+                row.packInstalled(tier) -> TextButton(onClick = { viewModel.removePack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_remove_all)) }
+                else -> TextButton(onClick = { viewModel.downloadPack(row.corpus, tier) }) {
+                    Text(uiText(R.string.learning_texts_download_all, sizeText(row.missingBytes(tier))).resolve())
                 }
             }
+        }
+    }
+}
+
+/** The works built in for the page, each with its switch: shown in the reader too, or not. */
+@Composable
+private fun MarginRows(rows: List<CommentaryRow>, viewModel: LearningTextsViewModel) {
+    val names = rows.associate { it.pack.id to it.pack.nameText.resolve() }
+    val locale = AppLocales.displayLocale(LocalConfiguration.current)
+    orderedPacks(rows, { it.pack }, { names.getValue(it.pack.id) }, locale).forEach { row ->
+        val shown = row.state == PackState.Installed
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = shown, role = Role.Switch) { viewModel.show(row.pack.id, it) }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(names.getValue(row.pack.id), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            DisableSelection { Switch(checked = shown, onCheckedChange = null) }
         }
     }
 }

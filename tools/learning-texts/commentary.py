@@ -44,52 +44,55 @@ RELEASE_TAG = "texts-3"
 # Where the commentaries built into the app go (one folder per work, unzipped), committed like the base texts.
 BUILT_IN = os.path.join(build.ROOT, "app", "src", "main", "assets", "commentary")
 
-# Each corpus's commentaries in three tiers: basic (built into the app: the few nearly everyone learns with, and on the
-# Bavli the commentaries the Vilna Shas prints where Rashi did not write, see SPLITS and NOTES), pack (downloaded
-# together in one step, or one by one), and extended (every other one, one by one). Provisional: edit these lists to
-# change the tiers; a work not named is extended.
+# Each corpus's commentaries in four tiers. basic: built into the app and shown in the reader, what learning the day's
+# portion quickly needs and nothing more (on the Bavli, Rashi, or whoever the Vilna Shas prints in his column: SPLITS,
+# MOVES, NOTES). margin: built into the app for the Bavli's page (the works its margins print, core/dafpage
+# MarginPacks), and in the reader only once switched on. simple: the next layer, downloaded in one step (or one by one).
+# extended: every other one; its one step downloads it with the simple ones, so everything. A work not named is extended.
 # The Mishnah's modern, easy explanation, built in beside Bartenura. Hebrew Wikisource's ביאור for now (all 63
 # tractates, 97% of the mishnayot, plain modern Hebrew; CC BY-SA). If Kehati's or Steinsaltz's commentary may be used,
 # its pack id goes here instead.
 MISHNAH_EXPLANATION = "mishnah-wikisource-biur"
 
+TIER_NAMES = ("basic", "margin", "simple", "extended")
+BUILT_IN_TIERS = ("basic", "margin")
 TIERS = {
     "bavli": {
-        # Rashi, and where the Vilna Shas prints another in his place, that one, under its own name (SPLITS, NOTES).
-        "basic": ["bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-rashbam", "bavli-riban", "bavli-rabbeinu-gershom",
-                  "bavli-mefaresh-tamid"],
-        "pack": ["bavli-rashba", "bavli-ritva", "bavli-chiddushei-ramban", "bavli-chidushei-halachot", "bavli-chidushei-agadot",
-                 "bavli-maharam", "bavli-maharam-schiff", "bavli-rashash", "bavli-penei-yehoshua", "bavli-rabbeinu-chananel",
-                 "bavli-ran", "bavli-meiri", "bavli-tosafot-rid", "bavli-chokhmat-shlomo", "bavli-rav-nissim-gaon",
-                 "bavli-gilyon-hashas"],
+        # Rashi, and where the Vilna Shas prints another in his column, that one, under its own name: Rashbam on Bava
+        # Batra from 29a, Riban on Makkot from 19b, Rabbeinu Gershom on Makkot 24 (MOVES), the Mefaresh on Tamid.
+        "basic": ["bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-rashbam", "bavli-riban",
+                  "bavli-rabbeinu-gershom-makkot", "bavli-mefaresh-tamid"],
+        # What the Vilna page prints in its margins, for the page view to draw whole without a download.
+        "margin": ["bavli-rabbeinu-chananel", "bavli-rav-nissim-gaon", "bavli-rabbeinu-gershom", "bavli-tosafot-yeshanim",
+                   "bavli-gilyon-hashas"],
+        # The Vilna's back pages most learners turn to first: the Maharsha, the Maharam, the Rashash; and the Ran.
+        "simple": ["bavli-chidushei-halachot", "bavli-chidushei-agadot", "bavli-maharam", "bavli-rashash", "bavli-ran"],
     },
     "yerushalmi": {
         "basic": ["yerushalmi-penei-moshe"],
-        "pack": ["yerushalmi-korban-haedah", "yerushalmi-sheyarei-korban", "yerushalmi-mareh-hapanim", "yerushalmi-chiddushei-ridbaz",
-                 "yerushalmi-beur-hagra"],
+        # The Vilna Yerushalmi's other commentary on the page, and its notes.
+        "simple": ["yerushalmi-korban-haedah", "yerushalmi-sheyarei-korban"],
     },
     "mishnah": {
-        # And what the Vilna Shas prints around Kinnim and Middot (checked against its 1885 printing, archive.org
-        # "talmud-bavli-shas-vilna_images", vol. 19), for the daf yomi's days there, as far as Sefaria has it: the
-        # Raavad on Kinnim (beside an anonymous פירוש, Tosafot, the Raza and the Rosh, which Sefaria lacks) and
-        # R' Shemaiah on Middot (beside the Rambam, in the pack, and the Rosh, which Sefaria lacks).
-        "basic": ["mishnah-bartenura", MISHNAH_EXPLANATION, "mishnah-raavad", "mishnah-r-shemaiah-on-mishnah-middot"],
-        "pack": ["mishnah-tosafot-yom-tov", "mishnah-ikar-tosafot-yom-tov", "mishnah-yachin", "mishnah-boaz", "mishnah-rambam",
-                 "mishnah-rash-mishantz", "mishnah-melekhet-shelomoh", "mishnah-tosafot-rabbi-akiva-eiger", "mishnah-rabbeinu-yonah",
-                 "mishnah-midrash-shmuel-on-avot"],
+        "basic": ["mishnah-bartenura", MISHNAH_EXPLANATION],
+        # Ikar Tosafot Yom Tov, printed in the standard Mishnayot beside Bartenura; the Rambam's commentary; and what
+        # the Vilna Shas prints around Kinnim and Middot, as far as Sefaria has it (checked against its 1885 printing,
+        # archive.org "talmud-bavli-shas-vilna_images", vol. 19): the Raavad on Kinnim, R' Shemaiah on Middot.
+        "simple": ["mishnah-ikar-tosafot-yom-tov", "mishnah-rambam", "mishnah-raavad", "mishnah-r-shemaiah-on-mishnah-middot"],
     },
     "rambam": {
         # The commentaries printed on the page around the Rambam in the usual editions (he.wikipedia.org, "נושאי כליו
-        # של הרמב"ם"), but for Hagahot Maimoniyot, which Sefaria does not have; and Steinsaltz's introductions.
+        # של הרמב"ם"): Kurkus and the Radbaz (Yekar Tiferet) where the Maggid Mishneh is missing; Hagahot Maimoniyot is
+        # not on Sefaria. And Steinsaltz's introductions, the only Steinsaltz on the Mishneh Torah Sefaria has.
         "basic": ["rambam-raavad", "rambam-maggid-mishneh", "rambam-kessef-mishneh", "rambam-lechem-mishneh", "rambam-migdal-oz",
                   "rambam-mishneh-lamelech", "rambam-commentary-of-mahari-kurkus-and-radbaz", "rambam-yekar-tiferet",
                   "rambam-steinsaltz-introductions"],
-        "pack": ["rambam-ohr-sameach", "rambam-kiryat-sefer"],
+        "simple": ["rambam-ohr-sameach", "rambam-kiryat-sefer"],
     },
     "tanakh": {
         "basic": ["tanakh-rashi", "tanakh-metzudat-david", "tanakh-metzudat-zion"],
-        "pack": ["tanakh-ibn-ezra", "tanakh-radak", "tanakh-ramban", "tanakh-sforno", "tanakh-ralbag", "tanakh-malbim",
-                 "tanakh-malbim-beur-hamilot", "tanakh-targum-jonathan"],
+        # The rest of the Mikraot Gedolot page.
+        "simple": ["tanakh-targum-jonathan", "tanakh-ibn-ezra", "tanakh-radak", "tanakh-ramban", "tanakh-sforno", "tanakh-ralbag"],
     },
 }
 # Works split by licence that the reader shows as one commentary: the part -> the work it adds books to.
@@ -118,6 +121,40 @@ SPLIT_PACKS = {
                     "(ראם, תר״מ–תרמ״ו). דרך ספריא.",
     },
 }
+
+# A book of a work that the Vilna Shas prints in Rashi's column, moved into a work of its own to be built in and shown,
+# while the rest stays where its tier puts it: (work, book) -> the work it goes to. Rabbeinu Gershom takes Makkot from
+# 24a, after Riban's note (SPLITS); elsewhere he is printed in the margin.
+MOVES = {("bavli-rabbeinu-gershom", "Makkot"): "bavli-rabbeinu-gershom-makkot"}
+MOVED_PACKS = {
+    "bavli-rabbeinu-gershom-makkot": {
+        "nameEn": "Rabbeinu Gershom", "nameHe": "רבינו גרשום",
+        "credit": "R. Gershom ben Yehuda, whose commentary the Vilna edition prints in Rashi's column at the end of Makkot "
+                  "(24a-b), after Riban's. Vilna edition (Romm, 1880-86). Via Sefaria.",
+        "creditHe": "רבנו גרשום בן יהודה, שפירושו נדפס בדפוס וילנא בעמודת רש״י בסוף מכות (כד ע״א–ע״ב), אחרי פירוש ריב״ן. "
+                    "דפוס וילנא (ראם, תר״מ–תרמ״ו). דרך ספריא.",
+    },
+}
+
+
+def move_books(manifest):
+    """Moves each MOVES book into a work of its own, with its licence."""
+    for (work_id, book), into in MOVES.items():
+        source = next(work for work in manifest if work["id"] == work_id)
+        files = WORK_FILES[work_id]
+        WORK_FILES[into] = {"pack.txt": f"{into}\n".encode()}
+        for suffix in (".txt", ".idx"):
+            WORK_FILES[into][book + suffix] = files.pop(book + suffix)
+        source["books"] -= 1
+        labels = dict(source["labels"])
+        label = labels.pop(book)
+        source["labels"] = labels
+        free = all(part[0] == PUBLIC_DOMAIN[0] for part in (label if isinstance(label[0], tuple) else (label,)))
+        manifest.insert(manifest.index(source) + 1, dict(MOVED_PACKS[into], id=into, corpus=source["corpus"], books=1,
+                                                         labels={book: label}, nonCommercial=source["nonCommercial"] and not free,
+                                                         kind="commentary"))
+        print(f"{into}: {work_id} {book}")
+
 
 # One short neutral line, shown above a commentary's comments, where the name printed over it is not sure:
 # (pack, book) -> (from address, or "" for the whole book; English; Hebrew). Sources: he.wikipedia.org, "פירוש רש"י
@@ -792,19 +829,20 @@ def notice(work):
 
 def assemble(manifest):
     """
-    Puts each work where the app gets it, by its tier (TIERS): a basic one into the app's assets, a folder of its books
-    as brotli blocks; every other one into a zip of its own (the same files), to download alone or with its corpus's
-    pack; and writes the manifest of them all.
+    Puts each work where the app gets it, by its tier (TIERS): a basic or margin one into the app's assets, a folder of
+    its books as brotli blocks; every other one into a zip of its own (the same files), to download alone or with its
+    corpus's simple or extended pack; and writes the manifest of them all.
     """
     split_works(manifest)
     merge_works(manifest)
+    move_books(manifest)
     built = {work["id"] for work in manifest}
     for corpus, tiers in TIERS.items():
-        for tier in ("basic", "pack"):
-            missing = set(tiers[tier]) - built
+        for tier, chosen in tiers.items():
+            missing = set(chosen) - built
             if missing:
                 raise SystemExit(f"TIERS {corpus} {tier} names works that are not built: {', '.join(sorted(missing))}")
-    tier_of = {work_id: tier for tiers in TIERS.values() for tier in ("basic", "pack") for work_id in tiers[tier]}
+    tier_of = {work_id: tier for tiers in TIERS.values() for tier, chosen in tiers.items() for work_id in chosen}
     if os.path.isdir(BUILT_IN):
         shutil.rmtree(BUILT_IN)
     for stale in os.listdir(OUT):
@@ -817,7 +855,7 @@ def assemble(manifest):
         if notes_file(work["id"]):
             files["notes.tsv"] = notes_file(work["id"])
         work["tier"] = tier_of.get(work["id"], "extended")
-        if work["tier"] == "basic":
+        if work["tier"] in BUILT_IN_TIERS:
             os.makedirs(os.path.join(BUILT_IN, work["id"]), exist_ok=True)
             for name, content in files.items():
                 with open(os.path.join(BUILT_IN, work["id"], name), "wb") as out:
@@ -829,7 +867,7 @@ def assemble(manifest):
             with open(os.path.join(OUT, work["file"]), "wb") as out:
                 out.write(archive)
     for corpus in CORPUS_NAMES:
-        for tier in ("basic", "pack", "extended"):
+        for tier in TIER_NAMES:
             chosen = [work for work in manifest if work["corpus"] == corpus and work["tier"] == tier]
             print(f"{corpus} {tier}: {len(chosen)} commentaries, {sum(work['bytes'] for work in chosen) / 1e6:.1f} MB")
     columns = ["id", "corpus", "nameEn", "nameHe", "licence", "licenceHe", "licenceUrl", "nonCommercial", "tier", "file", "bytes",
@@ -838,7 +876,7 @@ def assemble(manifest):
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
         out.write("# The commentaries (tools/learning-texts/commentary.py writes this file; do not edit).\n")
         out.write(f"#base\t{BASE_URL}\n")
-        out.write("# " + "\t".join(columns) + "   (tier: basic, built into the app; pack; extended)\n")
+        out.write("# " + "\t".join(columns) + "   (tier: basic and margin, built into the app; simple; extended)\n")
         for work in manifest:
             out.write("\t".join(cell(work[c]) for c in columns) + "\n")
 

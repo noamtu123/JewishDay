@@ -794,10 +794,14 @@
     <string name="reader_line_spacing_normal">Normal</string>
     <!-- Reader: spoken state of the line spacing button: lines far apart. -->
     <string name="reader_line_spacing_airy">Airy</string>
-    <!-- Learning texts: the pack, the commentaries most learned with this text, gotten in one step. -->
-    <string name="learning_texts_pack">Recommended</string>
-    <!-- Learning texts: the heading over the other commentaries, each downloaded on its own. -->
-    <string name="learning_texts_more">More commentaries</string>
+    <!-- Learning texts: the heading over the commentaries built in for the page view, each with a switch for the reader. -->
+    <string name="learning_texts_margin">In the app for the page</string>
+    <!-- Learning texts: under that heading. -->
+    <string name="learning_texts_margin_detail">Printed in the page\'s margins. Switch one on to see it in the reader too.</string>
+    <!-- Learning texts: the simple pack, the next layer of commentaries for this text, gotten in one step. -->
+    <string name="learning_texts_simple">Simple pack</string>
+    <!-- Learning texts: the extended pack, every other commentary on this text with the simple pack's, gotten in one step. -->
+    <string name="learning_texts_extended">Extended pack: everything</string>
     <!-- Learning texts: downloads the rest of the pack; %1$s is its size ("45 MB"). -->
     <string name="learning_texts_download_all">Download all · %1$s</string>
     <!-- Learning texts: removes the pack's commentaries from the phone. -->
@@ -811,7 +815,7 @@
     <!-- Learning texts: spoken name of a commentary's remove button; %1$s is the commentary. -->
     <string name="learning_texts_remove_one">Remove %1$s</string>
     <!-- Reader, under the commentaries: downloads the text's pack; %1$s is its size ("45 MB"). -->
-    <string name="reader_more_pack">Download the recommended · %1$s</string>
+    <string name="reader_more_pack">Download the simple pack · %1$s</string>
     <!-- Reader, under the commentaries: stops the pack's download. -->
     <string name="reader_more_stop">Stop downloading</string>
     <!-- Reader, under the commentaries: opens the list of commentaries to choose from. -->

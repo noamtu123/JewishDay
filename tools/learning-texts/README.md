@@ -59,11 +59,15 @@ Each commentary is built as a "pack" of its own (one per commentary per corpus: 
 Yerushalmi, …) from the Sefaria export, pinned in `commentary.lock.tsv` like the base texts, and then put where the app
 gets it:
 
-- **Built in** (tier `basic`). The few listed in `TIERS` (commentary.py: an easy-to-edit list per corpus) go into the
-  app at `app/src/main/assets/commentary/<pack>/`, committed like the base texts.
-- **The recommended** (tier `pack`). The corpus's main commentaries, also in `TIERS`: the app offers them in one step
-  ("Download the recommended"), each still its own file.
-- **The rest** (tier `extended`). Every other commentary the build takes, each to download alone.
+- **Built in and shown** (tier `basic`). What learning the day's portion quickly needs, listed in `TIERS`
+  (commentary.py: an easy-to-edit list per corpus): on the Bavli Rashi (or whoever the Vilna prints in his column),
+  Tosafot and Steinsaltz. They go into the app at `app/src/main/assets/commentary/<pack>/`, committed like the base
+  texts.
+- **Built in for the page** (tier `margin`). The works the Vilna page prints in its margins, so the page view is whole
+  without a download; the reader shows them once switched on.
+- **Simple** (tier `simple`). The next layer, small: the app offers it in one step, each still its own file.
+- **Extended** (tier `extended`). Every other commentary the build takes; its one step gets the simple ones too, so
+  everything.
 
 Every commentary that is not built in is one file, `build/commentary-packs/<pack>.zip` (not committed): `pack.txt`
 naming it, and its files, flat. Published as assets of the release `texts-3`; the manifest is the index.

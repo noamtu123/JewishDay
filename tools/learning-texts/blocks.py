@@ -17,6 +17,16 @@ with a byte per Hebrew character first: 18-20% smaller than deflate, and a 64 KB
 desktop JVM, where reading a whole tractate with deflate took 2.6 ms. The output depends only on the input and the
 encoder's version, which is checked (ENCODER).
 
+Measured again (December 2026) on 26 MB of these blocks (the Bavli, Rashi, Tosafot and Steinsaltz on it, the Kessef
+Mishneh, the Tanakh), against them as they are: 128 KB blocks -3.9%, 256 KB blocks -6.9%; a dictionary trained per
+work (zstd's trainer, 96 KB) given to brotli -7.5%, to zstd -7.9%; zstd with no dictionary +1.1%; a 96 KB dictionary
+and 256 KB blocks together -10.8% (on the four Bavli works). Kept as it is: 256 KB blocks take four times as long to
+decode (1.98 ms against 0.57 on a desktop JVM, about 10-15 ms against 3-5 on a mid phone) and four times the memory
+for each kept block; brotli's raw dictionary (-D) is not read reliably by org.brotli:dec 0.1.2, the decoder on Maven
+(8 of 160 blocks failed), so it would mean carrying a newer decoder's source; zstd needs a native library. Ten percent
+of the texts is about 5 MB of the APK; a compressor of our own (PPMd-like, the best measured) would add only a few
+percent more, at many times the decoding cost.
+
 ENCODING: a character below U+0080 is its own byte; U+0590-U+05FF (Hebrew letters, nikud, teamim, maqaf, geresh) is
 0x80 + (its code - 0x0590), 0x80-0xEF; any other is 0xFF followed by its UTF-8 bytes.
 
