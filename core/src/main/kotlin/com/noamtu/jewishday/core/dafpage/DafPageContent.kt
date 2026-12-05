@@ -29,6 +29,9 @@ public enum class RunStyle {
     /** A perek's or the tractate's closing line ("הדרן עלך …"), in bold display type larger than the Gemara's. */
     Hadran,
 
+    /** The large first word of each prayer of a tractate's siyum. */
+    SiyumWord,
+
     /** The large first word of a perek, in its frame. */
     Opening,
 
@@ -89,6 +92,8 @@ public data class PageBlock(
     val opensPerek: Boolean = false,
     // A line of its own, centred: "הדרן עלך …".
     val standalone: Boolean = false,
+    // A paragraph that starts a line of its own, as each prayer of a tractate's siyum does.
+    val startsLine: Boolean = false,
 ) {
     val plain: String get() = runs.joinToString("") { it.text }.trim()
 }
@@ -254,7 +259,10 @@ public class DafPageSource(
             val text = vilna?.get(address) ?: loaded.lines[line]
             if (text.isBlank()) continue
             if (HadranPattern.containsMatchIn(text)) {
-                gemara += PageBlock(BlockKind.Gemara, listOf(Run(text.cleanGemara(), RunStyle.Hadran)), Gemara, address, standalone = true)
+                val hadran = text.cleanGemara()
+                gemara += PageBlock(BlockKind.Gemara, listOf(Run(hadran, RunStyle.Hadran)), Gemara, address, standalone = true)
+                // At a tractate's end the print sets its siyum under the Hadran.
+                TractateEnd.find(hadran)?.let { gemara += siyum(it.groupValues[1], address, Gemara) }
                 opens = true
                 continue
             }
@@ -454,6 +462,60 @@ private val HeadEnds = setOf('.', ':', '\'', '׳', ',')
 
 // A verse cited by chapter and verse, as the digital texts add it ("(במדבר כ״א:י״א)"): the print has none such in its
 // commentaries (its own references, "(ברכות דף ז:)", stay).
+// A Hadran line that ends the tractate: "הדרן עלך הרואה וסליקא לה מסכת ברכות".
+private val TractateEnd = Regex("""וסליקא\s+לה\s+מסכת\s+(.+?)[\s:.]*$""")
+
+/**
+ * The siyum the Vilna Shas (Romm, 1880–1886, public domain) prints at the end of every tractate, worded as on its
+ * Berakhot 64a: its instructions small, in Rashi script; each prayer a paragraph whose first word is large.
+ */
+private fun siyum(tractate: String, address: String, source: String): List<PageBlock> {
+    fun note(text: String) = PageBlock(BlockKind.Gemara, listOf(Run(text, RunStyle.Comment)), source, address, standalone = true)
+    fun prayer(text: String): PageBlock {
+        val first = text.substringBefore(' ')
+        val runs = listOf(Run("$first ", RunStyle.SiyumWord), Run(text.substringAfter(' '), RunStyle.Gemara))
+        return PageBlock(BlockKind.Gemara, runs, source, address, startsLine = true)
+    }
+    val masechet = "מסכת $tractate"
+    return listOf(
+        note("אחר השלמת המסכתא יאמר זה ויועיל לשכחה בעזרת השם יתברך"),
+        prayer(
+            "הדרן עלך $masechet והדרך עלן דעתן עלך $masechet ודעתך עלן לא נתנשי מינך $masechet ולא תתנשי מינן " +
+                "לא בעלמא הדין ולא בעלמא דאתי:",
+        ),
+        note("יאמר כן שלשה פעמים ואחר כך יאמר"),
+        prayer(
+            "יהי רצון מלפניך יי אלהינו ואלהי אבותינו שתהא תורתך אומנותנו בעולם הזה ותהא עמנו לעולם הבא חנינא בר פפא " +
+                "רמי בר פפא נחמן בר פפא אחאי בר פפא אבא מרי בר פפא רפרם בר פפא רכיש בר פפא סורחב בר פפא אדא בר פפא " +
+                "דרו בר פפא:",
+        ),
+        prayer(
+            "הערב נא יי אלהינו את דברי תורתך בפינו ובפיפיות עמך בית ישראל ונהיה כולנו אנחנו וצאצאינו וצאצאי עמך בית " +
+                "ישראל כולנו יודעי שמך ולומדי תורתך: מאויבי תחכמני מצותיך כי לעולם היא לי: יהי לבי תמים בחקיך למען לא " +
+                "אבוש: לעולם לא אשכח פקודיך כי בם חייתני: ברוך אתה יי למדני חקיך: אמן אמן אמן סלה ועד:",
+        ),
+        prayer(
+            "מודים אנחנו לפניך ה׳ אלהינו ואלהי אבותינו ששמת חלקנו מיושבי בית המדרש ולא מיושבי קרנות שאנו משכימים והם " +
+                "משכימים אנו משכימים לדברי תורה והם משכימים לדברים בטלים אנו עמלים והם עמלים אנו עמלים ומקבלים שכר והם " +
+                "עמלים ואינן מקבלים שכר אנו רצים והם רצים אנו רצים לחיי העולם הבא והם רצים לבאר שחת שנאמר ואתה אלהים " +
+                "תורידם לבאר שחת אנשי דמים ומרמה לא יחצו ימיהם ואני אבטח בך:",
+        ),
+        prayer(
+            "יהי רצון לפניך יי אלהי כשם שעזרתני לסיים $masechet כן תעזרני להתחיל מסכתות וספרים אחרים ולסיימם ללמוד " +
+                "וללמד לשמור ולעשות ולקיים את כל דברי תלמוד תורתך באהבה וזכות כל התנאים ואמוראים ותלמידי חכמים יעמוד לי " +
+                "ולזרעי שלא ימוש התורה מפי ומפי זרעי וזרע זרעי עד עולם ותתקיים בי בהתהלכך תנחה אותך בשכבך תשמור עליך " +
+                "והקיצות היא תשיחך כי בי ירבו ימיך ויוסיפו לך שנות חיים: אורך ימים בימינה עושר וכבוד בשמאלה: יי עוז " +
+                "לעמו יתן יי יברך את עמו בשלום:",
+        ),
+        prayer(
+            "יתגדל ויתקדש שמיה רבא בעלמא דהוא עתיד לאתחדתא ולאחיא מתיא ולאסקא לחיי עלמא ולמבני קרתא דירושלם ולשכלל " +
+                "היכליה בגוה ולמעקר פולחנא נוכראה מארעא ולאתבא פולחנא דשמיא לאתריה וימליך קודשא בריך הוא במלכותיה " +
+                "ויקריה בחייכון וביומיכון ובחיי דכל בית ישראל בעגלא ובזמן קריב ואמרו אמן: יתברך וכו׳ על ישראל וכו׳ " +
+                "יהא שלמא וכו׳:",
+        ),
+    )
+}
+
 // A Torah Or reference as the references file has it: "תהלים קיט, סב".
 private val VerseReference = Regex("""(.+)\s(\S+),\s*\S+""")
 

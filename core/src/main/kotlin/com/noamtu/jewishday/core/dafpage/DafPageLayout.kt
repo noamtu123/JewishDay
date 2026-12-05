@@ -91,7 +91,7 @@ public data class DafPageSpec(
 ) {
     public fun size(style: RunStyle): Float = when (style) {
         RunStyle.Gemara, RunStyle.GemaraBold -> gemaraSize
-        RunStyle.Hadran -> hadranSize
+        RunStyle.Hadran, RunStyle.SiyumWord -> hadranSize
         RunStyle.Opening -> openingSize
         RunStyle.TractateOpening -> tractateOpeningSize
         RunStyle.Comment -> commentSize
@@ -459,6 +459,8 @@ private class DafPageSetter(
         // A Hadran line, in its larger type, stands apart from the lines about it.
         val hadran = tokens[start].pieces.any { it.style == RunStyle.Hadran }
         if (hadran) flow.y += flow.lineHeight * 0.3f
+        // So does each prayer of a siyum, its large first word clear of the line before.
+        if (tokens[start].pieces.any { it.style == RunStyle.SiyumWord }) flow.y += flow.lineHeight * 0.3f
         val indent = if (flow.y < flow.frameBottom - 0.5f) flow.frameIndent else 0f
         val available = flow.column.width - indent
         val spaceWidth = space(flow.baseStyle)
@@ -700,7 +702,7 @@ private class DafPageSetter(
                     else -> pieces
                 }
                 val breakBefore = i == (if (framed) openingWord else 0) &&
-                    (block.standalone || (margin && !runOn) || block.opensPerek || (blockNumber > 0 && source[blockNumber - 1].standalone))
+                    (block.standalone || block.startsLine || (margin && !runOn) || block.opensPerek || (blockNumber > 0 && source[blockNumber - 1].standalone))
                 tokens += Token(
                     pieces = styled,
                     width = styled.sumOf { measure.width(it.text, it.style).toDouble() }.toFloat(),
