@@ -460,9 +460,9 @@
     <string name="about_texts_page_margins">השוליים</string>
     <string name="about_texts_page_margins_detail">עין משפט נר מצוה, מסורת הש״ס, תורה אור, מן הקישורים של ספריא</string>
     <string name="about_texts_page_fonts">גופן הדף: כתב רש״י</string>
-    <string name="about_texts_page_fonts_detail">Mekorot, מאת Mekorot Project Authors</string>
+    <string name="about_texts_page_fonts_detail">Mekorot, מאת Mekorot Project Authors; בעיבוד: האותיות עובו כבדפוס</string>
     <string name="about_texts_page_square_font">גופן הדף: כתב מרובע</string>
-    <string name="about_texts_page_square_font_detail">Mekorot-Vilna, מאת מקסים יורש (Culmus), בעיבוד משה וגנר לפרויקט Mekorot</string>
+    <string name="about_texts_page_square_font_detail">Mekorot-Vilna, מאת מקסים יורש (Culmus), בעיבוד משה וגנר לפרויקט Mekorot; בעיבוד: האותיות עובו כבדפוס</string>
     <string name="about_texts_portal_detail">דף העמוד, ישירות מן האתר וכמות שהוא, בחלון של האפליקציה; דבר אינו נשמר</string>
     <string name="about_texts_portal_terms">תנאי האתר</string>
     <string name="learning_texts_pack">מומלצים</string>

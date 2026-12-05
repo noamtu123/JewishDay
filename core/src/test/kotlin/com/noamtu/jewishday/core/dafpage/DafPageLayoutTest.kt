@@ -190,7 +190,8 @@ class DafPageLayoutTest {
         val titles = content.margins.map { it.title }
         assertTrue(titles.toString(), "עין משפט נר מצוה" in titles && "מסורת הש״ס" in titles && "תורה אור" in titles)
         val einMishpat = content.margins.single { it.title == "עין משפט נר מצוה" }.blocks.first().plain
-        assertTrue(einMishpat, einMishpat.startsWith("א מיי׳ פ״א מהל׳ קריאת שמע"))
+        // Its running number through the perek, then the page's letter, as the Vilna page sets them.
+        assertTrue(einMishpat, einMishpat.startsWith("א א מיי׳ פ״א מהל׳ קריאת שמע"))
         // The Gemara carries the letters sending to them.
         assertTrue(content.gemara.any { block -> block.runs.any { it.style == RunStyle.Marker && it.text.trim() == "א" } })
     }

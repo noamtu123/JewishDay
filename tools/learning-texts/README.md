@@ -208,8 +208,18 @@ or digital page. Hagahot HaBach is not on Sefaria, so the page has none.
 
 The layout is the app's own (`core/.../dafpage/DafPageLayout.kt`). Its fonts are Culmus's and the Mekorot project's,
 cut after the old printed faces: Mekorot-Vilna (regular and bold, GPL 2.0) for the square letters, after the Vilna
-print's own type, and Mekorot (SIL OFL 1.1) for the Rashi script. Each ships as a font file of its own, unchanged, with
-its licence in `app/src/main/assets/fonts/`. They have no ׳ ״ ־, so `printable()` sets ' " - in their place. To
+print's own type, and Mekorot (SIL OFL 1.1) for the Rashi script. Each ships as a font file of its own, with
+its licence in `app/src/main/assets/fonts/`. The two text faces are thickened by the print's ink spread (0.014 em for
+the square letters, 0.010 em for the Rashi script; their advance widths kept, so no line moves) by
+`tools/page-fonts/ink_spread.py` (fontTools and skia-pathops), from the upstream files:
+
+```
+python3 -I tools/page-fonts/ink_spread.py Mekorot-Vilna.ttf app/src/main/res/font/mekorot_vilna.ttf 0.014 "Mekorot-Vilna Daf"
+python3 -I tools/page-fonts/ink_spread.py Mekorot-Medium.ttf app/src/main/res/font/mekorot_medium.ttf 0.010 "Mekorot Daf"
+```
+
+Baked into the fonts, the weight costs the phone nothing to draw, and the app and the screenshot test draw the same
+files. They have no ׳ ״ ־, so `printable()` sets ' " - in their place. To
 look at pages on a computer, `DafPageScreenshotTest` draws them as PNGs with the same code and fonts:
 
 ```

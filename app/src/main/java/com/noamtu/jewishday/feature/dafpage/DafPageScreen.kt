@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,6 +87,7 @@ import com.noamtu.jewishday.core.dafpage.DafPage
 import com.noamtu.jewishday.core.dafpage.DafPageContent
 import com.noamtu.jewishday.core.dafpage.DafPageSpec
 import com.noamtu.jewishday.core.dafpage.PageBlock
+import com.noamtu.jewishday.core.dafpage.PlacedRun
 import com.noamtu.jewishday.core.dafpage.RunStyle
 import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.TextMeasure
@@ -276,7 +278,7 @@ private class PagePaints(context: Context, private val spec: DafPageSpec) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = when (style) {
                 RunStyle.Comment, RunStyle.Margin -> rashi
-                RunStyle.Gemara, RunStyle.CommentHead, RunStyle.Marker -> square
+                RunStyle.Gemara, RunStyle.Marker -> square
                 else -> squareBold
             }
             textSize = spec.size(style)
@@ -398,6 +400,26 @@ private fun PageCanvas(
     }
 }
 
+// A wide letter as the compositor's wide cut: its right and left halves as cut, [PlacedRun.wide] apart, and between
+// them a thin slice of its middle (only its bar) drawn out to join them.
+private fun drawWide(canvas: android.graphics.Canvas, run: PlacedRun, paint: Paint) {
+    val glyph = run.width - run.wide
+    val mid = run.x + glyph / 2
+    val slice = glyph * 0.06f
+    val top = run.baseline - paint.textSize * 2
+    val bottom = run.baseline + paint.textSize
+    canvas.withClip(run.x - glyph, top, mid, bottom) { drawText(run.text, run.x, run.baseline, paint) }
+    canvas.withClip(mid + run.wide, top, run.x + run.width + glyph, bottom) {
+        drawText(run.text, run.x + run.wide, run.baseline, paint)
+    }
+    canvas.withClip(mid, top, mid + run.wide, bottom) {
+        translate(mid, 0f)
+        scale(run.wide / slice, 1f)
+        translate(-(mid - slice / 2), 0f)
+        drawText(run.text, run.x, run.baseline, paint)
+    }
+}
+
 // Under the paints' lock: it changes their colour and width, which a page being laid out meanwhile must not see.
 private fun record(page: DafPage, paints: PagePaints, ink: Color): Picture = synchronized(paints) {
     val picture = Picture()
@@ -408,7 +430,7 @@ private fun record(page: DafPage, paints: PagePaints, ink: Color): Picture = syn
         paint.color = color
         // A justified line's letters may be widened a little, as the print widens them.
         paint.textScaleX = run.scaleX
-        canvas.drawText(run.text, run.x, run.baseline, paint)
+        if (run.wide > 0f) drawWide(canvas, run, paint) else canvas.drawText(run.text, run.x, run.baseline, paint)
         paint.textScaleX = 1f
     }
     val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -26,6 +26,9 @@ public enum class RunStyle {
     /** מתני׳ and גמ׳, a perek's last words ("הדרן עלך"), and the first word of a perek that opens mid-page. */
     GemaraBold,
 
+    /** A perek's or the tractate's closing line ("הדרן עלך …"), in bold display type larger than the Gemara's. */
+    Hadran,
+
     /** The large first word of a perek, in its frame. */
     Opening,
 
@@ -35,7 +38,7 @@ public enum class RunStyle {
     /** Rashi, Tosafot and the margins' commentaries, in Rashi script. */
     Comment,
 
-    /** A comment's dibbur hamatchil, in square letters as the Vilna page sets it. */
+    /** A comment's dibbur hamatchil, in bold square letters as the Vilna page sets it. */
     CommentHead,
 
     /** A commentary's first word on the amud, large and bold, two lines high (Tosafot's always, Rashi's at a perek). */
@@ -49,6 +52,9 @@ public enum class RunStyle {
 
     /** A margin work's title. */
     MarginTitle,
+
+    /** An Ein Mishpat entry's running number, in large square letters. */
+    MarginNumber,
 
     /** The small letter in the Gemara that sends to an Ein Mishpat or Masoret HaShas entry. */
     Marker,
@@ -93,7 +99,14 @@ public data class PageBlock(
  * sets Gilyon HaShas.
  */
 @Immutable
-public data class MarginWork(val title: String, val blocks: List<PageBlock>, val fixedSide: MarginSide? = null, val foot: Boolean = false)
+public data class MarginWork(
+    val title: String,
+    val blocks: List<PageBlock>,
+    val fixedSide: MarginSide? = null,
+    val foot: Boolean = false,
+    // The rest of a work the amud before had no room for: it opens this amud's outer margin, untitled, as printed.
+    val continued: Boolean = false,
+)
 
 /** Which margin: the inner one (by the binding, beside Rashi) or the outer one (beside Tosafot). */
 public enum class MarginSide { Inner, Outer }
@@ -112,6 +125,11 @@ public data class DafPageContent(
     val outer: List<PageBlock>,
     val outerTitle: String?,
     val margins: List<MarginWork>,
+    // The next amud's first word, under the page's last line as a printed page has it; null at a tractate's end.
+    val catchword: String? = null,
+    // The amudim before this one in its tractate, nearest last: a margin work too long for its page runs on in the next
+    // one's margin, so they are set first to know what runs on here.
+    val before: List<DafPageContent> = emptyList(),
 ) {
     /** Amud aleph has the binding on its right: Rashi and the inner margin are on the right there, on the left of amud bet. */
     val innerOnRight: Boolean get() = page.amud.side == AmudSide.A
@@ -181,6 +199,16 @@ public class DafPageSource(
 
     /** The page of [page], or null when its Gemara is not bundled (Kinnim, Middot) or the amud is missing. */
     public fun content(page: ShasPage): DafPageContent? {
+        val own = amudContent(page) ?: return null
+        // A long margin work runs on from the amudim before; [RunOnAmudim] back is as far as one is looked for.
+        if (page.amud == page.tractate.first) return own
+        val before = generateSequence(page) { previousPage(it)?.takeIf { p -> p.tractate == page.tractate } }
+            .drop(1).take(RunOnAmudim).toList().reversed()
+            .mapNotNull(::amudContent)
+        return own.copy(before = before)
+    }
+
+    private fun amudContent(page: ShasPage): DafPageContent? {
         val bookName = page.tractate.book ?: return null
         val book = TextBook(TextCollection.Bavli, bookName)
         val loaded = texts.book(book) ?: return null
@@ -192,12 +220,30 @@ public class DafPageSource(
         // The perek of the amud's first line, and its number (its place among the book's perakim).
         var perekNumber = 0
         var perekName: String? = null
+        var perekStart = 0
         for (line in 0..lines.first) {
             index.perekStartingAt(line)?.let {
                 perekNumber++
                 perekName = it
+                perekStart = line
             }
         }
+        // Ein Mishpat numbers its entries through the perek in large square letters, before the page's letter, as the Vilna
+        // page does ("סו א"): the entries of the perek's amudim before this one, each amud's own entries (filed under its key) after its segments'.
+        var einMishpatBefore = 0
+        val countedAmudim = mutableSetOf<String>()
+        fun countEinMishpat(address: String) {
+            einMishpatBefore += references[address].orEmpty().count { it.first == 'E' }
+        }
+        (perekStart until lines.first).map(index::address).distinct().forEach { address ->
+            val amud = address.substringBefore(':')
+            if (countedAmudim.isNotEmpty() && amud !in countedAmudim) countEinMishpat(countedAmudim.last())
+            countedAmudim += amud
+            countEinMishpat(address)
+        }
+        if (countedAmudim.isNotEmpty() && countedAmudim.last() != page.amud.key) countEinMishpat(countedAmudim.last())
+        // Where a perek starts on this amud, its numbering starts again there.
+        val perekOpens = lines.filter { index.perekStartingAt(it) != null && it != lines.first }.map(index::address).toSet()
         val gemara = mutableListOf<PageBlock>()
         val segments = mutableListOf<String>()
         var opens = index.perekStartingAt(lines.first) != null
@@ -208,7 +254,7 @@ public class DafPageSource(
             val text = vilna?.get(address) ?: loaded.lines[line]
             if (text.isBlank()) continue
             if (HadranPattern.containsMatchIn(text)) {
-                gemara += PageBlock(BlockKind.Gemara, listOf(Run(text.cleanGemara(), RunStyle.GemaraBold)), Gemara, address, standalone = true)
+                gemara += PageBlock(BlockKind.Gemara, listOf(Run(text.cleanGemara(), RunStyle.Hadran)), Gemara, address, standalone = true)
                 opens = true
                 continue
             }
@@ -230,7 +276,7 @@ public class DafPageSource(
         fun comments(packs: List<PagePack>, kind: BlockKind): Pair<PagePack, List<PageBlock>>? = packs.firstNotNullOfOrNull { pack ->
             val loadedPack = commentary.book(pack.id, book.assetName) ?: return@firstNotNullOfOrNull null
             val blocks = (segments + amudKey).flatMap { address ->
-                loadedPack.comments(address).map { PageBlock(kind, commentRuns(it), pack.title, address) }
+                loadedPack.comments(address).map { PageBlock(kind, commentRuns(it, firstWordHead = kind == BlockKind.Outer, plainHead = kind == BlockKind.Inner), pack.title, address) }
             }
             blocks.takeIf { it.isNotEmpty() }?.let { pack to it }
         }
@@ -248,9 +294,34 @@ public class DafPageSource(
             }
             if (blocks.isNotEmpty()) marginWorks += MarginWork(title, blocks, side)
         }
-        referenceWork('E', "עין משפט נר מצוה", BlockKind.EinMishpat, MarginSide.Outer) { gematriaLetters(it) }
+        var einMishpatNumber = einMishpatBefore
+        var einMishpatLetter = 0
+        val einMishpatBlocks = (segments + amudKey).flatMap { address ->
+            if (address in perekOpens) einMishpatNumber = 0
+            references[address].orEmpty().filter { it.first == 'E' }.map { (_, text) ->
+                val number = Run(gematriaLetters(++einMishpatNumber) + " ", RunStyle.MarginNumber)
+                val letter = Run(gematriaLetters(++einMishpatLetter) + " ", RunStyle.Margin)
+                PageBlock(BlockKind.EinMishpat, listOf(number, letter, Run(text, RunStyle.Margin)), "עין משפט נר מצוה", address)
+            }
+        }
+        if (einMishpatBlocks.isNotEmpty()) marginWorks += MarginWork("עין משפט נר מצוה", einMishpatBlocks, MarginSide.Outer)
         referenceWork('M', "מסורת הש״ס", BlockKind.MasoretHaShas, MarginSide.Inner) { "(" + gematriaLetters(it) + ")" }
-        referenceWork('T', "תורה אור", BlockKind.TorahOr, MarginSide.Inner) { null }
+        // Torah Or as the print sets it: book and chapter, "שם" for the book just cited, "שם שם" for its chapter too.
+        var cited: Pair<String, String>? = null
+        val torahOr = (segments + amudKey).mapNotNull { address ->
+            val texts = references[address].orEmpty().filter { it.first == 'T' }.flatMap { (_, text) -> text.split(';') }
+            val printed = texts.joinToString(" ") { reference ->
+                val match = VerseReference.matchEntire(reference.trim()) ?: return@joinToString reference.trim()
+                val (bookName, chapter) = match.destructured
+                when {
+                    cited == bookName to chapter -> "שם שם"
+                    cited?.first == bookName -> "שם $chapter"
+                    else -> "$bookName $chapter"
+                }.also { cited = bookName to chapter }
+            }
+            printed.takeIf { it.isNotBlank() }?.let { PageBlock(BlockKind.TorahOr, listOf(Run(it, RunStyle.Margin)), "תורה אור", address) }
+        }
+        if (torahOr.isNotEmpty()) marginWorks += MarginWork("תורה אור", torahOr, MarginSide.Inner)
         MarginPacks.forEach { pack ->
             val loadedPack = commentary.book(pack.id, book.assetName) ?: return@forEach
             val blocks = (segments + amudKey).flatMap { address ->
@@ -259,6 +330,15 @@ public class DafPageSource(
             if (blocks.isEmpty()) return@forEach
             val same = marginWorks.indexOfFirst { it.title == pack.title }
             if (same >= 0) marginWorks[same] = marginWorks[same].copy(blocks = marginWorks[same].blocks + blocks) else marginWorks += MarginWork(pack.title, blocks, pack.side, pack.foot)
+        }
+
+        // The catchword: the next amud's first word of Gemara (past its reference letters and מתני׳ / גמ׳).
+        val catchword = (lines.last + 1).takeIf { it < loaded.lines.size }?.let { next ->
+            val address = index.address(next)
+            val text = wording?.book(vilnaWordingPack(bookName), book.assetName)?.comments(address)?.firstOrNull() ?: loaded.lines[next]
+            if (HadranPattern.containsMatchIn(text)) return@let null
+            text.cleanGemara().replace(SentenceMarks, "").split(' ')
+                .firstOrNull { it.isNotEmpty() && it !in Labels && !it.startsWith("(") && it.any(Char::isLetter) }
         }
 
         val tractate = page.tractate.hebrew
@@ -274,6 +354,7 @@ public class DafPageSource(
             outer = outer?.second.orEmpty(),
             outerTitle = outer?.first?.title,
             margins = marginWorks,
+            catchword = catchword,
         )
     }
 
@@ -298,6 +379,8 @@ public class DafPageSource(
     private companion object {
         const val Gemara = "גמרא"
         val HadranPattern = Regex("^(<b>)?הדרן עלך")
+        val Labels = setOf("מתני׳", "גמ׳", "מתני'", "גמ'")
+        const val RunOnAmudim = 4
     }
 }
 
@@ -336,6 +419,21 @@ private fun gemaraRuns(line: String): List<Run> {
         at = range.last + 1
     }
     if (at < styled.text.length) runs += Run(styled.text.substring(at).replace(ModernPunctuation, ""), RunStyle.Gemara)
+    // מתני׳ and גמ׳ are bold on the page whether or not the text marks them so.
+    val labelled = runs.flatMap { run ->
+        if (run.style != RunStyle.Gemara) return@flatMap listOf(run)
+        val pieces = mutableListOf<Run>()
+        var from = 0
+        LabelWord.findAll(run.text).forEach { match ->
+            if (match.range.first > from) pieces += Run(run.text.substring(from, match.range.first), RunStyle.Gemara)
+            pieces += Run(match.value, RunStyle.GemaraBold)
+            from = match.range.last + 1
+        }
+        if (from < run.text.length) pieces += Run(run.text.substring(from), RunStyle.Gemara)
+        pieces
+    }
+    runs.clear()
+    runs += labelled
     // The bundled text marks a mishnah or its Gemara twice (מתני׳ מתני׳, גמ׳ גמ׳: Wikisource's label, then its own):
     // one is enough. The second gives way to a space, so the words either side stay apart.
     val labels = runs.filter { it.text.isNotBlank() }
@@ -346,21 +444,40 @@ private fun gemaraRuns(line: String): List<Run> {
     return runs.map { it.copy(text = it.text.replace(Spaces, " ")) }.filter { it.text.isNotEmpty() } + Run(" ", RunStyle.Gemara)
 }
 
+// A mishnah's or its Gemara's label as a word of its own.
+private val LabelWord = Regex("""(?<![\u05d0-\u05ea])(?:מתני|גמ)['׳](?![\u05d0-\u05ea])""")
+
 // A pack's comment is "<b>dibbur hamatchil</b> – the comment": on the page, the dibbur hamatchil in square letters, then
 // a full stop, as the Vilna page sets it.
 private val HeadSeparator = Regex("""^\s*[–—-]\s*""")
 private val HeadEnds = setOf('.', ':', '\'', '׳', ',')
 
-private fun commentRuns(comment: String, margin: Boolean = false): List<Run> {
-    val styled = styledSegment(comment, points = false)
+// A verse cited by chapter and verse, as the digital texts add it ("(במדבר כ״א:י״א)"): the print has none such in its
+// commentaries (its own references, "(ברכות דף ז:)", stay).
+// A Torah Or reference as the references file has it: "תהלים קיט, סב".
+private val VerseReference = Regex("""(.+)\s(\S+),\s*\S+""")
+
+private val VerseCitation = Regex("""\s*\([^()]{0,40}?[\u05d0-\u05ea]{1,3}["״׳']?[\u05d0-\u05ea]?:[\u05d0-\u05ea]{1,3}["״׳']?[\u05d0-\u05ea]?(?:-[^()]{0,12})?\)""")
+
+// Tosafot ([firstWordHead]) as the Vilna page sets it: only its dibbur's first word in bold square letters, the rest of
+// the dibbur hamatchil in Rashi script like the comment. Rashi ([plainHead]) sets its dibbur in the comment's own Rashi
+// script, set off only by the full stop after it.
+private fun commentRuns(comment: String, margin: Boolean = false, firstWordHead: Boolean = false, plainHead: Boolean = false): List<Run> {
+    val styled = styledSegment(comment.replace(VerseCitation, ""), points = false)
     val body = if (margin) RunStyle.Margin else RunStyle.Comment
-    val head = if (margin) RunStyle.MarginBold else RunStyle.CommentHead
+    val head = if (margin) RunStyle.MarginBold else if (plainHead) body else RunStyle.CommentHead
     val runs = mutableListOf<Run>()
     var at = 0
     for (range in styled.bold) {
         if (range.first > at) runs += Run(styled.text.substring(at, range.first), body)
         val headText = styled.text.substring(range).trim()
-        runs += Run(headText, head)
+        val firstSpace = headText.indexOf(' ')
+        if (firstWordHead && firstSpace > 0) {
+            runs += Run(headText.substring(0, firstSpace), head)
+            runs += Run(headText.substring(firstSpace), body)
+        } else {
+            runs += Run(headText, head)
+        }
         at = range.last + 1
         // The dash after a headword gives way to the Vilna page's full stop.
         val rest = styled.text.substring(at)

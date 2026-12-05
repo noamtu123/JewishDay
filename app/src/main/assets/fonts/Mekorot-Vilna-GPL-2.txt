@@ -1,4 +1,7 @@
-Mekorot-Vilna and Mekorot-Vilna Bold (app/src/main/res/font/mekorot_vilna*.ttf), unmodified.
+Mekorot-Vilna (app/src/main/res/font/mekorot_vilna.ttf) and Mekorot-Vilna Bold (mekorot_vilna_bold.ttf).
+Changed by the JewishDay project, December 2026: in mekorot_vilna.ttf every letter's outline is thickened by 0.014 em
+(the ink spread of the printed page), its advance widths kept, and the font renamed "Mekorot-Vilna Daf", by
+tools/page-fonts/ink_spread.py. Mekorot-Vilna Bold is unmodified.
 Copyright 2002-2004 by Maxim Iorsh (Culmus project). Latin glyphs, digits and punctuation Copyright (URW)++, 1999.
 Slightly modified by Moshe Wagner for the Mekorot project (mekorot.sf.net); as kept in https://github.com/googlefonts/mekorot (archive/sourceforge/Vilna).
 Distributed under the terms of the GNU General Public License version 2, below. The font files are their own source.

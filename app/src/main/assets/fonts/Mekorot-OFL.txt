@@ -1,5 +1,9 @@
 Copyright 2021 The Mekorot Project Authors (https://github.com/googlefonts/mekorot)
 
+Mekorot Medium (app/src/main/res/font/mekorot_medium.ttf), changed by the JewishDay project, December 2026: every
+letter's outline is thickened by 0.010 em (the ink spread of the printed page), its advance widths kept, and the font
+renamed "Mekorot Daf", by tools/page-fonts/ink_spread.py. It remains under the SIL Open Font License, below.
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL

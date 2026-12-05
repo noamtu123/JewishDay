@@ -62,7 +62,7 @@ class DafPageScreenshotTest {
         fun font(style: RunStyle): Font = cache.getOrPut(style) {
             val base = when (style) {
                 RunStyle.Comment, RunStyle.Margin -> rashi
-                RunStyle.Gemara, RunStyle.CommentHead, RunStyle.Marker -> square
+                RunStyle.Gemara, RunStyle.Marker -> square
                 else -> squareBold
             }
             base.deriveFont(spec.size(style))
@@ -94,7 +94,29 @@ class DafPageScreenshotTest {
                 page.ornament.forEach { g.fill(Path2D.Float().apply { moveTo(it.x - it.rx, it.y); lineTo(it.x, it.y - it.ry); lineTo(it.x + it.rx, it.y); lineTo(it.x, it.y + it.ry); closePath() }) }
                 page.runs.forEach { run ->
                     g.font = if (run.scaleX == 1f) font(run.style) else font(run.style).deriveFont(AffineTransform.getScaleInstance(run.scaleX.toDouble(), 1.0))
-                    g.drawString(run.text, run.x, run.baseline)
+                    if (run.wide <= 0f) {
+                        g.drawString(run.text, run.x, run.baseline)
+                    } else {
+                        // As the app draws a wide letter (DafPageScreen's drawWide).
+                        val glyph = run.width - run.wide
+                        val mid = run.x + glyph / 2
+                        val slice = glyph * 0.06f
+                        val size = spec.size(run.style)
+                        fun part(clipLeft: Float, clipRight: Float, draw: java.awt.Graphics2D.() -> Unit) {
+                            val p = g.create() as java.awt.Graphics2D
+                            p.clip(Rectangle2D.Float(clipLeft, run.baseline - size * 2, clipRight - clipLeft, size * 3))
+                            p.draw()
+                            p.dispose()
+                        }
+                        part(run.x - glyph, mid) { drawString(run.text, run.x, run.baseline) }
+                        part(mid + run.wide, run.x + run.width + glyph) { drawString(run.text, run.x + run.wide, run.baseline) }
+                        part(mid, mid + run.wide) {
+                            translate(mid.toDouble(), 0.0)
+                            scale((run.wide / slice).toDouble(), 1.0)
+                            translate(-(mid - slice / 2).toDouble(), 0.0)
+                            drawString(run.text, run.x, run.baseline)
+                        }
+                    }
                 }
                 g.dispose()
                 val stem = "${tractate.replace(" ", "_")}-$amud"
