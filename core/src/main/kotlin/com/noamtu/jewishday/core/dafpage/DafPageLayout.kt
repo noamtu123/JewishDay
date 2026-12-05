@@ -56,8 +56,9 @@ public data class DafPageSpec(
     val gemaraSize: Float = 34.5f,
     val gemaraLine: Float = 34f,
     val commentSize: Float = 22f,
-    // A comment's dibbur hamatchil, in square letters as tall as the Rashi script's.
-    val commentHeadSize: Float = 28f,
+    // A Tosafot dibbur's first word, in bold square letters about twice as tall as the Rashi script's, as measured on
+    // the Vilna's Tosafot ("מברך" on Berakhot 39b).
+    val commentHeadSize: Float = 38f,
     val commentLine: Float = 30f,
     val marginSize: Float = 17.5f,
     val marginLine: Float = 21f,

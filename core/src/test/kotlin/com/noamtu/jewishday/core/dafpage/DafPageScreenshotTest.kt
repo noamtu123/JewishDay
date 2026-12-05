@@ -70,7 +70,7 @@ class DafPageScreenshotTest {
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 
         val pages = listOf(
-            "Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Berakhot" to "39b", "Berakhot" to "64a",
+            "Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Berakhot" to "39b", "Berakhot" to "40a", "Berakhot" to "64a",
             "Shabbat" to "21b", "Bava Metzia" to "59b", "Arakhin" to "12a", "Tamid" to "26a",
         )
         for ((tractate, amud) in pages) {
