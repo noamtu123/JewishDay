@@ -10,9 +10,9 @@ import androidx.compose.runtime.Immutable
 // The page, in page units (any scale; the app draws it to fit the screen and zooms it as a whole):
 //
 //   ┌ inner margin ┬──────────────── body ────────────────┬ outer margin ┐
-//   │ Masoret      │ Rashi ─ 4 lines ─┬─ Tosafot 4 lines   │ Ein Mishpat   │
-//   │ HaShas,      │ Rashi │ Gemara    │ Tosafot           │ …             │
-//   │ Torah Or …   │ Rashi │ Gemara    │ Tosafot           │               │
+//   │ Masoret      │ Rashi ─ 4 lines ─┬─ Tosafot 4 lines   │ Ein Mishpat,  │
+//   │ HaShas …     │ Rashi │ Gemara    │ Tosafot           │ Torah Or …    │
+//   │              │ Rashi │ Gemara    │ Tosafot           │               │
 //
 // Rashi is always on the inner side (the binding's: the right of amud aleph, the left of amud bet), Tosafot on the outer.
 // The two commentaries open the page with [DafPageSpec.openingLines] lines each across half the body, over the
@@ -25,7 +25,7 @@ import androidx.compose.runtime.Immutable
 // [DafPageSpec.openingFrameLines] lines high, the column's lines set in beside it; the tractate's first amud opens
 // with its first word larger still, in a tall frame centred over the Gemara, which begins under it.
 // The margins list their works one under another, their titles level with the running head: Ein Mishpat in the outer
-// margin, Masoret HaShas and Torah Or in the inner one, each entry there beside its Gemara line; the long works
+// margin with Torah Or run on under it, Masoret HaShas in the inner one, each entry there beside its Gemara line; the long works
 // (Rabbeinu Chananel, Rav Nissim Gaon …, Gilyon HaShas last) fill the outer margin down to the body's foot, and run on
 // across the foot of the page. A line is justified as the print justifies it: its spaces open,
 // and past a point its letters widen a little instead, so no line gapes. An opening word stands in an ornamental frame.
@@ -45,7 +45,7 @@ public fun interface TextMeasure {
 public data class DafPageSpec(
     val pageWidth: Float = 1460f,
     val pagePadding: Float = 30f,
-    // The outer margin (Ein Mishpat, the long commentaries) is wider than the inner one (Masoret HaShas, Torah Or).
+    // The outer margin (Ein Mishpat, Torah Or, the long commentaries) is wider than the inner one (Masoret HaShas).
     val outerMarginWidth: Float = 155f,
     val innerMarginWidth: Float = 65f,
     val marginGap: Float = 15f,
@@ -78,12 +78,15 @@ public data class DafPageSpec(
     val leadLines: Int = 2,
     // The space between the end of one column's text and the start of another's below it.
     val blockGap: Float = 2f,
-    // A justified line's spaces open up to this many times a space; past that its letters widen, by up to [maxStretch].
-    val maxSpace: Float = 2f,
+    // As measured on the Vilna scans' Gemara lines: a compositor tightened a line's spaces to [minSpace] of a space to
+    // take one more word, and opened them up to [maxSpace] (its widest gap, about 24 px of the scan) to fill one.
+    val minSpace: Float = 0.75f,
+    val maxSpace: Float = 2.5f,
+    // Past that, a line's letters widen, by up to [maxStretch].
     val maxStretch: Float = 1.04f,
-    // A Gemara line's spaces open only this far before one wide letter near its end takes up the rest, as the
-    // compositor's wide letters did, by up to [maxWide] times its width.
-    val wideFrom: Float = 1.5f,
+    // A Gemara line that would still open wider than [wideFrom] spaces takes the rest in one wide letter in its last
+    // word, as the compositor's wide letters did, by up to [maxWide] times its width. On the scans this is rare.
+    val wideFrom: Float = 2.5f,
     val maxWide: Float = 1.9f,
     // How far down the page its text runs, from the top of its header to the foot's last line, as measured on the
     // print: a margin work's lines past it run on in the next amud's margin.
@@ -466,14 +469,16 @@ private class DafPageSetter(
         val spaceWidth = space(flow.baseStyle)
 
         // As many words as fit; a break, or an opening word, ends the line before itself.
+        // A word fits if the line's spaces, tightened as far as the print tightened them, leave it room.
         var end = start
         var natural = 0f
+        var letterWidth = 0f
         while (end < tokens.size) {
             val token = tokens[end]
             if (end > start && (breaks(flow, token) || token.opening)) break
-            val added = if (end == start) token.width else spaceWidth + token.width
-            if (end > start && natural + added > available) break
-            natural += added
+            if (end > start && letterWidth + token.width + (end - start) * spaceWidth * spec.minSpace > available) break
+            natural += if (end == start) token.width else spaceWidth + token.width
+            letterWidth += token.width
             end++
         }
         // The amud's last line of Gemara, where its sentence goes on over the page, is set full like any other.
@@ -489,7 +494,9 @@ private class DafPageSetter(
             var scale = 1f
             var gap = spaceWidth
             var wide: WideLetter? = null
-            if (!endsParagraph && !centred && line.size > 1) {
+            // A line set tighter than its natural spaces is closed up even where it ends a paragraph.
+            val tight = natural > available
+            if ((tight || (!endsParagraph && !centred)) && line.size > 1) {
                 val spaces = line.size - 1
                 var letters = natural - spaces * spaceWidth
                 // The Gemara's spaces stay close: past a little, one wide letter near the line's end takes up the rest.
@@ -504,7 +511,7 @@ private class DafPageSetter(
                     gap = (available - letters * scale) / spaces
                 }
             }
-            var x = if (centred) lineRight - (available - natural) / 2 else lineRight
+            var x = if (centred && !tight) lineRight - (available - natural) / 2 else lineRight
             line.forEachIndexed { i, token ->
                 val widened = wide?.takeIf { it.token == i }
                 if (widened != null) placeWide(token, x, baseline, scale, widened) else placeToken(token, x, baseline, scale)
@@ -725,9 +732,9 @@ private class DafPageSetter(
     private fun isLabel(pieces: List<Run>): Boolean =
         pieces.all { it.style == RunStyle.Marker } || pieces.joinToString("") { it.text } in setOf("מתני׳", "גמ׳", "מתני'", "גמ'")
 
-    // The margins. The fixed works keep to their own side, the outer one's stacked from the top (Ein Mishpat), the
-    // inner one's each level with the Gemara line it refers to, or as close under it as the entries before allow
-    // (Masoret HaShas, Torah Or). A side's first work is titled at its head, a later one where its first entry is. The
+    // The margins. The fixed works keep to their own side, the outer one's stacked from the top (Ein Mishpat, then
+    // Torah Or), the inner one's each level with the Gemara line it refers to, or as close under it as the entries
+    // before allow (Masoret HaShas). A side's first work is titled at its head, a later one where its first entry is. The
     // long works follow, each under its title and a rule, in the outer margin while it has room beside the body, the
     // foot works (Gilyon HaShas) last; what does not fit runs on across the foot of the page, a work that starts there
     // opening with its title. Returns the bottom of it all.

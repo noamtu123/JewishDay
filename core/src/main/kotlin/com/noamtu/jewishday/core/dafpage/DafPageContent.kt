@@ -314,23 +314,28 @@ public class DafPageSource(
         }
         if (einMishpatBlocks.isNotEmpty()) marginWorks += MarginWork("עין משפט נר מצוה", einMishpatBlocks, MarginSide.Outer)
         referenceWork('M', "מסורת הש״ס", BlockKind.MasoretHaShas, MarginSide.Inner) { "(" + gematriaLetters(it) + ")" }
-        // Torah Or as the print sets it: book and chapter, "שם" for the book just cited, "שם שם" for its chapter too.
+        // Torah Or as the Vilna sets it: in the outer margin, run on as one text: book and chapter, "שם" for the book
+        // just cited, "שם שם" for its chapter too, a full stop before a new book ("ישעיה נד . תהלים קיט").
         var cited: Pair<String, String>? = null
-        val torahOr = (segments + amudKey).mapNotNull { address ->
-            val texts = references[address].orEmpty().filter { it.first == 'T' }.flatMap { (_, text) -> text.split(';') }
-            // A new book is set off from the reference before it by a full stop: "ישעיה נד . תהלים קיט".
-            val printed = texts.mapIndexed { i, reference ->
-                val match = VerseReference.matchEntire(reference.trim()) ?: return@mapIndexed reference.trim()
-                val (bookName, chapter) = match.destructured
-                when {
-                    cited == bookName to chapter -> "שם שם"
-                    cited?.first == bookName -> "שם $chapter"
-                    else -> (if (i > 0) ". " else "") + "$bookName $chapter"
-                }.also { cited = bookName to chapter }
-            }.joinToString(" ")
-            printed.takeIf { it.isNotBlank() }?.let { PageBlock(BlockKind.TorahOr, listOf(Run(it, RunStyle.Margin)), "תורה אור", address) }
+        var firstAddress: String? = null
+        val torahOr = (segments + amudKey).flatMap { address ->
+            references[address].orEmpty().filter { it.first == 'T' }.flatMap { (_, text) -> text.split(';') }
+                .map { it.trim() }.filter { it.isNotEmpty() }
+                .map { reference ->
+                    if (firstAddress == null) firstAddress = address
+                    val match = VerseReference.matchEntire(reference) ?: return@map reference
+                    val (bookName, chapter) = match.destructured
+                    when {
+                        cited == bookName to chapter -> "שם שם"
+                        cited?.first == bookName -> "שם $chapter"
+                        else -> (if (cited != null) ". " else "") + "$bookName $chapter"
+                    }.also { cited = bookName to chapter }
+                }
         }
-        if (torahOr.isNotEmpty()) marginWorks += MarginWork("תורה אור", torahOr, MarginSide.Inner)
+        if (torahOr.isNotEmpty()) {
+            val block = PageBlock(BlockKind.TorahOr, listOf(Run(torahOr.joinToString(" "), RunStyle.Margin)), "תורה אור", firstAddress)
+            marginWorks += MarginWork("תורה אור", listOf(block), MarginSide.Outer)
+        }
         MarginPacks.forEach { pack ->
             val loadedPack = commentary.book(pack.id, book.assetName) ?: return@forEach
             val blocks = (segments + amudKey).flatMap { address ->
