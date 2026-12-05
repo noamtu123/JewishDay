@@ -49,11 +49,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -84,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.dafpage.BlockKind
 import com.noamtu.jewishday.core.dafpage.DafPage
+import com.noamtu.jewishday.core.dafpage.DafPaper
 import com.noamtu.jewishday.core.dafpage.DafPageContent
 import com.noamtu.jewishday.core.dafpage.DafPageSpec
 import com.noamtu.jewishday.core.dafpage.PageBlock
@@ -163,7 +163,8 @@ fun DafPageScreen(
         if (state.missingBytes > 0 && state.load == DafPageLoad.Ready) {
             PacksNotice(state, onDownload = viewModel::downloadPacks)
         }
-        // The page sits on the reader's calm, solid surface: light by day, dark by night, as the theme is.
+        // The page lies on the theme's calm surface; the page itself is its own black on white, in every theme
+        // (DafPaper), as a printed daf is.
         Surface(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
             shape = RoundedCornerShape(20.dp),
@@ -311,24 +312,24 @@ private fun PageCanvas(
             paints.mapCatching { layOutDafPage(content, spec, TextMeasure(it::measure)) }
         }
     }
-    val ink = MaterialTheme.colorScheme.onSurface
     val result = page ?: run {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    // Recorded once per page and colour, then replayed at each zoom: text in a recording stays text, drawn sharp.
-    val recorded = remember(result, ink) {
-        result.mapCatching { laidOut -> laidOut to record(laidOut, paints.getOrThrow(), ink) }
+    // Recorded once per page, then replayed at each zoom: text in a recording stays text, drawn sharp.
+    val recorded = remember(result) {
+        result.mapCatching { laidOut -> laidOut to record(laidOut, paints.getOrThrow()) }
             .onFailure { Log.w("DafPage", "Could not set ${content.page}", it) }
     }
     val (laidOut, picture) = recorded.getOrNull() ?: run {
-        PageFailed(onOpenPortal)
+        // Off the paper, the notice is the theme's again.
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { PageFailed(onOpenPortal) }
         return
     }
     val tap by rememberUpdatedState(onTap)
     val swipe by rememberUpdatedState(onSwipe)
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         val viewWidth = constraints.maxWidth.toFloat()
         val viewHeight = constraints.maxHeight.toFloat()
         val fit = viewWidth / laidOut.width
@@ -393,6 +394,8 @@ private fun PageCanvas(
                 val shown = clamp(offset, scale)
                 native.withTranslation(shown.x, shown.y) {
                     scale(scale, scale)
+                    // The paper, then the page on it.
+                    drawRect(0f, 0f, laidOut.width, laidOut.height, paperPaint)
                     drawPicture(picture)
                 }
             }
@@ -421,10 +424,12 @@ private fun drawWide(canvas: android.graphics.Canvas, run: PlacedRun, paint: Pai
 }
 
 // Under the paints' lock: it changes their colour and width, which a page being laid out meanwhile must not see.
-private fun record(page: DafPage, paints: PagePaints, ink: Color): Picture = synchronized(paints) {
+private val paperPaint = Paint().apply { color = DafPaper.Paper }
+
+private fun record(page: DafPage, paints: PagePaints): Picture = synchronized(paints) {
     val picture = Picture()
     val canvas = picture.beginRecording(page.width.toInt() + 1, page.height.toInt() + 1)
-    val color = ink.toArgb()
+    val color = DafPaper.Ink
     page.runs.forEach { run ->
         val paint = paints.paint(run.style)
         paint.color = color

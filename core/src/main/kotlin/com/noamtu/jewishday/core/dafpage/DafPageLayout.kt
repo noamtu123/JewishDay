@@ -257,6 +257,13 @@ private class Flow(val tokens: List<Token>, val lineHeight: Float, val baseStyle
     // Across the foot, a margin work's entries run on, one after another, rather than each starting a line.
     var runOn = false
 
+    // The Gemara's Torah Or: references waiting for a line beside the gutter (each with its block), the addresses
+    // already taken, whether the gutter's label is set, and where the gutter is free under it.
+    val gutter = ArrayDeque<Pair<String, Int>>()
+    val gutterSeen = mutableSetOf<String>()
+    var labelled = false
+    var gutterFrom = Float.NEGATIVE_INFINITY
+
     val done: Boolean get() = position >= tokens.size
 
     fun copy(): Flow = Flow(tokens, lineHeight, baseStyle).also {
@@ -266,6 +273,10 @@ private class Flow(val tokens: List<Token>, val lineHeight: Float, val baseStyle
         it.frameBottom = frameBottom
         it.frameIndent = frameIndent
         it.runOn = runOn
+        it.gutter.addAll(gutter)
+        it.gutterSeen.addAll(gutterSeen)
+        it.labelled = labelled
+        it.gutterFrom = gutterFrom
     }
 }
 
@@ -285,6 +296,17 @@ private class DafPageSetter(
     private val ornament = mutableListOf<Lozenge>()
     private val blocks = mutableListOf<PageBlock>()
     private val spaces = mutableMapOf<RunStyle, Float>()
+
+    // Torah Or, as the Vilna sets it (Berakhot 39b, Bava Metzia 59b): not in a margin but in the gutter between the
+    // inner commentary and the Gemara, its label at the gutter's head and each reference beside the Gemara line its
+    // verse is on, that line cut short to make room. By the Gemara address it belongs to.
+    private val torahOr: Map<String, PageBlock> = content.margins.flatMap { it.blocks }
+        .filter { it.kind == BlockKind.TorahOr }
+        .mapNotNull { block -> block.address?.let { it to block } }
+        .toMap()
+    private val torahOrIndex = mutableMapOf<String, Int>()
+    private var bodyLeftEdge = 0f
+    private var bodyRightEdge = 0f
 
     private fun space(style: RunStyle): Float = spaces.getOrPut(style) { measure.width(" ", style).takeIf { it > 0f } ?: (spec.size(style) * 0.25f) }
 
@@ -317,6 +339,8 @@ private class DafPageSetter(
         }
         val bodyTop = top + spec.headerLine
 
+        bodyLeftEdge = bodyLeft
+        bodyRightEdge = bodyRight
         val bodyBottom = setBody(bodyLeft, bodyRight, bodyTop)
         val marginsBottom = setMargins(top, bodyBottom)
         var bottom = maxOf(bodyBottom, marginsBottom)
@@ -484,7 +508,6 @@ private class DafPageSetter(
         // So does each prayer of a siyum, its large first word clear of the line before.
         if (tokens[start].pieces.any { it.style == RunStyle.SiyumWord }) flow.y += flow.lineHeight * 0.3f
         val indent = if (flow.y < flow.frameBottom - 0.5f) flow.frameIndent else 0f
-        val available = flow.column.width - indent
         val spaceWidth = space(flow.baseStyle)
 
         // As many words as fit; a break, or an opening word, ends the line before itself.
@@ -492,14 +515,79 @@ private class DafPageSetter(
         var end = start
         var natural = 0f
         var letterWidth = 0f
-        while (end < tokens.size) {
-            val token = tokens[end]
-            if (end > start && (breaks(flow, token) || token.opening)) break
-            if (end > start && letterWidth + token.width + (end - start) * spaceWidth * spec.minSpace > available) break
-            natural += if (end == start) token.width else spaceWidth + token.width
-            letterWidth += token.width
-            end++
+        fun fit(room: Float) {
+            end = start
+            natural = 0f
+            letterWidth = 0f
+            while (end < tokens.size) {
+                val token = tokens[end]
+                if (end > start && (breaks(flow, token) || token.opening)) break
+                if (end > start && letterWidth + token.width + (end - start) * spaceWidth * spec.minSpace > room) break
+                natural += if (end == start) token.width else spaceWidth + token.width
+                letterWidth += token.width
+                end++
+            }
         }
+
+        // Torah Or in the gutter on the Gemara's inner side: where there is a commentary beside it, the gutter takes
+        // most of a reference, and the Gemara line gives up the rest.
+        val gutterLine = flow.baseStyle == RunStyle.Gemara && torahOr.isNotEmpty()
+        val innerRight = content.innerOnRight
+        val edge = if (innerRight) flow.column.right else flow.column.right - flow.column.width
+        val besideGutter = if (innerRight) edge < bodyRightEdge - 1f else edge > bodyLeftEdge + 1f
+        val gutterRoom = if (besideGutter) spec.columnGap - 8f else 0f
+        if (gutterLine && !flow.labelled) {
+            flow.labelled = true
+            // The label heads the gutter, its two words one over the other, as on 39b; with no gutter there, it goes
+            // first among the references.
+            if (besideGutter) {
+                if (place) {
+                    val centre = if (innerRight) edge + spec.columnGap / 2 else edge - spec.columnGap / 2
+                    TorahOrLabel.split(' ').forEachIndexed { i, word ->
+                        val w = measure.width(word, RunStyle.MarginBold)
+                        runs += PlacedRun(word, RunStyle.MarginBold, centre - w / 2, flow.y + spec.marginLine * (0.8f + i), w, -1)
+                    }
+                }
+                flow.gutterFrom = flow.y + spec.marginLine * 2.2f
+            } else {
+                flow.gutter.addFirst(TorahOrLabel to -1)
+            }
+        }
+        val baselineAt = flow.y + flow.lineHeight * 0.74f
+        val canNotch = gutterLine && (indent == 0f || !innerRight) && baselineAt - spec.marginSize >= flow.gutterFrom
+        fun notchFor(item: Pair<String, Int>?): Float =
+            item?.let { maxOf(0f, measure.width(it.first, RunStyle.Margin) + 10f - gutterRoom) } ?: 0f
+        var item = if (canNotch) flow.gutter.firstOrNull() else null
+        var notch = notchFor(item)
+        fit(flow.column.width - indent - notch)
+        if (gutterLine) {
+            // The references of the segments this line starts wait their turn, one to a line.
+            val before = flow.gutter.size
+            for (i in start until end) {
+                val block = tokens[i].block.takeIf { it >= 0 }?.let { blocks[it] } ?: continue
+                val address = block.address ?: continue
+                val reference = torahOr[address] ?: continue
+                if (block.kind != BlockKind.Gemara || !flow.gutterSeen.add(address)) continue
+                val index = torahOrIndex.getOrPut(address) { blocks.size.also { blocks += reference } }
+                // A verse to a line; the full stop before a new book is for references run on, not stacked.
+                reference.runs.map { it.text.trim().removePrefix(".").trim() }.filter { it.isNotEmpty() }.forEach { flow.gutter.addLast(it to index) }
+            }
+            if (item == null && canNotch && flow.gutter.size > before) {
+                item = flow.gutter.first()
+                notch = notchFor(item)
+                fit(flow.column.width - indent - notch)
+            }
+            if (item != null) {
+                flow.gutter.removeFirst()
+                if (place) {
+                    val w = measure.width(item.first, RunStyle.Margin)
+                    val from = if (innerRight) edge - notch else edge - gutterRoom
+                    val to = if (innerRight) edge + gutterRoom else edge + notch
+                    runs += PlacedRun(item.first, RunStyle.Margin, (from + to) / 2 - w / 2, baselineAt, w, item.second)
+                }
+            }
+        }
+        val available = flow.column.width - indent - notch
         // The amud's last line of Gemara, where its sentence goes on over the page, is set full like any other.
         val runsOver = end >= tokens.size && flow.baseStyle == RunStyle.Gemara && content.catchword != null &&
             natural > available * 0.7f
@@ -507,7 +595,7 @@ private class DafPageSetter(
         if (place) {
             val line = tokens.subList(start, end)
             val baseline = flow.y + flow.lineHeight * 0.74f
-            val lineRight = flow.column.right - indent
+            val lineRight = flow.column.right - indent - if (innerRight) notch else 0f
             val centred = line.first().centred
             // Justified: the spaces open, and where they would open too far, the letters widen a little instead.
             var scale = 1f
@@ -775,7 +863,7 @@ private class DafPageSetter(
         val bottoms = mutableMapOf(MarginSide.Inner to top, MarginSide.Outer to top)
         val gap = spec.marginLine * 0.5f
         for ((side, column) in columns) {
-            val works = content.margins.filter { it.fixedSide == side && !it.foot }
+            val works = content.margins.filter { it.fixedSide == side && !it.foot && it.blocks.none { b -> b.kind == BlockKind.TorahOr } }
             if (works.isEmpty()) continue
             val titled = mutableSetOf(works.first())
             var y = flow(emptyList(), spec.marginLine, RunStyle.Margin, centredTitle = works.first().title).let { title ->
@@ -907,6 +995,7 @@ private class DafPageSetter(
     }
 
     private companion object {
+        const val TorahOrLabel = "תורה אור"
         // The ornamental band of a perek's opening frame and of the tractate's.
         const val OpeningBand = 13f
         const val TractateBand = 17f

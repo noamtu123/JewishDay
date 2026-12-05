@@ -52,7 +52,8 @@ tasks.test {
     // The page view's margins, and its fonts for the screenshots DafPageScreenshotTest draws when asked to
     // (-PdafPageScreenshots=<folder>, with -PdafPagePacks=<folder of unpacked commentary packs> for the margins'
     // commentaries, -PdafPageScans=<folder of printed pages' scans> to draw each beside its scan,
-    // -PdafPageWording=<folder of the unpacked Vilna wording downloads> and -PdafPageSquareFont=<font file> to try one).
+    // -PdafPageWording=<folder of the unpacked Vilna wording downloads> and -PdafPageSquareFont=<font file> to try one,
+    // -PdafPagePages=Shabbat:2a,… for other amudim).
     inputs.dir(layout.projectDirectory.dir("../app/src/main/assets/tzurat-hadaf"))
         .withPropertyName("pageMargins").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("dafPageFonts", layout.projectDirectory.dir("../app/src/main/res/font").asFile.absolutePath)
@@ -61,4 +62,5 @@ tasks.test {
     providers.gradleProperty("dafPageScans").orNull?.let { systemProperty("dafPageScans", it) }
     providers.gradleProperty("dafPageWording").orNull?.let { systemProperty("dafPageWording", it) }
     providers.gradleProperty("dafPageSquareFont").orNull?.let { systemProperty("dafPageSquareFont", it) }
+    providers.gradleProperty("dafPagePages").orNull?.let { systemProperty("dafPagePages", it) }
 }

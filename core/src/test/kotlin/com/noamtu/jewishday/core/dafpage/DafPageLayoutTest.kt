@@ -78,7 +78,10 @@ class DafPageLayoutTest {
         assertFalse(short.gemara.any { block -> block.runs.any { "נוסח" in it.text } })
     }
 
-    private fun wordsOf(blocks: List<PageBlock>) = blocks.sumOf { block -> block.runs.joinToString("") { it.text }.split(' ').count(String::isNotEmpty) }
+    // Torah Or's references are stacked in the gutter, so the full stop that runs one on after another is left out.
+    private fun wordsOf(blocks: List<PageBlock>) = blocks.sumOf { block ->
+        block.runs.joinToString("") { it.text }.split(' ').count { it.isNotEmpty() && !(block.kind == BlockKind.TorahOr && it == ".") }
+    }
 
     @Test
     fun everyWordIsSetOnceAndInsideThePage() {
@@ -87,7 +90,9 @@ class DafPageLayoutTest {
             val all = content.gemara + content.inner + content.outer + content.margins.flatMap { it.blocks }
             // Runs joined into one word (a headword and its full stop) count as one.
             val placedWords = page.runs.filter { it.block >= 0 }.groupBy { it.block to it.baseline }.values.sumOf { line ->
-                line.sortedByDescending { it.x }.zipWithNext().count { (a, b) -> b.x + b.width < a.x - 0.01f } + 1
+                line.sortedByDescending { it.x }.zipWithNext().count { (a, b) -> b.x + b.width < a.x - 0.01f } + 1 +
+                    // A Torah Or reference in the gutter is one run of a few words ("ישעיהו מג").
+                    line.sumOf { run -> run.text.trim().split(' ').count(String::isNotEmpty) - 1 }
             }
             // The tractate's first word stands alone in its frame, as printed: what comes before it (its reference
             // letter, מתני׳) is left out.

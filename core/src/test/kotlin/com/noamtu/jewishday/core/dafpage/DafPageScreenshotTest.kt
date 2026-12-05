@@ -32,7 +32,8 @@ import org.junit.Test
  * With a folder of scans of the printed page (Berakhot-2a.jpg …), each amud that has one is also drawn beside it, at
  * the same height, to compare (Berakhot-2a-compare.png). -PdafPageWording=<folder> holds the Vilna wording's downloads
  * unpacked (vilna-berakhot/Berakhot.tb …, from tools/learning-texts/vilna_wording.py), to set the Gemara in it, and
- * -PdafPageSquareFont=<file> sets the Gemara in another font, to try one. Skipped unless asked for.
+ * -PdafPageSquareFont=<file> sets the Gemara in another font, to try one, and -PdafPagePages=Shabbat:2a,… draws
+ * those amudim instead of the usual set. Skipped unless asked for.
  */
 class DafPageScreenshotTest {
     private val out = System.getProperty("dafPageScreenshots")?.let(::File)
@@ -69,25 +70,27 @@ class DafPageScreenshotTest {
         }
         val measure = TextMeasure { text, style -> if (text.isBlank()) font(style).getStringBounds(text, frc).width.toFloat() else TextLayout(text, font(style), frc).advance }
 
-        val pages = listOf(
+        // -PdafPagePages=Shabbat:2a,Pesachim:2a,… draws those amudim instead of the usual set.
+        val asked = System.getProperty("dafPagePages")?.split(',')?.map { it.substringBefore(':').replace('_', ' ') to it.substringAfter(':') }
+        val pages = asked ?: listOf(
             "Berakhot" to "2a", "Berakhot" to "2b", "Berakhot" to "13a", "Berakhot" to "39b", "Berakhot" to "40a", "Berakhot" to "64a",
             "Shabbat" to "21b", "Bava Metzia" to "59b", "Arakhin" to "12a", "Tamid" to "26a",
         )
         for ((tractate, amud) in pages) {
             val content = source.content(ShasPage(vilnaTractate(tractate)!!, Amud.parse(amud)!!)) ?: continue
             val page = layOutDafPage(content, spec, measure)
-            for (night in listOf(false, true)) {
-                if (night && amud != "2a") continue
+            // The page is drawn on its own paper in every theme (DafPaper), so one picture shows it in each.
+            run {
                 val scale = 1.6f
                 val image = BufferedImage((page.width * scale).toInt(), (page.height * scale).toInt(), BufferedImage.TYPE_INT_RGB)
                 val g = image.createGraphics()
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
                 g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-                g.color = if (night) Color(0x1C, 0x1B, 0x1F) else Color(0xFB, 0xF8, 0xF1)
+                g.color = Color(DafPaper.Paper, true)
                 g.fillRect(0, 0, image.width, image.height)
                 g.scale(scale.toDouble(), scale.toDouble())
-                val ink = if (night) Color(0xE6, 0xE1, 0xE5) else Color(0x1C, 0x1B, 0x1F)
+                val ink = Color(DafPaper.Ink, true)
                 g.color = ink
                 g.stroke = BasicStroke(0.8f)
                 page.frames.forEach { g.draw(Rectangle2D.Float(it.left, it.top, it.right - it.left, it.bottom - it.top)) }
@@ -120,9 +123,9 @@ class DafPageScreenshotTest {
                 }
                 g.dispose()
                 val stem = "${tractate.replace(" ", "_")}-$amud"
-                ImageIO.write(image, "png", File(output, "$stem${if (night) "-night" else ""}.png"))
+                ImageIO.write(image, "png", File(output, "$stem.png"))
                 val scan = scans?.let { File(it, "$stem.jpg") }?.takeIf(File::exists)
-                if (!night && scan != null) ImageIO.write(sideBySide(ImageIO.read(scan), image), "png", File(output, "$stem-compare.png"))
+                if (scan != null) ImageIO.write(sideBySide(ImageIO.read(scan), image), "png", File(output, "$stem-compare.png"))
             }
         }
     }

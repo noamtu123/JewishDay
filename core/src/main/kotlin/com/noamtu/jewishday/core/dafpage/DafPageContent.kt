@@ -331,9 +331,9 @@ public class DafPageSource(
         }
         if (einMishpatBlocks.isNotEmpty()) marginWorks += MarginWork("עין משפט נר מצוה", einMishpatBlocks, MarginSide.Outer)
         referenceWork('M', "מסורת הש״ס", BlockKind.MasoretHaShas, MarginSide.Inner) { "(" + gematriaLetters(it) + ")" }
-        // Torah Or as the Vilna sets it (Bava Metzia 59b, Berakhot 39b): on the inner side, each verse's reference level
-        // with its line; book and chapter, "שם" for the book just cited, "שם שם" for its chapter too, a full stop before
-        // a new book ("ישעיה נד . תהלים קיט").
+        // Torah Or as the Vilna sets it (Bava Metzia 59b, Berakhot 39b): in the gutter beside the Gemara (the layout
+        // places it), each verse's reference by its line; book and chapter, "שם" for the book just cited, "שם שם" for its
+        // chapter too, a full stop before a new book ("ישעיה נד . תהלים קיט"). One run to a verse.
         var cited: Pair<String, String>? = null
         val torahOr = (segments + amudKey).mapNotNull { address ->
             val printed = references[address].orEmpty().filter { it.first == 'T' }.flatMap { (_, text) -> text.split(';') }
@@ -346,8 +346,11 @@ public class DafPageSource(
                         cited?.first == bookName -> "שם $chapter"
                         else -> (if (i > 0) ". " else "") + "$bookName $chapter"
                     }.also { cited = bookName to chapter }
-                }.joinToString(" ")
-            printed.takeIf { it.isNotBlank() }?.let { PageBlock(BlockKind.TorahOr, listOf(Run(it, RunStyle.Margin)), "תורה אור", address) }
+                }
+            printed.takeIf { it.isNotEmpty() }?.let { verses ->
+                val runs = verses.mapIndexed { i, verse -> Run(if (i < verses.lastIndex) "$verse " else verse, RunStyle.Margin) }
+                PageBlock(BlockKind.TorahOr, runs, "תורה אור", address)
+            }
         }
         if (torahOr.isNotEmpty()) marginWorks += MarginWork("תורה אור", torahOr, MarginSide.Inner)
         MarginPacks.forEach { pack ->
