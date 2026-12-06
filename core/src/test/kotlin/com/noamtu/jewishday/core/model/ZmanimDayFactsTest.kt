@@ -60,13 +60,6 @@ class ZmanimDayFactsTest {
     }
 
     @Test
-    fun chanukahCountsItsDays() {
-        val firstCandle = firstDayIn(2026) { it.isChanukah }
-        val events = zmanimDayFacts(location, firstCandle.plusDays(2)).events
-        assertEquals(DayEvent.Chanukah(3), events.filterIsInstance<DayEvent.Chanukah>().single())
-    }
-
-    @Test
     fun theYerushalmiRowGoesOnTheDaysItsCycleSkips() {
         val yomKippur = firstDayIn(2026) { it.yomTovIndex == JewishCalendar.YOM_KIPPUR }
         val tracks = { date: LocalDate -> zmanimDayFacts(location, date).offlineLearning.map { it.track } }

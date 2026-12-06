@@ -198,7 +198,7 @@ private fun specialDay(day: ZmanimDayFacts, text: TextResolver): String? {
         when (event) {
             is DayEvent.RoshChodesh -> event.name
             is DayEvent.Omer -> event.count
-            is DayEvent.Chanukah, is DayEvent.Chametz -> null
+            is DayEvent.Chametz -> null
         }?.let { text.resolve(it.asUiText()) }
     }
     val parts = (named + events).filter { it.isNotBlank() }.distinct()

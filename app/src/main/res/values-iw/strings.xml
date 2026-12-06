@@ -100,8 +100,6 @@
     <string name="row_rosh_chodesh">ראש חודש</string>
     <string name="row_omer">עומר</string>
     <string name="row_omer_description">ספירת העומר</string>
-    <string name="row_chanukah">חנוכה</string>
-    <string name="row_chanukah_description">יום בחנוכה</string>
     <string name="row_eat_chametz">סוף זמן אכילת חמץ</string>
     <string name="row_burn_chametz">סוף זמן ביעור חמץ</string>
 

@@ -193,10 +193,6 @@
     <string name="row_omer">Omer</string>
     <!-- Caption under the Omer row. -->
     <string name="row_omer_description">Sefirat HaOmer</string>
-    <!-- Row title during Chanukah; its value is the day's number. -->
-    <string name="row_chanukah">Chanukah</string>
-    <!-- Caption under the Chanukah row. -->
-    <string name="row_chanukah_description">Day of Chanukah</string>
     <!-- Row on Erev Pesach: the latest time to eat chametz. -->
     <string name="row_eat_chametz">Eat Chametz Until</string>
     <!-- Row on Erev Pesach: the latest time to burn chametz. -->

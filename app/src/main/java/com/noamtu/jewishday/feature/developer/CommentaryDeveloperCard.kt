@@ -46,8 +46,7 @@ class CommentaryDeveloperViewModel @Inject constructor(
     private val settings: CommentarySettings,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
-    private val _baseUrl = MutableStateFlow(settings.baseUrlOverride)
-    val baseUrl: StateFlow<String> = _baseUrl.asStateFlow()
+    val baseUrl: StateFlow<String> = settings.baseUrl
 
     private val _result = MutableStateFlow<String?>(null)
     val result: StateFlow<String?> = _result.asStateFlow()
@@ -56,7 +55,6 @@ class CommentaryDeveloperViewModel @Inject constructor(
 
     fun setBaseUrl(url: String) {
         settings.baseUrlOverride = url
-        _baseUrl.value = settings.baseUrlOverride
     }
 
     fun installFrom(uri: Uri) {

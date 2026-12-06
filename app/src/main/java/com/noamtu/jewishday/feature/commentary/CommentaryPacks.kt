@@ -382,10 +382,18 @@ class CommentaryPackStore(
 class CommentarySettings @Inject constructor(@ApplicationContext context: Context) {
     private val preferences = context.getSharedPreferences("commentary", Context.MODE_PRIVATE)
 
+    private val _baseUrl = MutableStateFlow(preferences.getString(BaseUrlKey, "").orEmpty())
+
+    /** [baseUrlOverride] as it changes, so the developer tools show a reset at once. */
+    val baseUrl: StateFlow<String> = _baseUrl.asStateFlow()
+
     /** A developer's own address for the pack files (a local server, say), or blank for the release. */
     var baseUrlOverride: String
-        get() = preferences.getString(BaseUrlKey, "").orEmpty()
-        set(value) = preferences.edit { putString(BaseUrlKey, value.trim()) }
+        get() = _baseUrl.value
+        set(value) {
+            preferences.edit { putString(BaseUrlKey, value.trim()) }
+            _baseUrl.value = value.trim()
+        }
 
     private companion object {
         const val BaseUrlKey = "base_url_override"
