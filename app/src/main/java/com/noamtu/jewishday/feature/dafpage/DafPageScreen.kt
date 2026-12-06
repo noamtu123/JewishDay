@@ -2,6 +2,7 @@
 
 package com.noamtu.jewishday.feature.dafpage
 
+import android.content.ClipData
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Path
@@ -40,24 +41,37 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -83,22 +97,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.dafpage.BlockKind
 import com.noamtu.jewishday.core.dafpage.DafPage
-import com.noamtu.jewishday.core.dafpage.DafPaper
 import com.noamtu.jewishday.core.dafpage.DafPageContent
 import com.noamtu.jewishday.core.dafpage.DafPageSpec
+import com.noamtu.jewishday.core.dafpage.DafPaper
 import com.noamtu.jewishday.core.dafpage.PageBlock
+import com.noamtu.jewishday.core.dafpage.PageSelection
 import com.noamtu.jewishday.core.dafpage.PlacedRun
 import com.noamtu.jewishday.core.dafpage.RunStyle
 import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.TextMeasure
+import com.noamtu.jewishday.core.dafpage.drag
 import com.noamtu.jewishday.core.dafpage.hebrewName
 import com.noamtu.jewishday.core.dafpage.layOutDafPage
+import com.noamtu.jewishday.core.dafpage.selectWord
+import com.noamtu.jewishday.core.dafpage.selectedText
+import com.noamtu.jewishday.core.dafpage.selectionBoxes
+import com.noamtu.jewishday.core.dafpage.wordBox
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.resolve
 import com.noamtu.jewishday.i18n.uiText
 import com.noamtu.jewishday.ui.theme.glassBorder
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // The page view (tzurat hadaf): one amud set as a Vilna page (core's DafPageLayout.kt), drawn as real text, so it stays
@@ -114,6 +135,10 @@ private const val DoubleTapZoom = 3f
 
 // A swipe turns the page once it has gone this share of the screen's width.
 private const val SwipeShare = 0.2f
+
+// The page's own text can be chosen and copied: a long press chooses a word, its handles stretch the choice within that
+// work, and the toolbar copies it. The one switch for it: false takes it out, and the page is as it was.
+private const val PageTextSelectable = true
 
 @Composable
 fun DafPageScreen(
@@ -298,6 +323,11 @@ private fun PageCanvas(
     }
     val tap by rememberUpdatedState(onTap)
     val swipe by rememberUpdatedState(onSwipe)
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val toolbar = LocalTextToolbar.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         val viewWidth = constraints.maxWidth.toFloat()
@@ -315,6 +345,71 @@ private fun PageCanvas(
             return Offset(x, y)
         }
 
+        // The words chosen to copy, per page, and whether a handle is being dragged.
+        var selection by remember(laidOut) { mutableStateOf<PageSelection?>(null) }
+        var dragging by remember(laidOut) { mutableStateOf(false) }
+        val chosenBoxes = remember(laidOut, selection) { selection?.let(laidOut::selectionBoxes).orEmpty() }
+        val handleRadius = with(density) { 10.dp.toPx() }
+        val handleReach = with(density) { 28.dp.toPx() }
+        // Where the canvas is in the window, for the toolbar.
+        var origin by remember { mutableStateOf(Offset.Zero) }
+
+        fun toScreen(x: Float, y: Float): Offset {
+            val scale = fit * zoom
+            val shown = clamp(offset, scale)
+            return Offset(shown.x + x * scale, shown.y + y * scale)
+        }
+
+        fun toPage(at: Offset): Offset {
+            val scale = fit * zoom
+            val shown = clamp(offset, scale)
+            return Offset((at.x - shown.x) / scale, (at.y - shown.y) / scale)
+        }
+
+        // The handles, on the screen, each with the word whose end it is: the start's under the right of the first word
+        // (Hebrew reads from the right), the end's under the left of the last.
+        fun handles(chosen: PageSelection): List<Pair<Offset, Int>> = listOfNotNull(
+            laidOut.wordBox(chosen.first)?.let { toScreen(it.right, it.bottom) to chosen.first },
+            laidOut.wordBox(chosen.last)?.let { toScreen(it.left, it.bottom) to chosen.last },
+        )
+
+        // A handle's round, hanging outwards from its corner [at]: the start's to the right, the end's to the left.
+        fun handleCentre(start: Boolean, at: Offset) = Offset(if (start) at.x + handleRadius else at.x - handleRadius, at.y + handleRadius)
+
+        // The handle a touch at [at] takes: its word.
+        fun handleAt(at: Offset): Int? {
+            val chosen = selection ?: return null
+            return handles(chosen).mapIndexed { i, (corner, word) -> (handleCentre(i == 0, corner) - at).getDistance() to word }
+                .filter { (distance, _) -> distance < handleReach }
+                .minByOrNull { (distance, _) -> distance }?.second
+        }
+
+        // The toolbar's Copy, over the chosen words while they are not being dragged.
+        val current = selection
+        if (PageTextSelectable) {
+            var shown by remember { mutableStateOf(false) }
+            LaunchedEffect(current, dragging, zoom, offset, origin, chosenBoxes) {
+                if (current == null || dragging || chosenBoxes.isEmpty()) {
+                    if (shown) toolbar.hide()
+                    shown = false
+                    return@LaunchedEffect
+                }
+                val topLeft = toScreen(chosenBoxes.minOf { it.left }, chosenBoxes.minOf { it.top })
+                val bottomRight = toScreen(chosenBoxes.maxOf { it.right }, chosenBoxes.maxOf { it.bottom })
+                val rect = Rect(
+                    topLeft.x.coerceIn(0f, viewWidth), topLeft.y.coerceIn(0f, viewHeight),
+                    bottomRight.x.coerceIn(0f, viewWidth), bottomRight.y.coerceIn(0f, viewHeight),
+                ).translate(origin)
+                toolbar.showMenu(rect, onCopyRequested = {
+                    val text = laidOut.selectedText(current)
+                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", text))) }
+                    selection = null
+                })
+                shown = true
+            }
+            DisposableEffect(laidOut) { onDispose { if (shown) toolbar.hide() } }
+        }
+
         fun zoomTo(newZoom: Float, around: Offset) {
             val target = newZoom.coerceIn(1f, MaxZoom)
             val old = fit * zoom
@@ -326,18 +421,56 @@ private fun PageCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { origin = it.positionInRoot() }
                 .pointerInput(laidOut) {
                     detectTapGestures(
                         onTap = { at ->
+                            // While words are chosen, a tap only lets them go (one on a handle keeps them).
+                            if (selection != null) {
+                                if (handleAt(at) == null) selection = null
+                                return@detectTapGestures
+                            }
                             val scale = fit * zoom
                             laidOut.blockAt((at.x - offset.x) / scale, (at.y - offset.y) / scale)?.let(tap)
                         },
                         onDoubleTap = { at -> zoomTo(if (zoom > 1.5f) 1f else DoubleTapZoom, at) },
+                        onLongPress = if (!PageTextSelectable) null else { at ->
+                            val point = toPage(at)
+                            laidOut.selectWord(point.x, point.y)?.let {
+                                selection = it
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
                     )
                 }
                 .pointerInput(laidOut) {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // A handle, taken, moves its end of the chosen words (aiming a little over the finger, at the
+                        // line the handle hangs from), and nothing else.
+                        val grabbed = if (PageTextSelectable) handleAt(down.position) else null
+                        if (grabbed != null) {
+                            var moving: Int = grabbed
+                            dragging = true
+                            down.consume()
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val chosen = selection ?: break
+                                    if (change.positionChanged()) {
+                                        val point = toPage(change.position - Offset(0f, handleRadius * 2))
+                                        val next = laidOut.drag(chosen, moving, point.x, point.y)
+                                        moving = next.focus
+                                        selection = next
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                            } finally {
+                                dragging = false
+                            }
+                            return@awaitEachGesture
+                        }
                         var pinched = false
                         var swiped = 0f
                         do {
@@ -366,7 +499,17 @@ private fun PageCanvas(
                     scale(scale, scale)
                     // The paper, then the page on it.
                     drawRect(0f, 0f, laidOut.width, laidOut.height, paperPaint)
+                    chosenBoxes.forEach { drawRect(it.left, it.top, it.right, it.bottom, chosenPaint) }
                     drawPicture(picture)
+                }
+            }
+            // The handles: a drop each, its point at the chosen words' corner.
+            current?.let { chosen ->
+                val handles = handles(chosen)
+                handles.forEachIndexed { i, (at, _) ->
+                    val start = i == 0
+                    drawCircle(HandleColour, handleRadius, handleCentre(start, at))
+                    drawRect(HandleColour, Offset(if (start) at.x else at.x - handleRadius, at.y), Size(handleRadius, handleRadius))
                 }
             }
         }
@@ -395,6 +538,8 @@ private fun drawWide(canvas: android.graphics.Canvas, run: PlacedRun, paint: Pai
 
 // Under the paints' lock: it changes their colour and width, which a page being laid out meanwhile must not see.
 private val paperPaint = Paint().apply { color = DafPaper.Paper }
+private val chosenPaint = Paint().apply { color = DafPaper.Chosen }
+private val HandleColour = Color(DafPaper.Handle)
 
 private fun record(page: DafPage, paints: PagePaints): Picture = synchronized(paints) {
     val picture = Picture()

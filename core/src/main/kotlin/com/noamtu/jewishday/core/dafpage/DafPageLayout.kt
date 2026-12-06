@@ -133,6 +133,8 @@ public data class PlacedRun(
     val block: Int,
     val scaleX: Float = 1f,
     val wide: Float = 0f,
+    // The word it is (part of), in [DafPage.words]; -1 for what is not the text (titles, the running head).
+    val word: Int = -1,
 )
 
 /** A thin rule round a rectangle: an opening word's frame; with no height, a rule between two margin works. */
@@ -153,26 +155,21 @@ public data class DafPage(
     val blocks: List<PageBlock>,
     val spec: DafPageSpec,
     val ornament: List<Lozenge> = emptyList(),
+    // Each word of the text as written, by [PlacedRun.word], numbered in reading order within each work: the page draws
+    // the printable forms, with its line's wide letters and spacing, and a copy takes these.
+    val words: List<String> = emptyList(),
 ) {
     /** The block whose text is at ([x], [y]), for a tap: the nearest word on that line, within a little. */
     public fun blockAt(x: Float, y: Float): PageBlock? {
-        val hit = runs.filter { it.block >= 0 }.minByOrNull { run ->
-            val size = spec.size(run.style)
-            val dy = when {
-                y < run.baseline - size -> run.baseline - size - y
-                y > run.baseline + size * 0.35f -> y - run.baseline - size * 0.35f
-                else -> 0f
-            }
-            val dx = when {
-                x < run.x -> run.x - x
-                x > run.x + run.width -> x - run.x - run.width
-                else -> 0f
-            }
-            dx + dy * 2
-        } ?: return null
+        val hit = runs.filter { it.block >= 0 }.minByOrNull { distance(it, x, y) } ?: return null
         val size = spec.size(hit.style)
         val near = x in hit.x - size..hit.x + hit.width + size && y in hit.baseline - size * 1.6f..hit.baseline + size
         return if (near) blocks[hit.block] else null
+    }
+
+    // The block of each word, by its number.
+    internal val wordBlocks: IntArray by lazy {
+        IntArray(words.size).also { array -> runs.forEach { if (it.word >= 0) array[it.word] = it.block } }
     }
 }
 
@@ -240,6 +237,9 @@ private class Token(
     val lead: Boolean = false,
     // What comes before an opening word in its block (its reference letters, מתני׳), set small over it in its frame.
     val caption: List<Run> = emptyList(),
+    // Its pieces' text as written, before [printable]: what a copy of it gives.
+    val written: List<String> = pieces.map { it.text },
+    val captionWritten: List<String> = caption.map { it.text },
 )
 
 // A column's horizontal place: its right edge (Hebrew lines start there) and its width.
@@ -292,6 +292,7 @@ private class DafPageSetter(
         private set
 
     private val runs = mutableListOf<PlacedRun>()
+    private val words = mutableListOf<String>()
     private val frames = mutableListOf<Frame>()
     private val ornament = mutableListOf<Lozenge>()
     private val blocks = mutableListOf<PageBlock>()
@@ -307,6 +308,9 @@ private class DafPageSetter(
     private val torahOrIndex = mutableMapOf<String, Int>()
     private var bodyLeftEdge = 0f
     private var bodyRightEdge = 0f
+
+    // A new word of the text, as written, for the runs that draw it; none for a title's.
+    private fun newWord(text: String, block: Int): Int = if (block < 0) -1 else words.size.also { words += text }
 
     private fun space(style: RunStyle): Float = spaces.getOrPut(style) { measure.width(" ", style).takeIf { it > 0f } ?: (spec.size(style) * 0.25f) }
 
@@ -352,7 +356,7 @@ private class DafPageSetter(
             bottom += spec.gemaraLine
         }
         val height = bottom + p
-        return DafPage(spec.pageWidth, height, runs.toList(), frames.toList(), blocks.toList(), spec, ornament.toList())
+        return DafPage(spec.pageWidth, height, runs.toList(), frames.toList(), blocks.toList(), spec, ornament.toList(), words.toList())
     }
 
     // The body: Rashi, the Gemara and Tosafot. Returns its bottom.
@@ -583,7 +587,7 @@ private class DafPageSetter(
                     val w = measure.width(item.first, RunStyle.Margin)
                     val from = if (innerRight) edge - notch else edge - gutterRoom
                     val to = if (innerRight) edge + gutterRoom else edge + notch
-                    runs += PlacedRun(item.first, RunStyle.Margin, (from + to) / 2 - w / 2, baselineAt, w, item.second)
+                    runs += PlacedRun(item.first, RunStyle.Margin, (from + to) / 2 - w / 2, baselineAt, w, item.second, word = newWord(item.first, item.second))
                 }
             }
         }
@@ -682,27 +686,30 @@ private class DafPageSetter(
 
     // An opening word's caption (its reference letters, מתני׳), centred on [centre].
     private fun placeCaption(token: Token, centre: Float, baseline: Float) {
-        val words = token.caption.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
+        val kept = token.caption.indices.filter { token.caption[it].text.isNotBlank() }
+        val words = kept.map { token.caption[it].copy(text = token.caption[it].text.trim()) }
+        val written = kept.map { token.captionWritten[it].trim() }
         if (words.isEmpty()) return
         val widths = words.map { measure.width(it.text, it.style) }
         val total = widths.sum() + space(RunStyle.Marker) * (words.size - 1)
         var x = centre + total / 2
         words.forEachIndexed { i, word ->
             x -= widths[i]
-            runs += PlacedRun(word.text, word.style, x, baseline, widths[i], token.block)
+            runs += PlacedRun(word.text, word.style, x, baseline, widths[i], token.block, word = newWord(written[i], token.block))
             x -= space(RunStyle.Marker)
         }
     }
 
     // Places a word's pieces right to left from [right], their letters widened by [scale].
     private fun placeToken(token: Token, right: Float, baseline: Float, scale: Float = 1f) {
+        val word = newWord(token.written.joinToString(""), token.block)
         var x = right
         for (piece in token.pieces) {
             val w = measure.width(piece.text, piece.style) * scale
             x -= w
             // A marker sits raised, as a printed page's small reference letters do.
             val lift = if (piece.style == RunStyle.Marker) spec.gemaraSize * 0.3f else 0f
-            runs += PlacedRun(piece.text, piece.style, x, baseline - lift, w, token.block, scale)
+            runs += PlacedRun(piece.text, piece.style, x, baseline - lift, w, token.block, scale, word = word)
         }
     }
 
@@ -729,6 +736,7 @@ private class DafPageSetter(
 
     // [token] at [right], its wide letter drawn [WideLetter.extra] wider.
     private fun placeWide(token: Token, right: Float, baseline: Float, scale: Float, wide: WideLetter) {
+        val word = newWord(token.written.joinToString(""), token.block)
         var x = right
         token.pieces.forEachIndexed { p, piece ->
             val parts = if (p != wide.piece) listOf(piece.text to 0f) else listOf(
@@ -741,7 +749,7 @@ private class DafPageSetter(
                 val w = measure.width(text, piece.style) * scale + extra
                 x -= w
                 val lift = if (piece.style == RunStyle.Marker) spec.gemaraSize * 0.3f else 0f
-                runs += PlacedRun(text, piece.style, x, baseline - lift, w, token.block, scale, wide = extra)
+                runs += PlacedRun(text, piece.style, x, baseline - lift, w, token.block, scale, wide = extra, word = word)
             }
         }
     }
@@ -789,13 +797,20 @@ private class DafPageSetter(
             val blockIndex = blocks.size
             blocks += block
             val words = mutableListOf<MutableList<Run>>()
+            val written = mutableListOf<MutableList<String>>()
             var joinNext = false
             for (run in block.runs) {
                 val parts = run.text.split(' ')
                 parts.forEachIndexed { i, part ->
                     if (part.isNotEmpty()) {
                         val piece = Run(printable(part), run.style)
-                        if (i == 0 && joinNext && words.isNotEmpty()) words.last() += piece else words += mutableListOf(piece)
+                        if (i == 0 && joinNext && words.isNotEmpty()) {
+                            words.last() += piece
+                            written.last() += part
+                        } else {
+                            words += mutableListOf(piece)
+                            written += mutableListOf(part)
+                        }
                     }
                 }
                 joinNext = !run.text.endsWith(' ')
@@ -807,6 +822,7 @@ private class DafPageSetter(
             val tractateFirst = framed && atTop && content.page.amud == content.page.tractate.first
             val openingWord = if (block.opensPerek) words.indexOfFirst { pieces -> !isLabel(pieces) }.coerceAtLeast(0) else 0
             val caption = if (framed) words.take(openingWord).flatten().map { it.copy(text = it.text + " ") } else emptyList()
+            val captionWritten = if (framed) written.take(openingWord).flatten().map { "$it " } else emptyList()
             words.forEachIndexed { i, pieces ->
                 if (framed && i < openingWord) return@forEachIndexed
                 val opening = i == openingWord && framed
@@ -831,6 +847,8 @@ private class DafPageSetter(
                     tractateOpening = opening && tractateFirst,
                     lead = leadWord,
                     caption = if (opening) caption else emptyList(),
+                    written = written[i],
+                    captionWritten = if (opening) captionWritten else emptyList(),
                 )
             }
             if (words.isNotEmpty()) atTop = false
@@ -973,7 +991,9 @@ private class DafPageSetter(
     private fun rest(flow: Flow): List<PageBlock> {
         val left = flow.tokens.drop(flow.position).filter { it.block >= 0 }
         return left.groupBy { it.block }.map { (block, tokens) ->
-            val runs = tokens.flatMap { token -> token.pieces + Run(" ", token.pieces.last().style) }
+            val runs = tokens.flatMap { token ->
+                token.pieces.mapIndexed { i, piece -> piece.copy(text = token.written[i]) } + Run(" ", token.pieces.last().style)
+            }
             blocks[block].copy(runs = runs)
         }
     }
