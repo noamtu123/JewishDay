@@ -14,6 +14,7 @@ import com.noamtu.jewishday.core.reader.CommentaryCorpus
 import com.noamtu.jewishday.core.reader.CommentaryNote
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.CommentaryRef
+import com.noamtu.jewishday.core.reader.PackTier
 import com.noamtu.jewishday.core.reader.ReaderBlock
 import com.noamtu.jewishday.core.reader.ReaderPortion
 import com.noamtu.jewishday.core.reader.TextBook
@@ -209,15 +210,14 @@ class ReaderViewModel @Inject constructor(
         opened.value = null
     }
 
-    /** Downloads the text's commentaries not built in ([id] is the download's). */
-    /** Downloads the open sheet's text's pack: each of its commentaries not on the phone yet. */
+    /** Downloads the open sheet's text's simple pack: each of its commentaries not on the phone yet. */
     fun downloadPack() {
-        commentary.value?.more?.pack?.filter { it.state.canDownload }?.forEach { packs.download(it.pack.id) }
+        commentary.value?.more?.pack(PackTier.Simple)?.filter { it.state.canDownload }?.forEach { packs.download(it.pack.id) }
     }
 
-    /** Stops the pack's downloads under way or waiting. */
+    /** Stops the simple pack's downloads under way or waiting. */
     fun cancelPack() {
-        commentary.value?.more?.pack?.filter { it.state.inProgress }?.forEach { packs.cancel(it.pack.id) }
+        commentary.value?.more?.pack(PackTier.Simple)?.filter { it.state.inProgress }?.forEach { packs.cancel(it.pack.id) }
     }
 
     init {

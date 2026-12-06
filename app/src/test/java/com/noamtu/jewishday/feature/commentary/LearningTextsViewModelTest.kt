@@ -81,17 +81,20 @@ class LearningTextsViewModelTest {
         "https://example.org/texts-3/",
         listOf(
             pack("bavli-rashi", PackTier.Basic),
-            pack("bavli-ritva", PackTier.Pack, ritva),
-            pack("bavli-ran", PackTier.Pack, ran),
+            pack("bavli-gilyon-hashas", PackTier.Margin),
+            pack("bavli-ritva", PackTier.Simple, ritva),
+            pack("bavli-ran", PackTier.Simple, ran),
             pack("bavli-meiri", PackTier.Extended, meiri),
-            pack("mishnah-yachin", PackTier.Pack, yachin, CommentaryCorpus.Mishnah),
+            pack("mishnah-yachin", PackTier.Simple, yachin, CommentaryCorpus.Mishnah),
         ),
     )
 
-    /** The app's assets: Rashi built in. */
+    /** The app's assets: Rashi built in, and the Gilyon HaShas for the page. */
     private val assets = mapOf(
         "commentary/bavli-rashi/Berakhot.txt" to "<b>מאימתי</b> רש״י.\n",
         "commentary/bavli-rashi/Berakhot.idx" to "2a:1\t0\t1\n",
+        "commentary/bavli-gilyon-hashas/Berakhot.txt" to "גליון.\n",
+        "commentary/bavli-gilyon-hashas/Berakhot.idx" to "2a:1\t0\t1\n",
     )
 
     /** Serves each download's bytes by its file name; records what was asked for. */
@@ -143,9 +146,32 @@ class LearningTextsViewModelTest {
     fun eachCorpusListsItsCommentariesByTier() = runTest {
         val row = LearningTextsViewModel(store(FakeDownloader(files))).bavli()
         assertEquals(listOf("bavli-rashi"), row.builtIn.map { it.id })
-        assertEquals(listOf("bavli-ritva", "bavli-ran"), row.pack.map { it.pack.id })
-        assertEquals(listOf("bavli-meiri"), row.more.map { it.pack.id })
-        assertEquals((ritva.size + ran.size).toLong(), row.packMissingBytes)
+        assertEquals(listOf("bavli-gilyon-hashas"), row.margin.map { it.pack.id })
+        assertEquals(listOf("bavli-ritva", "bavli-ran"), row.simple.map { it.pack.id })
+        assertEquals(listOf("bavli-meiri"), row.extended.map { it.pack.id })
+        assertEquals((ritva.size + ran.size).toLong(), row.missingBytes(PackTier.Simple))
+        // The extended pack is everything.
+        assertEquals((ritva.size + ran.size + meiri.size).toLong(), row.missingBytes(PackTier.Extended))
+    }
+
+    @Test
+    fun aWorkBuiltInForThePageIsInTheReaderOnlyOnceSwitchedOnAndStaysSo() = runTest {
+        val gilyon = manifest.pack("bavli-gilyon-hashas")!!
+        val store = store(FakeDownloader(files))
+        advanceUntilIdle()
+        // Readable for the page, but not shown in the reader.
+        assertEquals(listOf("גליון."), store.library.comments(gilyon.id, ref()))
+        assertEquals(PackState.NotInstalled, store.stateOf(gilyon))
+        val viewModel = LearningTextsViewModel(store)
+        viewModel.show(gilyon.id, true)
+        advanceUntilIdle()
+        assertEquals(PackState.Installed, viewModel.bavli().margin.single().state)
+        // Not a download: nothing counted, and the switch outlives the store.
+        assertEquals(0, viewModel.uiState.value.installed)
+        assertEquals(PackState.Installed, store(FakeDownloader(files)).stateOf(gilyon))
+        viewModel.show(gilyon.id, false)
+        advanceUntilIdle()
+        assertEquals(PackState.NotInstalled, store(FakeDownloader(files)).stateOf(gilyon))
     }
 
     @Test
@@ -171,17 +197,25 @@ class LearningTextsViewModelTest {
     fun thePackDownloadsEachOfItsCommentariesAndRemovesThemTogether() = runTest {
         val downloader = FakeDownloader(files)
         val viewModel = LearningTextsViewModel(store(downloader))
-        viewModel.downloadPack(CommentaryCorpus.Bavli)
-        assertTrue(viewModel.bavli().packInProgress)
+        viewModel.downloadPack(CommentaryCorpus.Bavli, PackTier.Simple)
+        assertTrue(viewModel.bavli().packInProgress(PackTier.Simple))
         advanceUntilIdle()
-        assertTrue(viewModel.bavli().packInstalled)
-        assertEquals(0L, viewModel.bavli().packMissingBytes)
-        // The pack only: not the extended commentary, not another corpus's.
+        assertTrue(viewModel.bavli().packInstalled(PackTier.Simple))
+        assertEquals(0L, viewModel.bavli().missingBytes(PackTier.Simple))
+        // The simple pack only: not the extended commentary, not another corpus's.
         assertEquals(setOf("bavli-ritva.zip", "bavli-ran.zip"), downloader.requested.map { it.substringAfterLast('/') }.toSet())
+        assertFalse(viewModel.bavli().packInstalled(PackTier.Extended))
+        assertEquals(meiri.size.toLong(), viewModel.bavli().missingBytes(PackTier.Extended))
 
-        viewModel.removePack(CommentaryCorpus.Bavli)
+        // The extended one gets the rest.
+        viewModel.downloadPack(CommentaryCorpus.Bavli, PackTier.Extended)
         advanceUntilIdle()
-        assertFalse(viewModel.bavli().packInstalled)
+        assertTrue(viewModel.bavli().packInstalled(PackTier.Extended))
+        assertEquals(setOf("bavli-ritva.zip", "bavli-ran.zip", "bavli-meiri.zip"), downloader.requested.map { it.substringAfterLast('/') }.toSet())
+
+        viewModel.removePack(CommentaryCorpus.Bavli, PackTier.Extended)
+        advanceUntilIdle()
+        assertFalse(viewModel.bavli().packInstalled(PackTier.Simple))
         assertEquals(0L, viewModel.uiState.value.usedBytes)
         assertTrue(root.list().isNullOrEmpty())
     }
@@ -189,10 +223,10 @@ class LearningTextsViewModelTest {
     @Test
     fun cancellingThePackStopsWhatIsUnderWayAndLeavesNothing() = runTest {
         val viewModel = LearningTextsViewModel(store(FakeDownloader(files)))
-        viewModel.downloadPack(CommentaryCorpus.Bavli)
-        viewModel.cancelPack(CommentaryCorpus.Bavli)
+        viewModel.downloadPack(CommentaryCorpus.Bavli, PackTier.Simple)
+        viewModel.cancelPack(CommentaryCorpus.Bavli, PackTier.Simple)
         advanceUntilIdle()
-        assertEquals(listOf(PackState.NotInstalled, PackState.NotInstalled), viewModel.bavli().pack.map { it.state })
+        assertEquals(listOf(PackState.NotInstalled, PackState.NotInstalled), viewModel.bavli().simple.map { it.state })
         assertTrue(root.list().isNullOrEmpty())
     }
 
@@ -314,7 +348,7 @@ class LearningTextsViewModelTest {
 
     @Test
     fun aListPutsTheMostLearnedFirstAndTheRestByName() {
-        val packs = listOf("bavli-zeta", "bavli-tosafot", "bavli-alpha", "bavli-rashi").map { pack(it, PackTier.Pack) }
+        val packs = listOf("bavli-zeta", "bavli-tosafot", "bavli-alpha", "bavli-rashi").map { pack(it, PackTier.Simple) }
         assertEquals(
             listOf("bavli-rashi", "bavli-tosafot", "bavli-alpha", "bavli-zeta"),
             orderedPacks(packs, { it }, { it.id.removePrefix("bavli-") }, java.util.Locale.ENGLISH).map { it.id },

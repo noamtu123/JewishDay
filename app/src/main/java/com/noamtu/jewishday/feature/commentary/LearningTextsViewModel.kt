@@ -20,25 +20,32 @@ import kotlinx.coroutines.flow.stateIn
 @Immutable
 data class CommentaryRow(val pack: CommentaryPack, val state: PackState)
 
-/** A corpus's commentaries, by tier: those built in, its pack, and every other one. */
+/**
+ * A corpus's commentaries, by tier: those built in and shown, those built in for the page (shown in the reader once
+ * switched on), its simple pack, and the rest of its extended one.
+ */
 @Immutable
 data class CorpusRow(
     val corpus: CommentaryCorpus,
     val builtIn: List<CommentaryPack>,
-    val pack: List<CommentaryRow>,
-    val more: List<CommentaryRow>,
+    val margin: List<CommentaryRow>,
+    val simple: List<CommentaryRow>,
+    val extended: List<CommentaryRow>,
 ) {
-    val downloadable: List<CommentaryRow> get() = pack + more
+    val downloadable: List<CommentaryRow> get() = simple + extended
 
     /** How many of its downloadable commentaries are on the phone. */
     val installed: Int get() = downloadable.count { it.state == PackState.Installed }
 
-    /** What getting the rest of the pack takes. */
-    val packMissingBytes: Long get() = pack.filter { it.state.canDownload }.sumOf { it.pack.bytes }
+    /** A pack's commentaries: the simple pack's, or the extended one's, which is all of them. */
+    fun pack(tier: PackTier): List<CommentaryRow> = if (tier == PackTier.Simple) simple else downloadable
 
-    val packInstalled: Boolean get() = pack.isNotEmpty() && pack.all { it.state == PackState.Installed }
+    /** What getting the rest of a pack takes. */
+    fun missingBytes(tier: PackTier): Long = pack(tier).filter { it.state.canDownload }.sumOf { it.pack.bytes }
 
-    val packInProgress: Boolean get() = pack.any { it.state.inProgress }
+    fun packInstalled(tier: PackTier): Boolean = pack(tier).let { rows -> rows.isNotEmpty() && rows.all { it.state == PackState.Installed } }
+
+    fun packInProgress(tier: PackTier): Boolean = pack(tier).any { it.state.inProgress }
 }
 
 /** Everything the Learning texts screen shows: each corpus's commentaries, and the space the downloaded ones take. */
@@ -50,11 +57,13 @@ data class LearningTextsUiState(val rows: List<CorpusRow> = emptyList(), val use
 /** The rows of [manifest]'s corpora, in their order, each commentary's state from [stateOf]. */
 fun corpusRows(manifest: CommentaryManifest, stateOf: (CommentaryPack) -> PackState): List<CorpusRow> =
     CommentaryCorpus.entries.map { corpus ->
+        val rows = { tier: PackTier -> manifest.tier(corpus, tier).map { CommentaryRow(it, stateOf(it)) } }
         CorpusRow(
             corpus = corpus,
             builtIn = manifest.tier(corpus, PackTier.Basic),
-            pack = manifest.tier(corpus, PackTier.Pack).map { CommentaryRow(it, stateOf(it)) },
-            more = manifest.tier(corpus, PackTier.Extended).map { CommentaryRow(it, stateOf(it)) },
+            margin = rows(PackTier.Margin),
+            simple = rows(PackTier.Simple),
+            extended = rows(PackTier.Extended),
         )
     }
 
@@ -73,17 +82,22 @@ class LearningTextsViewModel @Inject constructor(private val store: CommentaryPa
 
     fun remove(id: String) = store.remove(id)
 
-    /** Downloads [corpus]'s pack: each of its commentaries not on the phone yet, a few at a time. */
-    fun downloadPack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state.canDownload }.forEach { store.download(it.pack.id) }
+    /** Shows a built-in work for the page in the reader too, or stops showing it. */
+    fun show(id: String, shown: Boolean) = store.show(id, shown)
+
+    /** Downloads [corpus]'s simple or extended pack: each of its commentaries not on the phone yet, a few at a time. */
+    fun downloadPack(corpus: CommentaryCorpus, tier: PackTier) = packOf(corpus, tier).filter { it.state.canDownload }.forEach { store.download(it.pack.id) }
 
     /** Stops the pack's downloads under way or waiting. */
-    fun cancelPack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state.inProgress }.forEach { store.cancel(it.pack.id) }
+    fun cancelPack(corpus: CommentaryCorpus, tier: PackTier) = packOf(corpus, tier).filter { it.state.inProgress }.forEach { store.cancel(it.pack.id) }
 
     /** Removes the pack's commentaries, freeing their space. */
-    fun removePack(corpus: CommentaryCorpus) = packOf(corpus).filter { it.state == PackState.Installed }.forEach { store.remove(it.pack.id) }
+    fun removePack(corpus: CommentaryCorpus, tier: PackTier) =
+        packOf(corpus, tier).filter { it.state == PackState.Installed }.forEach { store.remove(it.pack.id) }
 
     // From the store's states as they are now, not the screen's, which follow a moment later.
-    private fun packOf(corpus: CommentaryCorpus) = store.manifest.tier(corpus, PackTier.Pack).map { CommentaryRow(it, store.stateOf(it)) }
+    private fun packOf(corpus: CommentaryCorpus, tier: PackTier) =
+        corpusRows(store.manifest) { store.stateOf(it) }.first { it.corpus == corpus }.pack(tier)
 }
 
 /** Whether a commentary in this state can be asked for: it is not on the phone, or its last try failed. */

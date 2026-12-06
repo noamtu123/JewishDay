@@ -9,6 +9,7 @@ import com.noamtu.jewishday.core.reader.CommentaryLibrary
 import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.CommentaryPack
 import com.noamtu.jewishday.core.reader.DirectoryTextStore
+import com.noamtu.jewishday.core.reader.PackTier
 import com.noamtu.jewishday.core.reader.TextStore
 import com.noamtu.jewishday.di.ApplicationScope
 import com.noamtu.jewishday.feature.reader.AssetTextStore
@@ -186,9 +187,15 @@ class CommentaryPackStore(
     private fun where(path: String): String =
         if (manifest.pack(path.substringBefore('/'))?.builtIn == true) "$BuiltInFolder/$path" else path
 
-    private val _states = MutableStateFlow(manifest.packs.filterNot { it.builtIn }.associate { it.id to initialState(it) })
+    // The built-in works for the page (PackTier.Margin) the reader shows, as they were switched on: an id a line.
+    private val shownFile = File(root, ShownFile)
 
-    /** Where each downloadable commentary (by its id) stands. */
+    private val _states = MutableStateFlow(manifest.packs.filter { it.tier != PackTier.Basic }.associate { it.id to initialState(it) })
+
+    /**
+     * Where each commentary that is not always shown (by its id) stands: a downloadable one, as its download is; a
+     * built-in one for the page, [PackState.Installed] while it is switched on for the reader.
+     */
     val states: StateFlow<Map<String, PackState>> = _states.asStateFlow()
 
     private val _usedBytes = MutableStateFlow(0L)
@@ -205,23 +212,41 @@ class CommentaryPackStore(
         scope.launch(io) {
             // Kept: each commentary's folder, and the start of one cut short. Anything else is left from an earlier
             // version (a download per corpus) or a process death in the middle of unpacking.
-            val keep = manifest.packs.filterNot { it.builtIn }.flatMap { listOf(it.id, partialName(it)) }.toSet()
+            val keep = manifest.packs.filterNot { it.builtIn }.flatMap { listOf(it.id, partialName(it)) }.toSet() + ShownFile
             root.listFiles()?.filter { it.name !in keep }?.forEach { it.deleteRecursively() }
             measure()
         }
     }
 
-    /** Where [pack] stands: a built-in one is always there; another, as its download is. */
+    /** Where [pack] stands: one built in and shown is always there; another, as its download (or its switch) is. */
     fun stateOf(pack: CommentaryPack, states: Map<String, PackState> = this.states.value): PackState =
-        if (pack.builtIn) PackState.Installed else states[pack.id] ?: PackState.NotInstalled
+        if (pack.tier == PackTier.Basic) PackState.Installed else states[pack.id] ?: PackState.NotInstalled
 
     private fun measure() {
         _usedBytes.value = manifest.packs.filter { !it.builtIn && states.value[it.id] == PackState.Installed }
             .sumOf { pack -> File(root, pack.id).walkBottomUp().filter(File::isFile).sumOf(File::length) }
     }
 
-    private fun initialState(pack: CommentaryPack): PackState =
-        if (File(File(root, pack.id), CompleteMarker).isFile) PackState.Installed else PackState.NotInstalled
+    private fun initialState(pack: CommentaryPack): PackState {
+        val here = if (pack.builtIn) pack.id in shown() else File(File(root, pack.id), CompleteMarker).isFile
+        return if (here) PackState.Installed else PackState.NotInstalled
+    }
+
+    private fun shown(): Set<String> = if (shownFile.isFile) shownFile.readLines().toSet() else emptySet()
+
+    /** Shows a built-in work for the page in the reader too, or stops showing it. */
+    fun show(id: String, shown: Boolean) {
+        if (manifest.pack(id)?.tier != PackTier.Margin) return
+        set(id, if (shown) PackState.Installed else PackState.NotInstalled)
+        scope.launch(io) {
+            // The switches as they are when written, so the last write holds the last word.
+            synchronized(shownFile) {
+                val ids = states.value.filter { (key, state) -> manifest.pack(key)?.tier == PackTier.Margin && state == PackState.Installed }.keys
+                root.mkdirs()
+                shownFile.writeText(ids.sorted().joinToString("") { "$it\n" })
+            }
+        }
+    }
 
     /** Downloads a commentary; it waits its turn when [MaxDownloads] are already under way. */
     fun download(id: String) {
@@ -333,6 +358,7 @@ class CommentaryPackStore(
 
         /** The assets folder the built-in commentaries are in. */
         const val BuiltInFolder = "commentary"
+        private const val ShownFile = "shown.txt"
         private const val TempPrefix = ".partial-"
         private const val CompleteMarker = ".complete"
 
