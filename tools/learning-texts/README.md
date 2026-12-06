@@ -252,7 +252,7 @@ as the Davidson text. Without the download, the page sets the reader's text with
 ending each passage before a mishnah, its Gemara or a new perek.
 
 ```
-python3 -I tools/learning-texts/vilna_wording.py          # build/page-texts/vilna-<tractate>.zip and the manifest
+python3 -I tools/learning-texts/vilna_wording.py          # app/src/main/assets/tzurat-hadaf/vilna-wording/
 python3 -I tools/learning-texts/vilna_wording.py survey   # what is left in brackets, to check the cleaning
 ```
 
@@ -260,11 +260,10 @@ Changed: the markup (as `build.py` cleans the Bavli), the verse references Wikis
 them in its Torah Or margin), and ASCII quote marks, which become ׳ and ״. A bracket of Vilna's own ("(לא)", "(אמר
 רב)") has no book name, and stays.
 
-Each tractate is a download of its own, 11-212 KB (3.4 MB for all 37; Shekalim has none, its Vilna pages being the
-Yerushalmi's), in the commentary packs' format, listed in `app/src/main/assets/tzurat-hadaf/vilna-wording.tsv` and kept
-apart from the commentaries, so the reader never lists it. The page uses an amud's wording only where its segments
-match the reader's text, and sets the reader's text otherwise or without the download. Publishing: upload
-`build/page-texts/*.zip` to the release the manifest's `#base` names (texts-3), with the commentary packs.
+Every tractate is built into the app, 11-212 KB each (3.4 MB for all 37; Shekalim has none, its Vilna pages being the
+Yerushalmi's), in the commentary packs' format, under `app/src/main/assets/tzurat-hadaf/vilna-wording/` and kept apart
+from the commentaries, so the reader never lists it. The page uses an amud's wording only where its segments match the
+reader's text, and sets the reader's text otherwise.
 
 Square fonts tried against the scans, side by side: Frank Ruhl Libre, Noto Serif Hebrew (62.5-100% of its width),
 David Libre, Ezra SIL, and Culmus's Frank Ruehl, Hadasim, Keter YG, Shofar and Mekorot-Vilna. For the Rashi script:

@@ -3,7 +3,6 @@
 package com.noamtu.jewishday.core.dafpage
 
 import com.noamtu.jewishday.core.reader.CommentaryLibrary
-import com.noamtu.jewishday.core.reader.CommentaryManifest
 import com.noamtu.jewishday.core.reader.DirectoryTextStore
 import com.noamtu.jewishday.core.reader.TextBook
 import com.noamtu.jewishday.core.reader.TextCollection
@@ -221,20 +220,17 @@ class DafPageLayoutTest {
         }
     }
 
-    // The page view's own manifest is read when its screen opens: a row the parser refuses (as when the pack manifest
-    // gained its Hebrew licence column and this one did not) closed the app there. Every tractate with a Gemara has its
-    // download, under the id the page asks for, at the release the commentary packs are on.
+    // The Vilna wording is built in: every tractate with a Gemara has it, under the folder the page asks for, and each
+    // reads as the page reads it.
     @Test
-    fun theVilnaWordingManifestReadsWithADownloadForEveryTractate() {
-        val manifest = CommentaryManifest.parse(File(assets, "tzurat-hadaf/vilna-wording.tsv").readText())
-        val packs = CommentaryManifest.parse(File(assets, "commentary-packs.tsv").readText())
-        assertEquals(packs.baseUrl, manifest.baseUrl)
+    fun theVilnaWordingIsBuiltInForEveryTractate() {
+        val wording = CommentaryLibrary(DirectoryTextStore(File(assets, "tzurat-hadaf/vilna-wording")))
         val books = VilnaShas.mapNotNull { it.book }.filter { it != "Shekalim" }
-        assertEquals(books.map(::vilnaWordingPack).sorted(), manifest.packs.map { it.id }.sorted())
-        manifest.packs.forEach { pack ->
-            assertFalse(pack.id, pack.builtIn)
-            assertTrue(pack.id, pack.bytes > 0 && pack.sha256.length == 64 && pack.file == pack.id + ".zip")
-            assertTrue(pack.id, pack.licenceHe.isNotBlank())
+        assertEquals(books.map(::vilnaWordingPack).sorted(), File(assets, "tzurat-hadaf/vilna-wording").list()!!.sorted())
+        VilnaShas.filter { it.book != null && it.book != "Shekalim" }.forEach { tractate ->
+            val name = tractate.book!!
+            val book = wording.book(vilnaWordingPack(name), name.replace(' ', '_'))
+            assertTrue(tractate.english, book != null && book.comments(tractate.first.key + ":1").isNotEmpty())
         }
     }
 }

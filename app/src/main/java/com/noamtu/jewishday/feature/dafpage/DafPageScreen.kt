@@ -93,7 +93,6 @@ import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.core.dafpage.TextMeasure
 import com.noamtu.jewishday.core.dafpage.hebrewName
 import com.noamtu.jewishday.core.dafpage.layOutDafPage
-import com.noamtu.jewishday.feature.commentary.sizeText
 import com.noamtu.jewishday.i18n.UiText
 import com.noamtu.jewishday.i18n.resolve
 import com.noamtu.jewishday.i18n.uiText
@@ -160,9 +159,6 @@ fun DafPageScreen(
                 Icon(ImageVector.vectorResource(R.drawable.ic_open_in_new), contentDescription = null)
             }
         }
-        if (state.missingBytes > 0 && state.load == DafPageLoad.Ready) {
-            PacksNotice(state, onDownload = viewModel::downloadPacks)
-        }
         // The page lies on the theme's calm surface; the page itself is its own black on white, in every theme
         // (DafPaper), as a printed daf is.
         Surface(
@@ -195,30 +191,6 @@ fun DafPageScreen(
         AmudBar(state, onPrevious = viewModel::showPrevious, onNext = viewModel::showNext)
     }
     opened?.let { block -> BlockSheet(block, onDismiss = { opened = null }) }
-}
-
-// Rashi and Tosafot come with the app; the margins' commentaries (Rabbeinu Chananel, Gilyon HaShas …) are in the
-// Bavli's download, and appear once it is on the phone.
-@Composable
-private fun PacksNotice(state: DafPageUiState, onDownload: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.dafpage_packs_missing),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        if (state.downloading) {
-            CircularProgressIndicator(modifier = Modifier.padding(12.dp).padding(2.dp), strokeWidth = 2.dp)
-        } else {
-            TextButton(onClick = onDownload) {
-                Text(uiText(R.string.dafpage_download_packs, sizeText(state.missingBytes)).resolve())
-            }
-        }
-    }
 }
 
 // What the page view shows when an amud could not be set: a short word, and the amud as printed, on the Portal.

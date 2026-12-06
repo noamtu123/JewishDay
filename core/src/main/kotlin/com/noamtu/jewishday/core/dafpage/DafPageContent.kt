@@ -150,7 +150,7 @@ public data class DafPageContent(
 @Immutable
 public data class PagePack(val id: String, val title: String, val side: MarginSide? = null, val foot: Boolean = false)
 
-/** The id of [book]'s download of the Gemara in the Vilna wording ("Bava Metzia" → "vilna-bava-metzia"). */
+/** The folder of [book]'s Gemara in the Vilna wording ("Bava Metzia" → "vilna-bava-metzia"). */
 public fun vilnaWordingPack(book: String): String = "vilna-" + book.lowercase().replace(' ', '-').replace("'", "")
 
 /** The packs the page shows in the inner column, the first with comments on the amud winning. */
@@ -158,6 +158,8 @@ public val InnerPacks: List<PagePack> = listOf(
     PagePack("bavli-rashi", "רש״י"),
     PagePack("bavli-rashbam", "רשב״ם"),
     PagePack("bavli-riban", "ריב״ן"),
+    // Makkot 24, where the Vilna prints Rabbeinu Gershom in Rashi's column.
+    PagePack("bavli-rabbeinu-gershom-makkot", "רבינו גרשום"),
     PagePack("bavli-mefaresh-tamid", "המפרש"),
 )
 
@@ -183,8 +185,8 @@ public class DafPageSource(
     private val texts: TextLibrary,
     private val commentary: CommentaryLibrary,
     private val store: TextStore,
-    // The Gemara in the Vilna print's own wording, a download per tractate ([vilnaWordingPack]); where a tractate has
-    // none, the page sets the reader's text.
+    // The Gemara in the Vilna print's own wording, a folder per tractate ([vilnaWordingPack]), built into the app; where
+    // a tractate has none, the page sets the reader's text.
     private val wording: CommentaryLibrary? = null,
 ) {
     private val margins = object : LinkedHashMap<String, Map<String, List<Pair<Char, String>>>>(4, 0.75f, true) {
@@ -193,7 +195,7 @@ public class DafPageSource(
     }
 
     /**
-     * The amud's segments in the Vilna wording, by address, when the download for [bookName] is on the phone and has
+     * The amud's segments in the Vilna wording, by address, when [bookName]'s wording is there and has
      * exactly the amud's segments, as it has wherever both follow Sefaria's numbering: else null.
      */
     private fun vilnaWording(bookName: String, assetName: String, index: TextIndex, lines: IntRange): Map<String, String>? {

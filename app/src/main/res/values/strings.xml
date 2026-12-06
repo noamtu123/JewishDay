@@ -804,10 +804,6 @@
     <string name="dafpage_missing">Kinnim and Middot have no Gemara, so there is no page view for them. Portal HaDaf HaYomi has their pages.</string>
     <!-- Page view: shown instead of the page when it could not be set (a fault in its data), above a button that opens the amud on Portal HaDaf HaYomi. -->
     <string name="dafpage_failed">This page could not be set here. Portal HaDaf HaYomi has it as printed.</string>
-    <!-- Page view: shown above the page while its downloads are not on the phone: the Gemara in the Vilna print's own wording, and commentaries printed in a Vilna page's margins (Rabbeinu Chananel and Gilyon HaShas are two of them). -->
-    <string name="dafpage_packs_missing">With a download, the page has the print\'s own wording and the margins\' commentaries (Rabbeinu Chananel, Gilyon HaShas …).</string>
-    <!-- Page view: button that downloads what the page lacks. %1$s: its total size, e.g. "1.7 MB". -->
-    <string name="dafpage_download_packs">Download (%1$s)</string>
     <!-- Page view: button to the previous amud (page side) of the Talmud. -->
     <string name="dafpage_previous_amud">Previous amud</string>
     <!-- Page view: button to the next amud (page side) of the Talmud. -->

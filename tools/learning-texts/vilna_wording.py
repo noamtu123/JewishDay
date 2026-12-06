@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The Gemara in the Vilna print's own wording, for the experimental page view (tzurat hadaf) only.
 
-    python3 -I tools/learning-texts/vilna_wording.py   # writes build/page-texts/*.zip and the page view's manifest
+    python3 -I tools/learning-texts/vilna_wording.py   # writes app/src/main/assets/tzurat-hadaf/vilna-wording/
 
 The reader's Bavli is the William Davidson text, which spells out the abbreviations every printed Gemara keeps (א״ר, ר׳,
 אח״כ, וכו׳) and is punctuated as a translation is: set as a page, it does not read as a Gemara. Hebrew Wikisource's
@@ -12,16 +12,17 @@ What is changed: the markup (as build.py cleans the Bavli), the verse references
 ("(דברים יא, טו)"), which the print gives in its Torah Or margin, not in the text, and the ASCII geresh and gershayim,
 which become the Hebrew marks.
 
-A tractate is a download of its own (`vilna-<tractate>.zip`, in the commentary packs' format: its text as brotli blocks
-with an .idx of one segment per line), listed in `app/src/main/assets/tzurat-hadaf/vilna-wording.tsv` (the commentary
-manifest's columns, all of them: the app refuses a row short of one). The page view fetches the tractate it shows; where it has none, it sets today's text. Publishing:
-upload the zips to the release the manifest's #base names, with the commentary packs.
+Each tractate is built into the app (`vilna-wording/vilna-<tractate>/`, in the commentary packs' format: its text as
+brotli blocks with an .idx of one segment per line), kept apart from the commentaries so the reader never lists it. The
+page view sets every tractate in it from the first open; where an amud's segments do not match the reader's, it sets
+the reader's text.
 """
 
 import collections
 import json
 import os
 import re
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,9 +32,7 @@ import build  # noqa: E402
 import commentary  # noqa: E402
 import sources  # noqa: E402
 
-OUT = os.path.join(build.ROOT, "build", "page-texts")
-MANIFEST = os.path.join(build.ROOT, "app", "src", "main", "assets", "tzurat-hadaf", "vilna-wording.tsv")
-BASE = "https://github.com/noamtu123/JewishDay/releases/download/texts-3/"
+OUT = os.path.join(build.ROOT, "app", "src", "main", "assets", "tzurat-hadaf", "vilna-wording")
 
 LICENCE, LICENCE_URL = "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"
 # The licence as the Hebrew screens word it (the manifest's licenceHe): a CC licence is named the same in both.
@@ -104,25 +103,19 @@ def main():
         for text, count in survey(files).most_common(80):
             print(count, text)
         return
-    os.makedirs(OUT, exist_ok=True)
-    manifest = ["# The page view's Gemara in the Vilna wording (tools/learning-texts/vilna_wording.py writes this file; do not edit).",
-                f"#base\t{BASE}",
-                "# id\tcorpus\tnameEn\tnameHe\tlicence\tlicenceHe\tlicenceUrl\tnonCommercial\ttier\tfile\tbytes\tsha256\tbooks\tcredit\tcreditHe\tkind"]
+    shutil.rmtree(OUT, ignore_errors=True)
     total = 0
     for (_, name), data in sorted(files.items()):
         packed, segments = tractate_files(name, data)
-        archive = commentary.deterministic_zip(packed)
-        file = pack_id(name) + ".zip"
-        with open(os.path.join(OUT, file), "wb") as out:
-            out.write(archive)
-        total += len(archive)
-        manifest.append("\t".join([pack_id(name), "bavli", f"Vilna wording: {name}", "נוסח וילנא", LICENCE, LICENCE_HE, LICENCE_URL, "false",
-                                   "extended", file, str(len(archive)), sources.sha256(archive), "1", CREDIT, CREDIT_HE, "commentary"]))
-        print(f"{name}: {segments} segments, {len(archive)} bytes")
-    with open(MANIFEST, "w", encoding="utf-8", newline="\n") as out:
-        out.write("\n".join(manifest) + "\n")
-    print(f"{len(manifest) - 3} tractates, {total} bytes in all")
-
+        folder = os.path.join(OUT, pack_id(name))
+        os.makedirs(folder)
+        for file, content in sorted(packed.items()):
+            with open(os.path.join(folder, file), "wb") as out:
+                out.write(content)
+        size = sum(map(len, packed.values()))
+        total += size
+        print(f"{name}: {segments} segments, {size} bytes")
+    print(f"{len(files)} tractates, {total} bytes in all")
 
 if __name__ == "__main__":
     main()
