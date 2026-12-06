@@ -82,7 +82,7 @@ internal fun TanakhYomiReading.hebrew(): String {
 
 private fun tanakhBook(english: String): String = TanakhBookNames[english] ?: english
 
-private val TanakhBookNames = mapOf(
+internal val TanakhBookNames = mapOf(
     "Joshua" to "יהושע",
     "Judges" to "שופטים",
     "I Samuel" to "שמואל א",

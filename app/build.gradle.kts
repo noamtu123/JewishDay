@@ -27,8 +27,8 @@ android {
         applicationId = "com.noamtu.jewishday"
         minSdk = 26
         targetSdk = 37
-        versionCode = 21
-        versionName = "1.4.0"
+        versionCode = 22
+        versionName = "1.5.0"
 
         val locales = translationLocales(file("src/main/res"))
         buildConfigField("String[]", "APP_LOCALES", locales.joinToString(prefix = "{", postfix = "}") { "\"$it\"" })
@@ -41,6 +41,8 @@ android {
         // Ship only those languages: the libraries' own translations into dozens of others would
         // never be shown, since the app itself speaks only these.
         localeFilters += resourceLocaleFilters(translationLocales(file("src/main/res")))
+        // The books' brotli blocks are compressed already: stored as they are, so the reader reads a block in place.
+        noCompress += "tb"
     }
 
     // Release is the only variant shipped, so it is the one tested. Since AGP 9, unit tests exist
@@ -63,11 +65,22 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
+            // No commit ID in the APK. `just release` builds from the tagged commit anyway, but this
+            // way F-Droid's rebuild of the tag matches the published APK byte for byte however its
+            // checkout looks (a reproducible build).
+            vcsInfo.include = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
+    }
+
+    // AGP otherwise adds a dependency list to the APK signing block, encrypted to Google's key,
+    // which F-Droid asks apps to leave out: nobody else can read it, and it changes the APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     lint {

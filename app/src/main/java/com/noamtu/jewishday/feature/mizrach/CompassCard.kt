@@ -10,11 +10,13 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -82,6 +85,20 @@ internal fun CompassCard(
     val locationTrusted = locationTrust == CompassLocationTrust.Trusted
     val hint by remember(compassSensorState, locationTrust) {
         derivedStateOf { compassSensorState.value.accuracyHint(locationTrust) }
+    }
+    val availability by remember(compassSensorState) {
+        derivedStateOf { compassSensorState.value.availability }
+    }
+    if (availability != CompassAvailability.Available) {
+        CompassUnavailableCard(
+            mizrach = mizrach,
+            availability = availability,
+            locationTrust = locationTrust,
+            onRequestPreciseLocation = onRequestPreciseLocation,
+            onRetryLocation = onRetryLocation,
+            modifier = modifier,
+        )
+        return
     }
     val alignment = rememberAlignmentState(
         bearingDegrees = mizrach.bearingDegreesExact,
@@ -152,31 +169,128 @@ internal fun CompassCard(
                 textAlign = TextAlign.Center,
             )
         }
-        val locationAction = when (locationTrust) {
-            CompassLocationTrust.NeedsPrecisePermission -> onRequestPreciseLocation
-            CompassLocationTrust.NeedsBetterFix -> onRetryLocation
-            CompassLocationTrust.Trusted,
-            CompassLocationTrust.DeveloperOverride,
-            -> null
-        }
-        locationAction?.let { action ->
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = action, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                val label = if (locationTrust == CompassLocationTrust.NeedsPrecisePermission) {
-                    stringResource(R.string.mizrach_allow_precise_location)
-                } else {
-                    stringResource(R.string.mizrach_retry_location)
+        CompassCardFooter(
+            mizrach = mizrach,
+            locationTrust = locationTrust,
+            onRequestPreciseLocation = onRequestPreciseLocation,
+            onRetryLocation = onRetryLocation,
+        )
+    }
+}
+
+/**
+ * The card for a phone whose compass can't give a direction: no sensor, or one that sends nothing
+ * or a single frozen reading. No dial — a needle that never moves reads as a broken screen — just
+ * the angle from north, so another compass can be used, and one calm sentence saying why.
+ */
+@Composable
+private fun CompassUnavailableCard(
+    mizrach: MizrachInfo,
+    availability: CompassAvailability,
+    locationTrust: CompassLocationTrust,
+    onRequestPreciseLocation: () -> Unit,
+    onRetryLocation: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val textColor = MaterialTheme.colorScheme.onSecondaryContainer
+    // Only the location warnings still apply: they decide how far the angle itself can be trusted.
+    val locationHint = when (locationTrust) {
+        CompassLocationTrust.NeedsPrecisePermission -> R.string.mizrach_precise_location_required
+        CompassLocationTrust.NeedsBetterFix -> R.string.mizrach_location_accuracy_low
+        CompassLocationTrust.Trusted,
+        CompassLocationTrust.DeveloperOverride,
+        -> null
+    }
+    InfoCard(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        elevation = 0.dp,
+    ) {
+        SelectionContainer {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.mizrach_degrees, mizrach.bearingDegrees),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                )
+                Text(
+                    text = stringResource(R.string.mizrach_bearing_from_north),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textColor,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = stringResource(
+                        if (availability == CompassAvailability.NoSensor) {
+                            R.string.mizrach_no_compass_sensor
+                        } else {
+                            R.string.mizrach_compass_not_responding
+                        },
+                    ),
+                    // Announced once when the "waiting for the compass" state turns into this.
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textColor,
+                    textAlign = TextAlign.Center,
+                )
+                locationHint?.let { hintRes ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(hintRes),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = textColor,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                Text(label)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            ValuePill(text = stringResource(R.string.mizrach_distance_km, mizrach.distanceKm))
+        CompassCardFooter(
+            mizrach = mizrach,
+            locationTrust = locationTrust,
+            onRequestPreciseLocation = onRequestPreciseLocation,
+            onRetryLocation = onRetryLocation,
+        )
+    }
+}
+
+/** The location button (when the fix needs improving) and the distance, under either card. */
+@Composable
+private fun ColumnScope.CompassCardFooter(
+    mizrach: MizrachInfo,
+    locationTrust: CompassLocationTrust,
+    onRequestPreciseLocation: () -> Unit,
+    onRetryLocation: () -> Unit,
+) {
+    val locationAction = when (locationTrust) {
+        CompassLocationTrust.NeedsPrecisePermission -> onRequestPreciseLocation
+        CompassLocationTrust.NeedsBetterFix -> onRetryLocation
+        CompassLocationTrust.Trusted,
+        CompassLocationTrust.DeveloperOverride,
+        -> null
+    }
+    locationAction?.let { action ->
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = action, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            val label = if (locationTrust == CompassLocationTrust.NeedsPrecisePermission) {
+                stringResource(R.string.mizrach_allow_precise_location)
+            } else {
+                stringResource(R.string.mizrach_retry_location)
+            }
+            Text(label)
         }
+    }
+    Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        ValuePill(text = stringResource(R.string.mizrach_distance_km, mizrach.distanceKm))
     }
 }
 
@@ -225,9 +339,9 @@ private fun CompassFace(
             val sensorState = sensorStateProvider()
             val heading = sensorState.headingDegrees
             // Do not draw an assumed-north needle while waiting for the first sensor reading: it
-            // would point incorrectly and then jump. A device with no compass sensor keeps the
-            // explicitly documented static-bearing fallback.
-            val showNeedle = heading != null || !sensorState.sensorsAvailable
+            // would point incorrectly and then jump. (A phone whose compass can't answer at all
+            // never reaches this dial; it gets [CompassUnavailableCard].)
+            val showNeedle = heading != null
             val live = heading != null && !sensorState.hasLowAccuracy && locationTrusted
             val relativeDirectionDegrees = heading?.let { targetDirectionOnScreen(bearingDegreesExact, it) }
                 ?: bearingDegreesExact
@@ -418,8 +532,6 @@ private fun emphasizeLeadClause(message: String, highlightColor: Color): Annotat
 
 @StringRes
 private fun CompassSensorState.accuracyHint(locationTrust: CompassLocationTrust): Int? = when {
-    !sensorsAvailable ->
-        R.string.mizrach_no_compass_sensor
     // Checked before needsCalibration: an unreliable status also trips needsCalibration
     // (UNRELIABLE ≤ LOW), but it warrants the stronger "can't be trusted" wording.
     unreliableStatus ->

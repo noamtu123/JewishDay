@@ -13,6 +13,8 @@ import com.noamtu.jewishday.core.model.CompassDiagnostics
 import com.noamtu.jewishday.core.model.CompassMinimumHorizontalStrength
 import com.noamtu.jewishday.core.model.CompassQuality
 import com.noamtu.jewishday.core.model.CompassRecoverHorizontalStrength
+import com.noamtu.jewishday.core.model.CompassSignal
+import com.noamtu.jewishday.core.model.CompassSignalWatch
 import com.noamtu.jewishday.core.model.HeadingFilter
 import com.noamtu.jewishday.core.model.angularDistanceDegrees
 import com.noamtu.jewishday.core.model.compassQuality
@@ -43,6 +45,19 @@ internal class CompassSensorController(
 
     private val filter = HeadingFilter()
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Outlives source switches on purpose: failover and retries restart the sources, but the
+    // question "has this phone's compass said anything lately?" spans all of them.
+    private val signalWatch = CompassSignalWatch()
+    private var signal = CompassSignal.Healthy
+    private val signalCheck = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            refreshSignal()
+            mainHandler.postDelayed(this, SignalCheckIntervalMillis)
+        }
+    }
+
     private val staleTimeout = Runnable { invalidateHeading(clearQuality = true) }
     private val sourceFailoverTimeout = Runnable { failoverToNextSource() }
     private val sourceRetryTimeout = Runnable { retrySources() }
@@ -107,6 +122,9 @@ internal class CompassSensorController(
         val hasViableHardware = fusedCandidates.isNotEmpty() ||
             (accelerometerSensor != null && magnetometerSensor != null)
         if (!hasViableHardware) return false
+        signalWatch.start(SystemClock.elapsedRealtime())
+        signal = CompassSignal.Healthy
+        mainHandler.postDelayed(signalCheck, SignalCheckIntervalMillis)
         if (!startNextSource()) {
             mainHandler.postDelayed(sourceRetryTimeout, SourceRetryTimeoutMillis)
         }
@@ -119,6 +137,7 @@ internal class CompassSensorController(
         mainHandler.removeCallbacks(sourceFailoverTimeout)
         mainHandler.removeCallbacks(sourceRetryTimeout)
         mainHandler.removeCallbacks(initialQualityTimeout)
+        mainHandler.removeCallbacks(signalCheck)
         sensorManager.unregisterListener(this)
     }
 
@@ -199,8 +218,22 @@ internal class CompassSensorController(
         lastMagneticHeadingDegrees = null
         lastDiagnosticsNanos = 0L
         filter.reset()
-        published = CompassSensorState()
+        // Keep the availability verdict across the switch, so retrying a silent compass every few
+        // seconds doesn't flash the normal dial back for a moment each time.
+        published = CompassSensorState(availability = availability())
         onState(published)
+    }
+
+    private fun availability(): CompassAvailability =
+        if (signal == CompassSignal.Healthy) CompassAvailability.Available else CompassAvailability.NotResponding
+
+    /** Re-reads the watch's verdict and republishes only when it changed. */
+    private fun refreshSignal() {
+        val now = signalWatch.signal(SystemClock.elapsedRealtime())
+        if (now == signal) return
+        signal = now
+        if (now != CompassSignal.Healthy) filter.reset()
+        publish(forceHeadingNull = now != CompassSignal.Healthy)
     }
 
     private fun armSourceTimeouts() {
@@ -209,6 +242,8 @@ internal class CompassSensorController(
     }
 
     private fun noteHeadingSourceEvent(supportTimestampNanos: Long) {
+        signalWatch.onHeadingEvent(SystemClock.elapsedRealtime())
+        if (signal != CompassSignal.Healthy) refreshSignal()
         val ageMillis = (
             (SystemClock.elapsedRealtimeNanos() - supportTimestampNanos)
                 .coerceAtLeast(0L) / NanosPerMillisecond
@@ -289,6 +324,14 @@ internal class CompassSensorController(
                 magnetometerSampleCount++
                 magnetometerStatus = event.accuracy
                 magnetometerStatusNanos = event.timestamp
+                signalWatch.onMagnetometerSample(
+                    SystemClock.elapsedRealtime(),
+                    event.values[0],
+                    event.values[1],
+                    event.values[2],
+                    event.accuracy,
+                )
+                if (signal == CompassSignal.Stuck) refreshSignal()
                 noteInitialMagnetometerStatus()
                 if (!usingRotationVector) {
                     lowPassInto(event.values, geomagnetic, seeded = hasGeomagnetic)
@@ -369,7 +412,7 @@ internal class CompassSensorController(
         val previousHeading = published.headingDegrees
         // Skip sub-visible needle movement so a resting compass doesn't redraw at sensor rate.
         val heading = when {
-            forceHeadingNull -> null
+            forceHeadingNull || signal != CompassSignal.Healthy -> null
             filtered == null -> previousHeading
             previousHeading == null -> filtered
             angularDistanceDegrees(filtered, previousHeading) < PublishThresholdDegrees -> previousHeading
@@ -377,7 +420,7 @@ internal class CompassSensorController(
         }
         val state = CompassSensorState(
             headingDegrees = heading,
-            sensorsAvailable = true,
+            availability = availability(),
             needsCalibration = quality.needsCalibration,
             lowConfidence = quality.lowConfidence,
             unreliableStatus = quality.unreliableStatus,
@@ -424,6 +467,7 @@ internal class CompassSensorController(
             lowConfidence = quality.lowConfidence,
             unreliable = quality.unreliableStatus,
             qualityPending = waitingForInitialMagnetometerStatus,
+            signal = signal,
         )
     }
 
@@ -529,6 +573,9 @@ internal class CompassSensorController(
         const val InitialQualityWaitMillis = 1_000L
         const val DegenerateHoldNanos = 1_000_000_000L
         const val NanosPerMillisecond = 1_000_000L
+
+        /** How often the silent/stuck verdict is re-read while no event would trigger it. */
+        const val SignalCheckIntervalMillis = 500L
 
         /** ~15 monitor periods at 5 Hz; a status older than this is treated as unknown. */
         const val MagnetometerStatusFreshnessNanos = 3_000_000_000L

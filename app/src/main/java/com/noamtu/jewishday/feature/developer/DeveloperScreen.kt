@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.BuildConfig
+import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.data.developerLocationPreset
+import com.noamtu.jewishday.i18n.ProvideLanguage
 import com.noamtu.jewishday.ui.components.InfoCard
 import com.noamtu.jewishday.ui.components.ScreenPaddingValues
 import com.noamtu.jewishday.ui.components.ScreenSurface
@@ -41,13 +43,31 @@ import com.noamtu.jewishday.ui.components.readableWidth
 import java.time.LocalDate
 import java.time.LocalTime
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The developer tools. They are in English only, so they are laid out as English is, left to right, in the Hebrew app
+ * too (dialogs and menus included).
+ */
 @Composable
 fun DeveloperScreen(
     modifier: Modifier = Modifier,
     onExit: () -> Unit = {},
     onShowZmanim: () -> Unit = {},
+    onOpenPageView: (ShasPage) -> Unit = {},
+    onOpenPortal: (ShasPage) -> Unit = {},
     viewModel: DeveloperViewModel = hiltViewModel(),
+) {
+    ProvideLanguage("en") { DeveloperContent(modifier, onExit, onShowZmanim, onOpenPageView, onOpenPortal, viewModel) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeveloperContent(
+    modifier: Modifier,
+    onExit: () -> Unit,
+    onShowZmanim: () -> Unit,
+    onOpenPageView: (ShasPage) -> Unit,
+    onOpenPortal: (ShasPage) -> Unit,
+    viewModel: DeveloperViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val overrides = state.overrides
@@ -55,6 +75,7 @@ fun DeveloperScreen(
     val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
     val skyTime by viewModel.skyPreviewTime.collectAsStateWithLifecycle()
     val skyPlaying by viewModel.skyPreviewPlaying.collectAsStateWithLifecycle()
+    val commentaryBaseUrl by viewModel.commentaryBaseUrl.collectAsStateWithLifecycle()
     val skyZone = state.skyZone
     var showSpoofedVersionDialog by rememberSaveable { mutableStateOf(false) }
     var showDisableDialog by rememberSaveable { mutableStateOf(false) }
@@ -88,7 +109,8 @@ fun DeveloperScreen(
                     ReadoutRow("Now", state.effectiveDateTime)
                     ReadoutRow("Hebrew date", state.jewishDate + if (state.dayInfo != "Regular day") " · ${state.dayInfo}" else "")
                     ReadoutRow("Location", state.effectiveLocation + if (state.inIsrael) " · Israel" else " · Diaspora")
-                    val active = activeOverrides(overrides)
+                    val active = activeOverrides(overrides) +
+                        listOfNotNull("Sky preview".takeIf { skyTime != null || skyPlaying }, "Pack address".takeIf { commentaryBaseUrl.isNotBlank() })
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -188,8 +210,8 @@ fun DeveloperScreen(
 
             item {
                 InfoCard(modifier = Modifier.fillMaxWidth()) {
-                    SectionTitle("Sky theme")
-                    // Moves the Sky theme's backdrop alone; the zmanim stay on the real clock.
+                    SectionTitle("Glassy sky")
+                    // Moves the Glassy sky theme's backdrop alone; the zmanim stay on the clock.
                     val time = skyTime
                     val minute = time?.let { it.hour * 60 + it.minute } ?: state.effectiveTime.let { it.hour * 60 + it.minute }
                     Row(
@@ -289,6 +311,14 @@ fun DeveloperScreen(
             }
 
             item {
+                CommentaryDeveloperCard()
+            }
+
+            item {
+                DafPageDeveloperCard(onOpenPageView, onOpenPortal)
+            }
+
+            item {
                 InfoCard(modifier = Modifier.fillMaxWidth()) {
                     SectionTitle("Diagnostics")
                     SwitchRow(
@@ -307,7 +337,7 @@ fun DeveloperScreen(
             title = { Text("Turn off developer mode?") },
             text = {
                 Text(
-                    "The clock, location and version overrides are all cleared, and the tools " +
+                    "Every override is cleared (clock, location, version, language, pack address), and the tools " +
                         "disappear until the version is tapped 7× again.",
                 )
             },

@@ -1,0 +1,5 @@
+- Learn the day's portion right in the app: tap a daily learning row to read its text, even offline
+- Commentaries beside the text: Rashi, Tosafot and Steinsaltz on the Gemara, the Rambam's classic commentaries, Bartenura on the Mishnah, Rashi and the Metzudot on Tanakh, and Penei Moshe on the Yerushalmi
+- More commentaries in a simple pack or a full pack, or one at a time
+- Tzurat hadaf: see the Daf Yomi as in a real Gemara, or open it on Portal HaDaf HaYomi
+…

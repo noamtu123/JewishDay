@@ -18,6 +18,7 @@ import com.noamtu.jewishday.data.CurrentLocationRepository
 import com.noamtu.jewishday.data.DeveloperOverrides
 import com.noamtu.jewishday.data.DeveloperOverridesRepository
 import com.noamtu.jewishday.data.SkyPreview
+import com.noamtu.jewishday.feature.commentary.CommentarySettings
 import com.noamtu.jewishday.notification.DateStatusIconScheduler
 import com.noamtu.jewishday.ui.theme.SkyPhase
 import com.noamtu.jewishday.ui.theme.skyPhases
@@ -34,11 +35,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -92,16 +95,26 @@ class DeveloperViewModel @Inject constructor(
     private val clock: Clock,
     private val appUpdateRepository: AppUpdateRepository,
     private val pendingUpdates: PendingUpdateStore,
+    private val commentarySettings: CommentarySettings,
 ) : ViewModel() {
 
-    // Israel/diaspora now follows the effective location, so re-render whenever it changes.
+    // Israel/diaspora now follows the effective location, so re-render whenever it changes; and the readout ticks, so
+    // a running clock (real or overridden) is shown as it moves rather than as it was when the screen opened.
     val uiState: StateFlow<DeveloperUiState> = combine(
         developerOverridesRepository.state,
         currentLocationRepository.currentLocation,
         appSettingsRepository.settings,
-    ) { overrides, _, settings ->
+        ticker(),
+    ) { overrides, _, settings, _ ->
         buildUiState(overrides, settings.zmanimSettings)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeveloperUiState())
+
+    /** The developer's own address for the commentary packs, which a reset clears with the rest. */
+    val commentaryBaseUrl: StateFlow<String> = commentarySettings.baseUrl
+
+    // Every location-bound date and time below is read in the location's zone, as the zmanim and the readout are:
+    // the device's own zone would put a pinned Los Angeles a day off.
+    private fun zone() = currentLocationRepository.currentLocationOrDefault().zoneId
 
     private val _updateCheckResult = MutableStateFlow<String?>(null)
 
@@ -126,7 +139,7 @@ class DeveloperViewModel @Inject constructor(
 
     /** Sets the overridden date, keeping the time-of-day currently being simulated. */
     fun setOverrideDate(date: LocalDate) = launchOverride {
-        val zone = clock.zone
+        val zone = zone()
         val timeOfDay = clock.instant().atZone(zone).toLocalTime()
         val virtual = date.atTime(timeOfDay).atZone(zone).toInstant().toEpochMilli()
         developerOverridesRepository.setVirtualTime(virtual)
@@ -134,7 +147,7 @@ class DeveloperViewModel @Inject constructor(
 
     /** Sets the overridden time-of-day, keeping the date currently being simulated. */
     fun setOverrideTime(time: LocalTime) = launchOverride {
-        val zone = clock.zone
+        val zone = zone()
         val date = clock.instant().atZone(zone).toLocalDate()
         val virtual = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
         developerOverridesRepository.setVirtualTime(virtual)
@@ -142,12 +155,14 @@ class DeveloperViewModel @Inject constructor(
 
     fun jumpTo(target: DeveloperJumpTarget) = launchOverride {
         val inIsrael = currentLocationRepository.currentLocationOrDefault().isInIsrael
-        val today = LocalDate.now(clock.zone)
-        val date = (0..420L)
+        val zone = zone()
+        val today = clock.instant().atZone(zone).toLocalDate()
+        // The next one to begin after today, so a second tap moves on to the one after, and a two-day Rosh Chodesh
+        // or Yom Tov is landed on at its first day.
+        val date = (1..420L)
             .map { today.plusDays(it) }
-            .firstOrNull { matches(target, it, inIsrael) }
-            ?: today
-        val zone = clock.zone
+            .firstOrNull { matches(target, it, inIsrael) && !matches(target, it.minusDays(1), inIsrael) }
+            ?: return@launchOverride
         // Anchor fasts/holidays at 09:00 local so a fast's morning is visible; nudge with +/- hour.
         val virtual = date.atTime(LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli()
         developerOverridesRepository.setVirtualTime(virtual)
@@ -250,6 +265,7 @@ class DeveloperViewModel @Inject constructor(
     fun resetOverrides() = launchOverride {
         developerOverridesRepository.clearOverrides()
         skyPreview.clear()
+        commentarySettings.baseUrlOverride = ""
         // A check still running asked about the fake version; its answer must not land after this.
         updateCheck?.cancel()
         _updateCheckResult.value = null
@@ -260,6 +276,8 @@ class DeveloperViewModel @Inject constructor(
     fun disableDeveloperMode() = launchOverride {
         developerOverridesRepository.disableDeveloperMode()
         skyPreview.clear()
+        // Nothing would be left on screen to admit to it.
+        commentarySettings.baseUrlOverride = ""
         updateCheck?.cancel()
         _updateCheckResult.value = null
         pendingUpdates.clear()
@@ -325,7 +343,7 @@ class DeveloperViewModel @Inject constructor(
             DeveloperJumpTarget.TaanitEsther -> jc.yomTovIndex == JewishCalendar.FAST_OF_ESTHER
             DeveloperJumpTarget.Purim -> jc.yomTovIndex == JewishCalendar.PURIM
             DeveloperJumpTarget.ErevPesach -> jc.yomTovIndex == JewishCalendar.EREV_PESACH
-            DeveloperJumpTarget.Pesach -> jc.yomTovIndex == JewishCalendar.PESACH
+            DeveloperJumpTarget.Pesach -> jc.jewishMonth == JewishCalendar.NISSAN && jc.jewishDayOfMonth == 15
             DeveloperJumpTarget.LagBaomer -> jc.dayOfOmer == 33
             DeveloperJumpTarget.Shavuot -> jc.yomTovIndex == JewishCalendar.SHAVUOS
             DeveloperJumpTarget.SeventeenTammuz -> jc.yomTovIndex == JewishCalendar.SEVENTEEN_OF_TAMMUZ
@@ -336,7 +354,15 @@ class DeveloperViewModel @Inject constructor(
         }
     }
 
+    private fun ticker() = flow {
+        while (true) {
+            emit(Unit)
+            delay(TickMillis)
+        }
+    }
+
     private companion object {
         const val CheckingLabel = "Checking…"
+        const val TickMillis = 15_000L
     }
 }

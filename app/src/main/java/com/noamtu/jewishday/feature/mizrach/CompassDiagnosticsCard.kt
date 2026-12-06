@@ -54,6 +54,7 @@ internal fun CompassDiagnosticsCard(
             return@InfoCard
         }
         DiagnosticsRow("Active source", current.activeSource)
+        DiagnosticsRow("Signal", current.signal.name)
         DiagnosticsRow("Quality verdict", current.qualityVerdict())
         DiagnosticsRow("Heading (true)", current.trueHeadingDegrees.formatDegrees())
         DiagnosticsRow("Heading (magnetic)", current.magneticHeadingDegrees.formatDegrees())
