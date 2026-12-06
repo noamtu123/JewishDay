@@ -45,6 +45,7 @@ import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.model.DailyLearningType
 import com.noamtu.jewishday.core.model.ZmanimTimeOption
 import com.noamtu.jewishday.data.AppThemeOption
+import com.noamtu.jewishday.feature.commentary.learningTextsSummary
 import com.noamtu.jewishday.i18n.AppLocales
 import com.noamtu.jewishday.i18n.label
 import com.noamtu.jewishday.ui.components.InfoCard
@@ -56,6 +57,7 @@ import com.noamtu.jewishday.widget.WidgetKind
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
+    onOpenLearningTexts: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -249,6 +251,15 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+            item {
+                InfoCard(modifier = Modifier.fillMaxWidth()) {
+                    SettingsActionRow(
+                        label = stringResource(R.string.settings_learning_texts),
+                        description = learningTextsSummary(),
+                        onClick = onOpenLearningTexts,
+                    )
                 }
             }
         }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,14 +38,26 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.feature.about.AboutScreen
+import com.noamtu.jewishday.feature.about.TextSourcesScreen
+import com.noamtu.jewishday.feature.commentary.LearningTextsScreen
+import com.noamtu.jewishday.feature.dafpage.DafPageRoute
+import com.noamtu.jewishday.feature.dafpage.DafPageScreen
+import com.noamtu.jewishday.feature.dafpage.PortalRoute
+import com.noamtu.jewishday.feature.dafpage.PortalScreen
+import com.noamtu.jewishday.feature.dafpage.openDafInReader
+import com.noamtu.jewishday.feature.dafpage.routedPage
 import com.noamtu.jewishday.feature.developer.DeveloperScreen
 import com.noamtu.jewishday.feature.mizrach.MizrachScreen
+import com.noamtu.jewishday.feature.reader.ReaderRoute
+import com.noamtu.jewishday.feature.reader.ReaderScreen
 import com.noamtu.jewishday.feature.settings.SettingsScreen
 import com.noamtu.jewishday.feature.zmanim.ZmanimScreen
 import com.noamtu.jewishday.i18n.ProvideTextResolver
@@ -91,6 +104,8 @@ private fun JewishDayNavHost(
     val context = LocalContext.current
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    // The reader is full screen: no app bar, no navigation.
+    val reading = currentDestination?.route in setOf(ReaderRoute.Pattern, DafPageRoute.Pattern, PortalRoute.Pattern)
     val currentAppDestination = remember(currentDestination) {
         AppDestination.entries.firstOrNull { destination ->
             currentDestination?.hierarchy?.any { it.route == destination.route } == true
@@ -111,7 +126,7 @@ private fun JewishDayNavHost(
         val useNavigationRail = maxWidth >= 840.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (useNavigationRail) {
+            if (useNavigationRail && !reading) {
                 AppNavigationRail(
                     currentDestination = currentDestination,
                     onDestinationClick = navController::navigateTopLevelTo,
@@ -121,7 +136,7 @@ private fun JewishDayNavHost(
             Scaffold(
                 containerColor = chromeColor,
                 topBar = {
-                    CenterAlignedTopAppBar(
+                    if (!reading) CenterAlignedTopAppBar(
                         // The screen's name: a heading, so TalkBack's heading navigation starts here.
                         title = {
                             Text(
@@ -154,7 +169,7 @@ private fun JewishDayNavHost(
                     )
                 },
                 bottomBar = {
-                    if (!useNavigationRail) {
+                    if (!useNavigationRail && !reading) {
                         AppNavigationBar(
                             currentDestination = currentDestination,
                             onDestinationClick = navController::navigateTopLevelTo,
@@ -172,28 +187,68 @@ private fun JewishDayNavHost(
                 ) {
                     // Only while the dialog is closed — otherwise it is saying the same thing twice.
                     UpdateBanner(
-                        visible = pendingUpdate != null && updateState is UpdateState.Idle,
+                        visible = pendingUpdate != null && updateState is UpdateState.Idle && !reading,
                         onClick = updateViewModel::showPendingRelease,
                     )
                     NavHost(
                         navController = navController,
                         startDestination = AppDestination.Zmanim.route,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) {
                         composable(AppDestination.Zmanim.route) {
-                            ZmanimScreen(showDayRequest = showDayRequest)
+                            ZmanimScreen(
+                                showDayRequest = showDayRequest,
+                                onOpenReader = { link -> navController.navigateSecondaryTo(ReaderRoute.of(link.track, link.date)) },
+                            )
+                        }
+                        composable(
+                            ReaderRoute.Pattern,
+                            // The line to open the day at, when one is asked for (see ReaderRoute).
+                            arguments = listOf(
+                                navArgument(ReaderRoute.LineArg) {
+                                    type = NavType.StringType
+                                    nullable = true
+                                },
+                            ),
+                        ) {
+                            ReaderScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) },
+                                onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
+                                onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
+                            )
+                        }
+                        composable(DafPageRoute.Pattern) {
+                            DafPageScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
+                                onOpenReader = { page, line -> navController.openDafInReader(page, line) },
+                            )
+                        }
+                        composable(PortalRoute.Pattern) { entry ->
+                            PortalScreen(
+                                page = routedPage(entry.arguments?.getString(DafPageRoute.TractateArg), entry.arguments?.getString(DafPageRoute.AmudArg)),
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable(AppDestination.Mizrach.route) { MizrachScreen() }
-                        composable(AppDestination.Settings.route) { SettingsScreen() }
+                        composable(AppDestination.Settings.route) {
+                            SettingsScreen(onOpenLearningTexts = { navController.navigateSecondaryTo(LearningTextsRoute) })
+                        }
+                        composable(LearningTextsRoute) { LearningTextsScreen() }
                         composable(AppDestination.About.route) {
                             AboutScreen(
                                 onOpenDeveloperTools = { navController.navigateSecondaryTo(AppDestination.Developer.route) },
+                                onOpenTextSources = { navController.navigateSecondaryTo(TextSourcesRoute) },
                             )
                         }
+                        composable(TextSourcesRoute) { TextSourcesScreen() }
                         composable(AppDestination.Developer.route) {
                             DeveloperScreen(
                                 onExit = { navController.popBackStack() },
                                 onShowZmanim = { navController.navigateTopLevelTo(AppDestination.Zmanim.route) },
+                                onOpenPageView = { page -> navController.navigateSecondaryTo(DafPageRoute.of(page)) },
+                                onOpenPortal = { page -> navController.navigateSecondaryTo(PortalRoute.of(page)) },
                             )
                         }
                     }
@@ -211,3 +266,7 @@ private fun android.content.Context.openFeedbackEmail() {
     }
     runCatching { startActivity(intent) }
 }
+
+// Screens opened from Settings and About, below them rather than in the bar.
+private const val LearningTextsRoute = "learning-texts"
+private const val TextSourcesRoute = "text-sources"

@@ -16,8 +16,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Omer and Chanukah follow the evening: once tzeit has passed, today's screen shows tonight's
- * count and candle. A stepped-to day is read whole. And Erev Pesach on Shabbat burns its chametz on
+ * The Omer follows the evening: once tzeit has passed, today's screen shows tonight's
+ * count. A stepped-to day is read whole. And Erev Pesach on Shabbat burns its chametz on
  * Friday.
  */
 class EveningEventsTest {
@@ -35,8 +35,6 @@ class EveningEventsTest {
     private fun facts(date: LocalDate, now: Instant?, rolled: Boolean? = null) = zmanimDayFacts(location, date, settings, now, rolled)
 
     private fun omer(facts: ZmanimDayFacts) = facts.events.filterIsInstance<DayEvent.Omer>().singleOrNull()
-
-    private fun chanukah(facts: ZmanimDayFacts) = facts.events.filterIsInstance<DayEvent.Chanukah>().singleOrNull()
 
     @Test
     fun theFirstNightOfTheOmerShowsItsCountFromTzeit() {
@@ -60,23 +58,8 @@ class EveningEventsTest {
     }
 
     @Test
-    fun chanukahsFirstCandleShowsFromTzeitOn24Kislev() {
-        val firstDay = firstDayIn(2026) { it.isChanukah }
-        val erev = firstDay.minusDays(1)
-        assertNull(chanukah(facts(erev, beforeTzeit(erev))))
-        assertEquals(DayEvent.Chanukah(1), chanukah(facts(erev, afterTzeit(erev))))
-        assertEquals(DayEvent.Chanukah(3), chanukah(facts(firstDay.plusDays(1), afterTzeit(firstDay.plusDays(1)))))
-        // The eighth day's evening lights nothing.
-        val eighth = firstDay.plusDays(7)
-        assertEquals(DayEvent.Chanukah(8), chanukah(facts(eighth, beforeTzeit(eighth))))
-        assertNull(chanukah(facts(eighth, afterTzeit(eighth))))
-    }
-
-    @Test
     fun aSteppedToDayIsReadWhole() {
         // The repository reads a stepped-to day with no clock and the roll switched off.
-        val erev = firstDayIn(2026) { it.isChanukah }.minusDays(1)
-        assertNull(chanukah(facts(erev, null, rolled = false)))
         val pesach = firstDayIn(2027) { it.jewishMonth == JewishDate.NISSAN && it.jewishDayOfMonth == 15 }
         assertNull(omer(facts(pesach, null, rolled = false)))
         assertEquals(DayEvent.Omer(CalendarText.Omer(pesach.plusDays(1), true)), omer(facts(pesach.plusDays(1), null, rolled = false)))

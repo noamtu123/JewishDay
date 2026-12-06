@@ -36,3 +36,6 @@ release-notes/
 
 # Claude Code — share project settings, keep local overrides out
 .claude/settings.local.json
+
+# Python bytecode (tools/learning-texts)
+__pycache__/

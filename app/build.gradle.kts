@@ -41,6 +41,8 @@ android {
         // Ship only those languages: the libraries' own translations into dozens of others would
         // never be shown, since the app itself speaks only these.
         localeFilters += resourceLocaleFilters(translationLocales(file("src/main/res")))
+        // The books' brotli blocks are compressed already: stored as they are, so the reader reads a block in place.
+        noCompress += "tb"
     }
 
     // Release is the only variant shipped, so it is the one tested. Since AGP 9, unit tests exist

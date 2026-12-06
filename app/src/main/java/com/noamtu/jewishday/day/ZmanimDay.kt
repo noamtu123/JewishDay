@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import com.noamtu.jewishday.R
 import com.noamtu.jewishday.core.model.FastDayInfo
 import com.noamtu.jewishday.core.model.HolyDayInfo
+import com.noamtu.jewishday.core.model.OfflineLearningTrack
 import com.noamtu.jewishday.i18n.UiText
 import java.time.Instant
 import java.time.LocalDate
@@ -59,6 +60,8 @@ data class ZmanItem(
     // What a row without an [id] is, so the screen can key it by what it is: the list keeps each
     // row's place (and its animation) as the rows around it come and go.
     val kind: ZmanItemKind? = null,
+    // The daily-learning tracks the row opens in the reader: its own, or both Rambam tracks once merged.
+    val opens: List<OfflineLearningTrack> = emptyList(),
 )
 
 /** The rows without an [ZmanItem.id] that the screen keys by what they are. */

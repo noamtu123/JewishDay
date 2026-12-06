@@ -1,0 +1,6 @@
+Shemirat HaLashon (the Chafetz Chaim): the Torat Emet edition (Torat Emet 370), as published by
+Sefaria (sefaria.org).
+Torat Emet's terms: Creative Commons Attribution-NonCommercial-ShareAlike 2.5,
+https://creativecommons.org/licenses/by-nc-sa/2.5/ — see https://www.toratemetfreeware.com/online/a_rights.html
+Attribution: Torat Emet (toratemetfreeware.com). Non-commercial use only; adaptations under the same terms.
+Reformatted for JewishDay: markup removed, one paragraph per line, each footnote on a line of its own.

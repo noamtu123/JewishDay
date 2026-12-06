@@ -108,14 +108,6 @@ private fun DayEvent.rows(settings: ZmanimCalculationSettings): List<ZmanItem> =
             kind = ZmanItemKind.Omer,
         ),
     )
-    is DayEvent.Chanukah -> listOf(
-        ZmanItem(
-            title = uiText(R.string.row_chanukah),
-            time = null,
-            description = uiText(R.string.row_chanukah_description),
-            value = verbatim(day.toString()),
-        ),
-    )
     is DayEvent.Chametz -> {
         val method = settings.chametzMethod.caption(settings)
         listOfNotNull(
@@ -178,4 +170,5 @@ private fun OfflineLearning.row(): ZmanItem = ZmanItem(
     description = track.description,
     value = reading.asUiText(),
     id = track.type.storageValue,
+    opens = listOf(track),
 )

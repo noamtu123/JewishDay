@@ -189,8 +189,9 @@ private fun dayZmanim(
  * eye already is. A Yom Tov proper was never here either — the header names it along with its entry
  * and exit.
  *
- * Rosh Chodesh and the chametz times belong to the civil day; the Omer and Chanukah to the evening
- * ([eveningCalendar], the Hebrew day of [eveningDate]), so after tzeit they show tonight's.
+ * Rosh Chodesh and the chametz times belong to the civil day; the Omer to the evening ([eveningCalendar],
+ * the Hebrew day of [eveningDate]), so after tzeit it shows tonight's. Chanukah has no row: the header
+ * chip already names the day ("ב׳ חנוכה").
  */
 private fun dayEvents(
     jewishCalendar: JewishCalendar,
@@ -203,7 +204,6 @@ private fun dayEvents(
 ): List<DayEvent> = buildList {
     if (jewishCalendar.isRoshChodesh) add(DayEvent.RoshChodesh(CalendarText.RoshChodesh(date, inIsrael)))
     if (eveningCalendar.dayOfOmer != -1) add(DayEvent.Omer(CalendarText.Omer(eveningDate, inIsrael)))
-    if (eveningCalendar.isChanukah) add(DayEvent.Chanukah(eveningCalendar.dayOfChanukah))
     chametzEvent(jewishCalendar, calendar, settings, date, inIsrael)?.let(::add)
 }
 

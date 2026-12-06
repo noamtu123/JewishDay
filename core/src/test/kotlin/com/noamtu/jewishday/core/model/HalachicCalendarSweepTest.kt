@@ -317,27 +317,6 @@ class HalachicCalendarSweepTest {
     }
 
     @Test
-    fun chanukahIsEightDaysFromTwentyFiveKislevIntoTevet() {
-        val chanukah = days.mapNotNull { date ->
-            zmanimDayFacts(jerusalem, date, settings).events.filterIsInstance<DayEvent.Chanukah>().singleOrNull()?.let { date to it.day }
-        }
-        // 5787 through 5795: the Chanukahs that lie whole inside the sweep.
-        val byYear = chanukah.groupBy { hebrew(it.first).jewishYear }.filterKeys { it in 5787..5795 }
-        assertEquals(9, byYear.size)
-        for ((year, daysOf) in byYear) {
-            assertEquals("$year", (1..8).toList(), daysOf.map { it.second })
-            val first = hebrew(daysOf.first().first)
-            assertEquals(JewishDate.KISLEV, first.jewishMonth)
-            assertEquals(25, first.jewishDayOfMonth)
-            val last = hebrew(daysOf.last().first)
-            assertEquals(JewishDate.TEVES, last.jewishMonth)
-            // Kislev has 29 or 30 days, so the eighth day is 3 or 2 Tevet.
-            assertEquals(if (first.daysInJewishMonth == 30) 2 else 3, last.jewishDayOfMonth)
-            daysOf.zipWithNext().forEach { (a, b) -> assertEquals(a.first.plusDays(1), b.first) }
-        }
-    }
-
-    @Test
     fun roshChodeshIsTheFirstOfTheMonthAndTheThirtiethBeforeItButNeverRoshHashana() {
         for (date in days) {
             val h = hebrew(date)

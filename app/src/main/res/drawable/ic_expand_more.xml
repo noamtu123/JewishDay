@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Icons (Apache License 2.0), exported path-for-path from androidx.compose.material:material-icons-extended 1.7.8. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/black"
+        android:pathData="M16.59,8.59L12,13.17L7.41,8.59L6,10l6,6l6,-6Z" />
+</vector>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +42,7 @@ private const val TapsToUnlockDeveloperMode = 7
 fun AboutScreen(
     modifier: Modifier = Modifier,
     onOpenDeveloperTools: () -> Unit = {},
+    onOpenTextSources: () -> Unit = {},
     viewModel: AboutViewModel = hiltViewModel(),
 ) {
     val uriHandler = LocalUriHandler.current
@@ -75,11 +78,14 @@ fun AboutScreen(
             }
             item {
                 InfoCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.about_body),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // Reading text, so it can be selected and copied; nothing around it that a tap must reach is.
+                    SelectionContainer {
+                        Text(
+                            text = stringResource(R.string.about_body),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             item {
@@ -96,6 +102,15 @@ fun AboutScreen(
                         onClick = { uriHandler.openUri("mailto:$ContactEmail") },
                     )
                 }
+            }
+            item {
+                // Where the learning texts come from, and their licences: one quiet line, like the version's.
+                Text(
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenTextSources),
+                    text = stringResource(R.string.about_text_sources),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (developerModeUnlocked) {
                 item {

@@ -193,10 +193,6 @@
     <string name="row_omer">Omer</string>
     <!-- Caption under the Omer row. -->
     <string name="row_omer_description">Sefirat HaOmer</string>
-    <!-- Row title during Chanukah; its value is the day's number. -->
-    <string name="row_chanukah">Chanukah</string>
-    <!-- Caption under the Chanukah row. -->
-    <string name="row_chanukah_description">Day of Chanukah</string>
     <!-- Row on Erev Pesach: the latest time to eat chametz. -->
     <string name="row_eat_chametz">Eat Chametz Until</string>
     <!-- Row on Erev Pesach: the latest time to burn chametz. -->
@@ -671,4 +667,207 @@
     <string name="a11y_action_collapse">collapse</string>
     <!-- Name of a number field that takes a count of minutes (candle lighting, tosefet). -->
     <string name="a11y_minutes_field">Minutes</string>
+    <!-- ==== Learning reader ==== -->
+    <!-- What tapping a daily-learning row does. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_open">open the text</string>
+    <!-- The reader's back button: return to the zmanim screen. -->
+    <string name="reader_back">Back</string>
+    <!-- The reader's switch that shows or hides the vowel points (nikud) and cantillation marks (teamim). -->
+    <string name="reader_points">Nikud and teamim</string>
+    <!-- The reader's control for how large the text is. -->
+    <string name="reader_text_size">Text size</string>
+    <!-- The reader's button for the reading of the day before. -->
+    <string name="reader_previous_day">Previous day</string>
+    <!-- The reader's button for the reading of the day after. -->
+    <string name="reader_next_day">Next day</string>
+    <!-- Shown in the reader when the day's text is not in the app. -->
+    <string name="reader_missing">This day\'s text isn\'t in the app.</string>
+    <!-- About: spoken description of Sefaria's "Powered by Sefaria" badge image. -->
+    <string name="about_powered_by_sefaria">Powered by Sefaria</string>
+    <!-- What tapping the reader's title does: opens a list of the places in the day's portion. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_contents">jump to a place in the text</string>
+    <!-- Selection menu item in the reader: share the selected text, with where it is from. -->
+    <string name="reader_share">Share</string>
+    <!-- The Hadran said on finishing a tractate: traditional Aramaic, not translated. %1$s: the tractate's Hebrew name, e.g. "ברכות". -->
+    <string name="reader_hadran" translatable="false">הדרן עלך מסכת %1$s והדרך עלן, דעתן עלך מסכת %1$s ודעתך עלן, לא נתנשי מינך מסכת %1$s ולא תתנשי מינן, לא בעלמא הדין ולא בעלמא דאתי.</string>
+    <!-- Shown at the end of the reading that finishes a book. %1$s: the book, e.g. "Hilchot Shabbat" or "Joshua". -->
+    <string name="reader_finished_book">The end of %1$s.</string>
+    <!-- Shown at the end of the reading that finishes a whole learning cycle. %1$s: the track, e.g. "Rambam Yomi". -->
+    <string name="reader_finished_cycle">This completes the cycle of %1$s.</string>
+    <!-- Reader note on 15 Elul, when the Kitzur Yomi calendar's portion is "Klalim" (כללים). Keep "כללים" in Hebrew. -->
+    <string name="reader_note_kitzur_klalim">Today the Kitzur Yomi calendar has “כללים” (Klalim), on the day between finishing the book and starting the cycle again. It is not one of the Kitzur\'s 221 simanim, and the free edition the app carries does not include it.</string>
+    <!-- Reader note on the days of a leap year's Adar II, when the Kitzur Yomi calendar offers two tracks. -->
+    <string name="reader_note_kitzur_adar_ii">In a leap year\'s Adar II the calendar reads Hilchot Shmita and Terumot, an appendix printed at the back of the Blum edition, which the free edition the app carries does not include. Shown here is the calendar\'s other track for these days: a review of the laws of brachot and tefillah.</string>
+    <!-- ==== Learning texts (downloadable commentary) ==== -->
+    <!-- Settings section heading: the commentaries the reader can download. -->
+    <string name="settings_learning_texts">Commentaries</string>
+    <!-- Learning texts: how much storage the downloaded commentaries take. %1$s: a size, e.g. "12 MB". -->
+    <string name="learning_texts_used">On this phone: %1$s</string>
+    <!-- Learning texts button: stop a download. -->
+    <string name="learning_texts_cancel">Cancel</string>
+    <!-- Learning texts: a pack asked for, waiting for the downloads ahead of it. -->
+    <string name="learning_texts_queued">Waiting…</string>
+    <!-- Learning texts: spoken state of a group's header when its list is shown. -->
+    <string name="learning_texts_expanded">Open</string>
+    <!-- Learning texts: spoken state of a group's header when its list is hidden. -->
+    <string name="learning_texts_collapsed">Closed</string>
+    <!-- Learning texts: under a group's heading, how many commentaries it has. -->
+    <plurals name="learning_texts_count">
+        <item quantity="one">%d commentary</item>
+        <item quantity="other">%d commentaries</item>
+    </plurals>
+    <!-- Learning texts: a download that failed for lack of a connection. -->
+    <string name="learning_texts_failed_network">No connection. Try again.</string>
+    <!-- Learning texts: a download whose file did not match (corrupted on the way). -->
+    <string name="learning_texts_failed_checksum">The file arrived damaged. Try again.</string>
+    <!-- Learning texts: a download that could not be stored (the phone may be full). -->
+    <string name="learning_texts_failed_storage">Couldn\'t save it. Is the phone full?</string>
+    <!-- Heading of the commentary sheet that opens when a line of the reader is tapped. -->
+    <string name="reader_commentary">Commentary</string>
+    <!-- What tapping a line of the reader does. TalkBack says "Double-tap to" before it. -->
+    <string name="reader_commentary_open">show its commentary</string>
+    <!-- Reader: in the commentary sheet, the heading over a commentary's comments on the whole amud, whose line is not known. -->
+    <string name="reader_commentary_on_amud">On this amud</string>
+    <!-- Reader: in the commentary sheet, the heading over a commentary's comments on the whole chapter, whose verse or mishnah is not known. -->
+    <string name="reader_commentary_on_chapter">On this chapter</string>
+    <!-- Where a set of laws begins in the reader, and the heading of the sheet it opens: an introduction to those laws. %1$s: their name as the reader's headings give it, e.g. "Hilchot Shabbat". -->
+    <string name="reader_introduction">Introduction to %1$s</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_bavli">Talmud Bavli</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_yerushalmi">Talmud Yerushalmi</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_mishnah">Mishnah</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_rambam">Mishneh Torah</string>
+    <!-- Learning texts: heading for the commentaries on one body of text. -->
+    <string name="commentary_corpus_tanakh">Tanakh</string>
+    <!-- Settings, the Learning texts row, when no commentary download is on the phone. -->
+    <string name="learning_texts_summary_none">Only those in the app</string>
+    <!-- Learning texts: the commentaries of this text that come with the app; %1$s is their names. -->
+    <string name="learning_texts_built_in">In the app: %1$s</string>
+    <!-- About: the small link to where the learning texts come from and their licences. -->
+    <string name="about_text_sources">Text sources</string>
+    <!-- Text sources: under Sefaria's badge. Sefaria's terms ask that an app say it is not Sefaria's own; keep that. -->
+    <string name="about_texts_intro">From Sefaria and Hebrew Wikisource, reformatted for this app. JewishDay is independent and is not made by Sefaria.</string>
+    <!-- Text sources: heading over the texts the reader shows. -->
+    <string name="about_texts_section_texts">Texts</string>
+    <!-- Text sources: heading over the commentaries that come with the app. -->
+    <string name="about_texts_section_commentaries">Commentaries in the app</string>
+    <!-- Text sources: the Bavli's edition. Keep the edition's name exact. -->
+    <string name="about_texts_bavli">William Davidson Edition, vocalized</string>
+    <!-- Text sources: the Yerushalmi's edition. Keep the editor's name and the publisher exact. -->
+    <string name="about_texts_yerushalmi">Heinrich W. Guggenheimer\'s edition (De Gruyter, 1999–2015)</string>
+    <!-- Text sources: the Mishnah's edition. Keep the names exact. -->
+    <string name="about_texts_mishnah">Kaufmann manuscript, edited by Dan Be\'eri</string>
+    <!-- Text sources: the Tanakh's edition. Keep the name exact. -->
+    <string name="about_texts_tanakh">Miqra al pi ha-Masorah</string>
+    <!-- Text sources: the edition of the Mishneh Torah and of Shemirat HaLashon. Keep the name exact. -->
+    <string name="about_texts_torat_emet">Torat Emet, vocalized</string>
+    <!-- Text sources: the Kitzur's edition; Sefaria marks it public domain. Keep the name exact. -->
+    <string name="about_texts_kitzur">Torat Emet, vocalized</string>
+    <!-- Text sources: a source's name. Keep it exact. -->
+    <string name="about_texts_wikisource">Hebrew Wikisource</string>
+    <!-- Text sources: what comes from Hebrew Wikisource. Keep מתני׳ and גמ׳ as they are. -->
+    <string name="about_texts_wikisource_detail">The Bavli\'s מתני׳ and גמ׳ markers, and parts of the Mishneh Torah</string>
+    <!-- Text sources: where each commentary's comments go on the text comes from this. -->
+    <string name="about_texts_links">Where comments go</string>
+    <!-- Text sources: the source of where comments go. -->
+    <string name="about_texts_links_detail">Sefaria\'s links dataset, adapted</string>
+    <!-- Text sources: the reader's Hebrew font. -->
+    <string name="about_texts_font">Hebrew font</string>
+    <!-- Text sources: the font and its authors. Keep the names exact. -->
+    <string name="about_texts_font_detail">Noto Serif Hebrew, by the Noto Project Authors</string>
+    <!-- Text sources: a link to Torat Emet's terms of use, after the licence. -->
+    <string name="about_texts_terms">Torat Emet\'s terms</string>
+    <!-- A text's licence: free of copyright. -->
+    <string name="about_licence_public_domain">Public domain</string>
+    <!-- Reader: spoken name of the button that changes the space between lines. -->
+    <string name="reader_line_spacing">Line spacing</string>
+    <!-- Reader: spoken state of the line spacing button: lines close together. -->
+    <string name="reader_line_spacing_compact">Compact</string>
+    <!-- Reader: spoken state of the line spacing button: the usual space. -->
+    <string name="reader_line_spacing_normal">Normal</string>
+    <!-- Reader: spoken state of the line spacing button: lines far apart. -->
+    <string name="reader_line_spacing_airy">Airy</string>
+    <!-- Reader and page view: the page view's name (tzurat hadaf), which sets an amud of the Talmud as a printed Vilna page. The label of the reader's button that opens it, and shown under the page view's title. Keep it short. -->
+    <string name="dafpage_name">Page view</string>
+    <!-- Reader and page view: opens this amud's page on the Portal HaDaf HaYomi website (daf-yomi.com). Keep the site's name. -->
+    <string name="dafpage_open_portal">Open in Portal HaDaf HaYomi</string>
+    <!-- Page view: shown when no browser on the phone could open the Portal HaDaf HaYomi link. -->
+    <string name="dafpage_no_browser">No app on this phone could open the link.</string>
+    <!-- Page view: shown for Kinnim and Middot, two tractates of mishnayot that have no Gemara to set as a page. -->
+    <string name="dafpage_missing">Kinnim and Middot have no Gemara, so there is no page view for them. Portal HaDaf HaYomi has their pages.</string>
+    <!-- Page view: shown instead of the page when it could not be set (a fault in its data), above a button that opens the amud on Portal HaDaf HaYomi. -->
+    <string name="dafpage_failed">This page could not be set here. Portal HaDaf HaYomi has it as printed.</string>
+    <!-- Page view: button to the previous amud (page side) of the Talmud. -->
+    <string name="dafpage_previous_amud">Previous amud</string>
+    <!-- Page view: button to the next amud (page side) of the Talmud. -->
+    <string name="dafpage_next_amud">Next amud</string>
+    <!-- Page view: the name of the Talmud's main text, as the title of a tapped passage. -->
+    <string name="dafpage_gemara">Gemara</string>
+    <!-- Page view: the title of a tapped passage. %1$s: its work, e.g. "Gemara" or "רש״י". %2$s: where it is, e.g. "2a:5". -->
+    <string name="dafpage_block_title">%1$s · %2$s</string>
+    <!-- Portal HaDaf HaYomi window: the site's name, under the amud's name in the window's bar. Keep the site's name. -->
+    <string name="dafpage_portal_name">Portal HaDaf HaYomi</string>
+    <!-- Portal HaDaf HaYomi window: the bar's button that opens the page shown in the phone's browser instead. -->
+    <string name="dafpage_open_in_browser">Open in the browser</string>
+    <!-- Portal HaDaf HaYomi window: shown in place of the page when the phone has no connection. -->
+    <string name="dafpage_portal_offline">No connection. Portal HaDaf HaYomi\'s page needs the internet.</string>
+    <!-- Portal HaDaf HaYomi window: shown in place of the page when it failed to load for another reason. -->
+    <string name="dafpage_portal_error">The page did not load.</string>
+    <!-- Portal HaDaf HaYomi window: the button under an error that loads the page again. -->
+    <string name="dafpage_portal_retry">Try again</string>
+    <!-- Portal HaDaf HaYomi window: shown when the site has no page for the amud asked for. -->
+    <string name="dafpage_portal_missing">Portal HaDaf HaYomi has no page for this amud.</string>
+    <!-- Text sources: the heading over the page view's sources (the page view sets an amud as a printed Vilna page). -->
+    <string name="about_texts_section_page_view">Page view</string>
+    <!-- Text sources: the page view's Gemara text. -->
+    <string name="about_texts_page_gemara">Gemara on the page</string>
+    <!-- Text sources: where the page view's Gemara comes from. Keep the names exact. -->
+    <string name="about_texts_page_gemara_detail">The Vilna wording, from Hebrew Wikisource\'s Talmud Bavli, adapted</string>
+    <!-- Text sources: the page view's margin references. -->
+    <string name="about_texts_page_margins">Margins</string>
+    <!-- Text sources: the three margin references and their source. Keep the Hebrew names of the three works. -->
+    <string name="about_texts_page_margins_detail">עין משפט נר מצוה, מסורת הש״ס, תורה אור, built from Sefaria\'s links</string>
+    <!-- Text sources: the page view's fonts. -->
+    <string name="about_texts_page_fonts">Page font: Rashi script</string>
+    <!-- Text sources: the two fonts and their authors. Keep the names exact. -->
+    <string name="about_texts_page_fonts_detail">Mekorot, by the Mekorot Project Authors; adapted: letters thickened as printed</string>
+    <!-- About > Text sources > Page view: the font of the page's square letters, its name and its makers. -->
+    <string name="about_texts_page_square_font">Page font: square letters</string>
+    <!-- About > Text sources > Page view: who made the square-letter font. Keep the names as they are. -->
+    <string name="about_texts_page_square_font_detail">Mekorot-Vilna, by Maxim Iorsh (Culmus), adapted by Moshe Wagner for the Mekorot project; adapted: letters thickened as printed</string>
+    <!-- Text sources: how the app shows Portal HaDaf HaYomi's pages (daf-yomi.com). -->
+    <string name="about_texts_portal_detail">The amud\'s page, live from the site and as it is, in a window of the app; nothing is kept</string>
+    <!-- Text sources: a link to Portal HaDaf HaYomi's terms of use. -->
+    <string name="about_texts_portal_terms">The site\'s terms</string>
+    <!-- Learning texts: the heading over the commentaries built in for the page view, each with a switch for the reader. -->
+    <string name="learning_texts_margin">In the app for the page</string>
+    <!-- Learning texts: under that heading. -->
+    <string name="learning_texts_margin_detail">Printed in the page\'s margins. Switch one on to see it in the reader too.</string>
+    <!-- Learning texts: the simple pack, the next layer of commentaries for this text, gotten in one step. -->
+    <string name="learning_texts_simple">Simple pack</string>
+    <!-- Learning texts: the extended pack, every other commentary on this text with the simple pack's, gotten in one step. -->
+    <string name="learning_texts_extended">Extended pack: everything</string>
+    <!-- Learning texts: downloads the rest of the pack; %1$s is its size ("45 MB"). -->
+    <string name="learning_texts_download_all">Download all · %1$s</string>
+    <!-- Learning texts: removes the pack's commentaries from the phone. -->
+    <string name="learning_texts_remove_all">Remove all</string>
+    <!-- Learning texts: under a commentary opened in the list: who it is by (%1$s) and its licence (%2$s). -->
+    <string name="learning_texts_credit">%1$s %2$s.</string>
+    <!-- Learning texts: spoken name of a commentary's download button; %1$s is the commentary. -->
+    <string name="learning_texts_download_one">Download %1$s</string>
+    <!-- Learning texts: spoken name of the button that stops a commentary's download; %1$s is the commentary. -->
+    <string name="learning_texts_cancel_one">Stop downloading %1$s</string>
+    <!-- Learning texts: spoken name of a commentary's remove button; %1$s is the commentary. -->
+    <string name="learning_texts_remove_one">Remove %1$s</string>
+    <!-- Reader, under the commentaries: downloads the text's pack; %1$s is its size ("45 MB"). -->
+    <string name="reader_more_pack">Download the simple pack · %1$s</string>
+    <!-- Reader, under the commentaries: stops the pack's download. -->
+    <string name="reader_more_stop">Stop downloading</string>
+    <!-- Reader, under the commentaries: opens the list of commentaries to choose from. -->
+    <string name="reader_more_choose">All commentaries</string>
+    <!-- Settings, the Learning texts row: how many commentaries are downloaded (%1$d) and the space they take (%2$s). -->
+    <string name="learning_texts_summary">Downloaded: %1$d · %2$s</string>
 </resources>

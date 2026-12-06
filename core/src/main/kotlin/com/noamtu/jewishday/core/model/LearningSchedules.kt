@@ -22,7 +22,7 @@ internal data class MishnahPlace(val tractate: Tractate, val chapter: Int, val m
 /** The day's two mishnayot, [first] then [second] (which may be in the next chapter or tractate). */
 internal data class MishnahYomiReading(val first: MishnahPlace, val second: MishnahPlace)
 
-private val MishnahTractates: List<Tractate> by lazy {
+internal val MishnahTractates: List<Tractate> by lazy {
     tableRows(MishnahTractateTable).map { (english, hebrew, counts) ->
         Tractate(english, hebrew, counts.split(',').map(String::toInt))
     }
@@ -57,7 +57,7 @@ internal data class MishnehTorahBook(val english: String, val hebrew: String, va
  */
 internal data class RambamPart(val book: MishnehTorahBook, val first: String, val last: String)
 
-private val MishnehTorahBooks: List<MishnehTorahBook> by lazy {
+internal val MishnehTorahBooks: List<MishnehTorahBook> by lazy {
     tableRows(MishnehTorahTable).map { (english, hebrew, chapters) -> MishnehTorahBook(english, hebrew, chapters.toInt()) }
 }
 
