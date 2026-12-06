@@ -151,6 +151,13 @@ fun DafPageScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val portalLabel = stringResource(R.string.dafpage_open_portal)
+            IconButton(
+                onClick = { onOpenPortal(state.page) },
+                modifier = Modifier.semantics { contentDescription = portalLabel },
+            ) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_open_in_new), contentDescription = null)
+            }
         }
         // The page lies on the theme's calm surface; the page itself is its own black on white, in every theme
         // (DafPaper), as a printed daf is.
