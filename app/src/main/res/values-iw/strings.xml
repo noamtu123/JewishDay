@@ -292,7 +292,9 @@
     <string name="mizrach_location_off">המיקום כבוי. יש להפעיל אותו כדי שהמצפן יוכל למצוא את המקום הנוכחי.</string>
     <string name="mizrach_turn_on_location">הפעל מיקום</string>
     <string name="mizrach_heading_unavailable">ממתין לחיישן המצפן…</string>
-    <string name="mizrach_no_compass_sensor">במכשיר זה אין חיישן מצפן, ולכן המחט מציגה את הכיוון כאילו הטלפון פונה צפונה.</string>
+    <string name="mizrach_no_compass_sensor">בטלפון זה אין חיישן מצפן, ולכן אי אפשר להציג כאן את הכיוון. אפשר להיעזר במצפן אחר ולפנות לזווית הזו.</string>
+    <string name="mizrach_compass_not_responding">חיישן המצפן בטלפון זה אינו מגיב, ולכן אי אפשר להציג כאן את הכיוון. אפשר להיעזר במצפן אחר ולפנות לזווית הזו.</string>
+    <string name="mizrach_bearing_from_north">מהצפון, לכיוון קודש הקודשים</string>
     <string name="mizrach_toward_jerusalem">לכיוון קודש הקודשים</string>
     <string name="mizrach_distance_km">%1$d ק״מ מקודש הקודשים</string>
     <plurals name="mizrach_compass_dial_description">

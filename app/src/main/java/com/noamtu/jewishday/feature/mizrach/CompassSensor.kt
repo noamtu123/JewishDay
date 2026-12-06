@@ -112,7 +112,7 @@ fun rememberCompassSensorState(
             if (controller.start()) {
                 onDispose { controller.stop() }
             } else {
-                stateHolder.value = CompassSensorState(sensorsAvailable = false)
+                stateHolder.value = CompassSensorState(availability = CompassAvailability.NoSensor)
                 onDispose { }
             }
         }
