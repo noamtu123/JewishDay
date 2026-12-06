@@ -29,7 +29,7 @@ import com.noamtu.jewishday.core.dafpage.VilnaShas
 import com.noamtu.jewishday.ui.components.InfoCard
 
 /**
- * The experimental page view of any amud, to hold beside a printed Gemara; and the same amud on Portal HaDaf HaYomi,
+ * The page view of any amud, to hold beside a printed Gemara; and the same amud on Portal HaDaf HaYomi,
  * to check the link lands on it.
  */
 @Composable
@@ -40,7 +40,7 @@ internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit, onOpenPort
     val tractate = VilnaShas.first { it.english == tractateName }
     val amud = Amud.parse(amudText.trim().lowercase())?.takeIf { it in tractate }
     InfoCard(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle("Page view (experimental)")
+        SectionTitle("Page view")
         Box {
             ValueRow(label = "Tractate", value = "${tractate.english} (${tractate.first.key}–${tractate.last.key})", onClick = { choosing = true })
             DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {

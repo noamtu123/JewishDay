@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.selection.DisableSelection
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,36 +69,34 @@ fun LearningTextsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
     ScreenSurface(modifier = modifier) {
-        SelectionContainer {
-            LazyColumn(
-                modifier = Modifier
-                    .readableWidth()
-                    .fillMaxSize(),
-                contentPadding = ScreenPaddingValues,
-            ) {
-                item {
-                    Text(
-                        text = stringResource(R.string.settings_learning_texts),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        text = uiText(R.string.learning_texts_used, sizeText(state.usedBytes)).resolve(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-                    )
-                }
-                state.rows.forEach { row ->
-                    item(key = row.corpus.id) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        CorpusHeader(row, expanded = row.corpus.id in open) {
-                            open = if (row.corpus.id in open) open - row.corpus.id else open + row.corpus.id
-                        }
-                        if (row.corpus.id in open) {
-                            CorpusList(row, viewModel)
-                        }
+        LazyColumn(
+            modifier = Modifier
+                .readableWidth()
+                .fillMaxSize(),
+            contentPadding = ScreenPaddingValues,
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.settings_learning_texts),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = uiText(R.string.learning_texts_used, sizeText(state.usedBytes)).resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                )
+            }
+            state.rows.forEach { row ->
+                item(key = row.corpus.id) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    CorpusHeader(row, expanded = row.corpus.id in open) {
+                        open = if (row.corpus.id in open) open - row.corpus.id else open + row.corpus.id
+                    }
+                    if (row.corpus.id in open) {
+                        CorpusList(row, viewModel)
                     }
                 }
             }
@@ -212,13 +208,11 @@ private fun PackHeader(row: CorpusRow, tier: PackTier, viewModel: LearningTextsV
             stringResource(if (tier == PackTier.Simple) R.string.learning_texts_simple else R.string.learning_texts_extended),
             Modifier.weight(1f),
         )
-        DisableSelection {
-            when {
-                row.packInProgress(tier) -> TextButton(onClick = { viewModel.cancelPack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_cancel)) }
-                row.packInstalled(tier) -> TextButton(onClick = { viewModel.removePack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_remove_all)) }
-                else -> TextButton(onClick = { viewModel.downloadPack(row.corpus, tier) }) {
-                    Text(uiText(R.string.learning_texts_download_all, sizeText(row.missingBytes(tier))).resolve())
-                }
+        when {
+            row.packInProgress(tier) -> TextButton(onClick = { viewModel.cancelPack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_cancel)) }
+            row.packInstalled(tier) -> TextButton(onClick = { viewModel.removePack(row.corpus, tier) }) { Text(stringResource(R.string.learning_texts_remove_all)) }
+            else -> TextButton(onClick = { viewModel.downloadPack(row.corpus, tier) }) {
+                Text(uiText(R.string.learning_texts_download_all, sizeText(row.missingBytes(tier))).resolve())
             }
         }
     }
@@ -239,7 +233,7 @@ private fun MarginRows(rows: List<CommentaryRow>, viewModel: LearningTextsViewMo
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(names.getValue(row.pack.id), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-            DisableSelection { Switch(checked = shown, onCheckedChange = null) }
+            Switch(checked = shown, onCheckedChange = null)
         }
     }
 }
@@ -276,7 +270,7 @@ private fun CommentaryRowView(row: CommentaryRow, name: String, viewModel: Learn
                     color = if (row.state is PackState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            DisableSelection { RowButton(row, name, viewModel) }
+            RowButton(row, name, viewModel)
         }
         if (details) {
             Text(

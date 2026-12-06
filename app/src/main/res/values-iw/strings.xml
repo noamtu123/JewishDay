@@ -437,7 +437,7 @@
     <string name="reader_line_spacing_compact">צפוף</string>
     <string name="reader_line_spacing_normal">רגיל</string>
     <string name="reader_line_spacing_airy">מרווח</string>
-    <string name="dafpage_experimental">צורת הדף (ניסיוני)</string>
+    <string name="dafpage_name">צורת הדף</string>
     <string name="dafpage_open_portal">פתיחה בפורטל הדף היומי</string>
     <string name="dafpage_no_browser">אין בטלפון אפליקציה שיכולה לפתוח את הקישור.</string>
     <string name="dafpage_missing">בקנים ובמדות אין גמרא, ולכן אין להן צורת הדף. הדפים שלהן נמצאים בפורטל הדף היומי.</string>
@@ -452,7 +452,7 @@
     <string name="dafpage_portal_error">הדף לא נטען.</string>
     <string name="dafpage_portal_retry">ניסיון נוסף</string>
     <string name="dafpage_portal_missing">אין בפורטל הדף היומי דף לעמוד הזה.</string>
-    <string name="about_texts_section_page_view">צורת הדף (ניסיוני)</string>
+    <string name="about_texts_section_page_view">צורת הדף</string>
     <string name="about_texts_page_gemara">הגמרא שבדף</string>
     <string name="about_texts_page_gemara_detail">נוסח וילנא, מן התלמוד הבבלי שבוויקיטקסט העברית, בעיבוד</string>
     <string name="about_texts_page_margins">השוליים</string>

@@ -102,7 +102,7 @@ fun TextSourcesScreen(
                         licenceUrl = pack.licenceUrl.ifBlank { null },
                     )
                 }
-                // The experimental page view's own sources, and the site it opens.
+                // The page view's own sources, and the site it opens.
                 item { SectionHeading(R.string.about_texts_section_page_view) }
                 items(PageViewSources) { source ->
                     Entry(

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -271,19 +270,16 @@ fun SettingsScreen(
             onDismissRequest = { showThemeDialog = false },
             title = { Text(stringResource(R.string.settings_theme), modifier = Modifier.semantics { heading() }) },
             text = {
-                // Selectable, like every text in the app.
-                SelectionContainer {
-                    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppThemeOption.entries.forEach { themeOption ->
-                            ThemeOptionRow(
-                                label = themeOption.localizedLabel(),
-                                selected = themeOption == uiState.themeOption,
-                                onClick = {
-                                    viewModel.setThemeOption(themeOption)
-                                    showThemeDialog = false
-                                },
-                            )
-                        }
+                Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppThemeOption.entries.forEach { themeOption ->
+                        ThemeOptionRow(
+                            label = themeOption.localizedLabel(),
+                            selected = themeOption == uiState.themeOption,
+                            onClick = {
+                                viewModel.setThemeOption(themeOption)
+                                showThemeDialog = false
+                            },
+                        )
                     }
                 }
             },
@@ -301,34 +297,31 @@ fun SettingsScreen(
             onDismissRequest = { showAddWidgetDialog = false },
             title = { Text(stringResource(R.string.settings_add_widget), modifier = Modifier.semantics { heading() }) },
             text = {
-                // Selectable, like every text in the app.
-                SelectionContainer {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        WidgetKind.entries.groupBy { it.style }.forEach { (style, kinds) ->
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    WidgetKind.entries.groupBy { it.style }.forEach { (style, kinds) ->
+                        Text(
+                            modifier = Modifier
+                                .padding(top = if (style.ordinal == 0) 0.dp else 16.dp, bottom = 4.dp)
+                                .semantics { heading() },
+                            text = stringResource(style.label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        kinds.forEach { kind ->
                             Text(
                                 modifier = Modifier
-                                    .padding(top = if (style.ordinal == 0) 0.dp else 16.dp, bottom = 4.dp)
-                                    .semantics { heading() },
-                                text = stringResource(style.label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        // The launcher takes it from here: it shows its own confirmation
+                                        // and places the widget, so the dialog's part is done.
+                                        AppWidgetManager.getInstance(context)
+                                            .requestPinAppWidget(ComponentName(context, kind.provider), null, null)
+                                        showAddWidgetDialog = false
+                                    }
+                                    .padding(vertical = 12.dp),
+                                text = stringResource(kind.label),
+                                style = MaterialTheme.typography.bodyLarge,
                             )
-                            kinds.forEach { kind ->
-                                Text(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(role = Role.Button) {
-                                            // The launcher takes it from here: it shows its own confirmation
-                                            // and places the widget, so the dialog's part is done.
-                                            AppWidgetManager.getInstance(context)
-                                                .requestPinAppWidget(ComponentName(context, kind.provider), null, null)
-                                            showAddWidgetDialog = false
-                                        }
-                                        .padding(vertical = 12.dp),
-                                    text = stringResource(kind.label),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                            }
                         }
                     }
                 }
@@ -347,24 +340,21 @@ fun SettingsScreen(
             onDismissRequest = { showLanguageDialog = false },
             title = { Text(stringResource(R.string.settings_language), modifier = Modifier.semantics { heading() }) },
             text = {
-                // Selectable, like every text in the app.
-                SelectionContainer {
-                    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppLocales.supported.forEach { language ->
-                            ThemeOptionRow(
-                                label = AppLocales.displayName(language),
-                                selected = language == activeLanguage,
-                                onClick = {
-                                    showLanguageDialog = false
-                                    if (language != activeLanguage) {
-                                        viewModel.setAppLanguage(language)
-                                        // Android 13+ applies a per-app language to the running activity
-                                        // itself; older versions only read it as the activity is created.
-                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) activity?.recreate()
-                                    }
-                                },
-                            )
-                        }
+                Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppLocales.supported.forEach { language ->
+                        ThemeOptionRow(
+                            label = AppLocales.displayName(language),
+                            selected = language == activeLanguage,
+                            onClick = {
+                                showLanguageDialog = false
+                                if (language != activeLanguage) {
+                                    viewModel.setAppLanguage(language)
+                                    // Android 13+ applies a per-app language to the running activity
+                                    // itself; older versions only read it as the activity is created.
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) activity?.recreate()
+                                }
+                            },
+                        )
                     }
                 }
             },

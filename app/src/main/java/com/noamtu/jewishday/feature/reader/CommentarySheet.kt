@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -126,20 +125,18 @@ internal fun CommentarySheetView(
 private fun MoreCommentaries(row: CorpusRow, onDownloadPack: () -> Unit, onCancelPack: () -> Unit, onChoose: () -> Unit) {
     if (row.downloadable.all { it.state == PackState.Installed }) return
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    DisableSelection {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when {
-                row.packInProgress(PackTier.Simple) -> TextButton(onClick = onCancelPack) { Text(stringResource(R.string.reader_more_stop)) }
-                !row.packInstalled(PackTier.Simple) -> TextButton(onClick = onDownloadPack) {
-                    Text(uiText(R.string.reader_more_pack, sizeText(row.missingBytes(PackTier.Simple))).resolve())
-                }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when {
+            row.packInProgress(PackTier.Simple) -> TextButton(onClick = onCancelPack) { Text(stringResource(R.string.reader_more_stop)) }
+            !row.packInstalled(PackTier.Simple) -> TextButton(onClick = onDownloadPack) {
+                Text(uiText(R.string.reader_more_pack, sizeText(row.missingBytes(PackTier.Simple))).resolve())
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onChoose) { Text(stringResource(R.string.reader_more_choose)) }
         }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = onChoose) { Text(stringResource(R.string.reader_more_choose)) }
     }
 }
 

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -81,43 +80,40 @@ internal fun CandleLightingPrompt(
                 Text(stringResource(R.string.zmanim_candle_prompt_title), modifier = Modifier.semantics { heading() })
             },
             text = {
-                // Selectable, like every text in the app.
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.zmanim_candle_prompt_body))
-                        Spacer(Modifier.height(4.dp))
-                        // The common minhagim and plag hamincha, the earliest time Shabbat can come in.
-                        // A typed-in number has its own button below.
-                        CandleLightingMethod.PromptOptions.forEach { method ->
-                            TextButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    showDialog = false
-                                    onSelected(method)
-                                },
-                            ) {
-                                // The minhagim are minutes before sunset; plag has no minutes of its own.
-                                val minutes = method.offsetMinutes
-                                Text(
-                                    if (minutes != null) {
-                                        pluralStringResource(R.plurals.method_minutes_value, minutes, minutes)
-                                    } else {
-                                        stringResource(R.string.method_candles_option_plag)
-                                    },
-                                )
-                            }
-                        }
-                        // The three numbers cover most practices but not all — 18 minutes among them —
-                        // so the same question also takes a typed-in answer.
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.zmanim_candle_prompt_body))
+                    Spacer(Modifier.height(4.dp))
+                    // The common minhagim and plag hamincha, the earliest time Shabbat can come in.
+                    // A typed-in number has its own button below.
+                    CandleLightingMethod.PromptOptions.forEach { method ->
                         TextButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 showDialog = false
-                                showCustomEntry = true
+                                onSelected(method)
                             },
                         ) {
-                            Text(stringResource(R.string.zmanim_candle_prompt_custom))
+                            // The minhagim are minutes before sunset; plag has no minutes of its own.
+                            val minutes = method.offsetMinutes
+                            Text(
+                                if (minutes != null) {
+                                    pluralStringResource(R.plurals.method_minutes_value, minutes, minutes)
+                                } else {
+                                    stringResource(R.string.method_candles_option_plag)
+                                },
+                            )
                         }
+                    }
+                    // The three numbers cover most practices but not all — 18 minutes among them —
+                    // so the same question also takes a typed-in answer.
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showDialog = false
+                            showCustomEntry = true
+                        },
+                    ) {
+                        Text(stringResource(R.string.zmanim_candle_prompt_custom))
                     }
                 }
             },
@@ -138,28 +134,25 @@ internal fun CandleLightingPrompt(
                 Text(stringResource(R.string.zmanim_candle_prompt_title), modifier = Modifier.semantics { heading() })
             },
             text = {
-                // Selectable, like every text in the app.
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.zmanim_candle_prompt_body))
-                        OutlinedTextField(
-                            // The field has no visible label (the question above it is the label), so
-                            // TalkBack is told what the number is.
-                            modifier = Modifier.semantics { contentDescription = fieldLabel },
-                            value = customMinutes,
-                            onValueChange = { typed ->
-                                // Any number: one earlier than plag hamincha is held at plag.
-                                if (typed.all(Char::isDigit)) customMinutes = typed
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        )
-                        Text(
-                            stringResource(R.string.settings_candle_lighting_plag_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.zmanim_candle_prompt_body))
+                    OutlinedTextField(
+                        // The field has no visible label (the question above it is the label), so
+                        // TalkBack is told what the number is.
+                        modifier = Modifier.semantics { contentDescription = fieldLabel },
+                        value = customMinutes,
+                        onValueChange = { typed ->
+                            // Any number: one earlier than plag hamincha is held at plag.
+                            if (typed.all(Char::isDigit)) customMinutes = typed
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    Text(
+                        stringResource(R.string.settings_candle_lighting_plag_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             confirmButton = {

@@ -187,9 +187,9 @@ python3 -I tools/learning-texts/commentary.py lock bavli-rashba  # re-pin one
 - **Publishing.** Upload the zips in `build/commentary-packs/` itself (each one the manifest names, a file per
   commentary not built in), never `torah-only/`.
 
-## The page view's margins (experimental)
+## The page view's margins
 
-The reader's experimental page view (tzurat hadaf) sets an amud as a Vilna page: the Gemara from the bundled text, Rashi
+The reader's page view (tzurat hadaf) sets an amud as a Vilna page: the Gemara from the bundled text, Rashi
 and Tosafot (and Rabbeinu Chananel, Rabbeinu Gershom, Tosafot Yeshanim, Gilyon HaShas in the margins) from the
 commentary packs on the phone, and three references from Sefaria's links, built into `app/src/main/assets/tzurat-hadaf/`
 (committed, about 4 MB, 0.65 MB compressed):

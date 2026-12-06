@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** The experimental page view's route: one amud of one tractate ("dafpage/Berakhot/2a"). */
+/** The page view's route: one amud of one tractate ("dafpage/Berakhot/2a"). */
 object DafPageRoute {
     const val Pattern = "dafpage/{tractate}/{amud}"
     const val TractateArg = "tractate"
@@ -84,7 +84,7 @@ class DafPageViewModel @Inject constructor(
     )
 
     val state: StateFlow<DafPageUiState> = page.map { page ->
-        // An experimental screen: whatever goes wrong in gathering a page shows as that page's failure, and the next
+        // Whatever goes wrong in gathering a page shows as that page's failure, and the next
         // amud is tried afresh.
         val content = try {
             source.content(page)

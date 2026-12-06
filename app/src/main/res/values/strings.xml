@@ -794,8 +794,8 @@
     <string name="reader_line_spacing_normal">Normal</string>
     <!-- Reader: spoken state of the line spacing button: lines far apart. -->
     <string name="reader_line_spacing_airy">Airy</string>
-    <!-- Reader: the experimental page view, which sets an amud of the Talmud as a printed Vilna page. Shown in the reader's title menu and under the page view's title. -->
-    <string name="dafpage_experimental">Page view (experimental)</string>
+    <!-- Reader and page view: the page view's name (tzurat hadaf), which sets an amud of the Talmud as a printed Vilna page. The label of the reader's button that opens it, and shown under the page view's title. Keep it short. -->
+    <string name="dafpage_name">Page view</string>
     <!-- Reader and page view: opens this amud's page on the Portal HaDaf HaYomi website (daf-yomi.com). Keep the site's name. -->
     <string name="dafpage_open_portal">Open in Portal HaDaf HaYomi</string>
     <!-- Page view: shown when no browser on the phone could open the Portal HaDaf HaYomi link. -->
@@ -824,8 +824,8 @@
     <string name="dafpage_portal_retry">Try again</string>
     <!-- Portal HaDaf HaYomi window: shown when the site has no page for the amud asked for. -->
     <string name="dafpage_portal_missing">Portal HaDaf HaYomi has no page for this amud.</string>
-    <!-- Text sources: the heading over the experimental page view's sources (the page view sets an amud as a printed Vilna page). -->
-    <string name="about_texts_section_page_view">Page view (experimental)</string>
+    <!-- Text sources: the heading over the page view's sources (the page view sets an amud as a printed Vilna page). -->
+    <string name="about_texts_section_page_view">Page view</string>
     <!-- Text sources: the page view's Gemara text. -->
     <string name="about_texts_page_gemara">Gemara on the page</string>
     <!-- Text sources: where the page view's Gemara comes from. Keep the names exact. -->

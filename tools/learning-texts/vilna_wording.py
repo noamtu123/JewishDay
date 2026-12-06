@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Gemara in the Vilna print's own wording, for the experimental page view (tzurat hadaf) only.
+"""The Gemara in the Vilna print's own wording, for the page view (tzurat hadaf) only.
 
     python3 -I tools/learning-texts/vilna_wording.py   # writes app/src/main/assets/tzurat-hadaf/vilna-wording/
 

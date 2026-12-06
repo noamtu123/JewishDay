@@ -300,7 +300,7 @@ private fun ReaderTopBar(
     onToggleSizeControl: () -> Unit,
 ) {
     val contents = remember(state.portion, introduced) { state.contents(introduced) }
-    // The Daf Yomi's menu also offers the amud as a page: the experimental page view, and Portal HaDaf HaYomi's.
+    // On the Daf Yomi, the amud as a page: the page view's button beside the title, and Portal HaDaf HaYomi's in its menu.
     val pages = state.track == OfflineLearningTrack.DafYomiBavli && state.load == ReaderLoad.Ready
     var contentsShown by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -346,13 +346,6 @@ private fun ReaderTopBar(
                 if (pages) {
                     if (contents.isNotEmpty()) HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.dafpage_experimental)) },
-                        onClick = {
-                            contentsShown = false
-                            state.shownPage(listState)?.let(onOpenPageView)
-                        },
-                    )
-                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.dafpage_open_portal)) },
                         onClick = {
                             contentsShown = false
@@ -360,6 +353,18 @@ private fun ReaderTopBar(
                         },
                     )
                 }
+            }
+        }
+        // The page view, named and in plain sight wherever the reader shows a Bavli daf: one tap from the text, and
+        // nowhere else, so the screens without a daf stay as they were.
+        if (pages) {
+            TextButton(
+                onClick = { state.shownPage(listState)?.let(onOpenPageView) },
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_daf_page), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.dafpage_name))
             }
         }
         // Always there: every track is read pointed now, and the switch shows it with or without.

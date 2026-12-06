@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The margins of the reader's experimental Vilna page view (tzurat hadaf), built from Sefaria's links.
+"""The margins of the reader's Vilna page view (tzurat hadaf), built from Sefaria's links.
 
     python3 -I tools/learning-texts/tzurat_hadaf.py        # rewrite app/src/main/assets/tzurat-hadaf/
     python3 -I tools/learning-texts/tzurat_hadaf.py lock   # re-pin Sefaria's table of contents, then rebuild

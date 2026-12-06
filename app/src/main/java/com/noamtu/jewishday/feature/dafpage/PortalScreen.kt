@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -92,17 +91,15 @@ fun PortalScreen(page: ShasPage, onBack: () -> Unit, modifier: Modifier = Modifi
                 Icon(ImageVector.vectorResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.reader_back))
             }
             Column(modifier = Modifier.weight(1f)) {
-                SelectionContainer {
-                    Text(
-                        // The amud while the window shows it; the site's own title once the reader has moved on in it.
-                        text = siteTitle?.takeIf { address != start } ?: page.hebrewName,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
+                Text(
+                    // The amud while the window shows it; the site's own title once the reader has moved on in it.
+                    text = siteTitle?.takeIf { address != start } ?: page.hebrewName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Text(
                     text = stringResource(R.string.dafpage_portal_name),
                     style = MaterialTheme.typography.labelMedium,
@@ -190,15 +187,13 @@ fun PortalScreen(page: ShasPage, onBack: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 private fun Message(text: String) {
-    SelectionContainer {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
 }
 
 // Loading errors that mean the phone has no way to the site.

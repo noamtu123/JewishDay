@@ -101,7 +101,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The experimental page view: one amud set as a Vilna page (core's DafPageLayout.kt), drawn as real text, so it stays
+// The page view (tzurat hadaf): one amud set as a Vilna page (core's DafPageLayout.kt), drawn as real text, so it stays
 // sharp at any zoom. Two fingers zoom it, one moves it; a swipe at the page's own width turns to the next or previous
 // amud (to the right for the next, as a Hebrew book's pages turn). A tap on the Gemara opens its daf in the reader;
 // a tap on a commentary or a margin entry opens it whole, to read and select.
@@ -146,7 +146,7 @@ fun DafPageScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.dafpage_experimental),
+                    text = stringResource(R.string.dafpage_name),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -201,14 +201,12 @@ private fun PageFailed(onOpenPortal: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SelectionContainer {
-            Text(
-                text = stringResource(R.string.dafpage_failed),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        Text(
+            text = stringResource(R.string.dafpage_failed),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         TextButton(onClick = onOpenPortal, modifier = Modifier.padding(top = 12.dp)) {
             Text(stringResource(R.string.dafpage_open_portal))
         }

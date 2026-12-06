@@ -9,7 +9,7 @@ import com.noamtu.jewishday.core.i18n.gematriaLetters
 import java.time.LocalDate
 
 // The Vilna Shas, amud by amud: each tractate's first and last amud as the printed Shas numbers them, in the Daf
-// Yomi's order. The experimental page view steps through it, and Portal HaDaf HaYomi numbers its pages by it.
+// Yomi's order. The page view steps through it, and Portal HaDaf HaYomi numbers its pages by it.
 
 /** The side of a daf: amud aleph (the front of the leaf) or amud bet. */
 public enum class AmudSide { A, B }

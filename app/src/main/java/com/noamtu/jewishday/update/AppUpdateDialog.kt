@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -189,45 +188,42 @@ private fun UpdateDialogShell(
                 exit = fadeOut() + scaleOut(targetScale = DialogEnterScale),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                // The notes and every line of the dialog can be selected and copied.
-                SelectionContainer {
-                    Box(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.systemBars)
+                        .padding(DialogOuterPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.systemBars)
-                            .padding(DialogOuterPadding),
-                        contentAlignment = Alignment.Center,
+                            .widthIn(max = DialogMaxWidth)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        // The title tracks the state, so it crossfades in step with the body
+                        // instead of snapping a new string into place.
+                        AnimatedContent(
+                            targetState = title,
+                            transitionSpec = crossfade(),
+                            label = "updateTitle",
+                        ) { current ->
+                            Text(
+                                modifier = Modifier.fillMaxWidth().semantics { heading() },
+                                text = current,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                         Column(
                             modifier = Modifier
-                                .widthIn(max = DialogMaxWidth)
-                                .fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            // The title tracks the state, so it crossfades in step with the body
-                            // instead of snapping a new string into place.
-                            AnimatedContent(
-                                targetState = title,
-                                transitionSpec = crossfade(),
-                                label = "updateTitle",
-                            ) { current ->
-                                Text(
-                                    modifier = Modifier.fillMaxWidth().semantics { heading() },
-                                    text = current,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .padding(top = 24.dp)
-                                    .weight(1f, fill = false),
-                                content = content,
-                            )
-                            Box(modifier = Modifier.padding(top = 28.dp)) { footer() }
-                        }
+                                .padding(top = 24.dp)
+                                .weight(1f, fill = false),
+                            content = content,
+                        )
+                        Box(modifier = Modifier.padding(top = 28.dp)) { footer() }
                     }
                 }
             }
