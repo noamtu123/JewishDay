@@ -104,6 +104,41 @@ class DafPageSelectionTest {
     }
 
     @Test
+    fun aTouchFindsTheWordUnderItAtAnyZoomAndPan() {
+        val (_, page) = page("Berakhot", "2b")
+        // A 1080 by 2000 pixel view: the page fitted to its width, then zoomed and moved about, past its edges too.
+        val views = listOf(
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 1f, 0f, 0f),
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 1f, 0f, -900f),
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 2.5f, -700f, -1500f),
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 8f, -5000f, -9000f),
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 3f, 500f, 400f),
+            PageViewport.shown(1080f, 2000f, page.width, page.height, 3f, -1e6f, -1e6f),
+        )
+        for (view in views) {
+            // Kept on the screen: never past the page's edges.
+            assertTrue(view.toString(), view.left <= 0.01f && view.left + page.width * view.scale >= 1080f - 0.01f)
+            assertTrue(view.toString(), view.top <= 0.01f && view.top + page.height * view.scale >= 2000f - 0.01f)
+            val shown = page.runs.filter { run ->
+                val (x, y) = view.toScreen(run.x + run.width / 2, run.baseline)
+                run.word >= 0 && x in 0f..1080f && y in 0f..2000f
+            }
+            assertTrue(view.toString(), shown.isNotEmpty())
+            for (run in shown.take(200)) {
+                val (px, py) = middle(run)
+                val (sx, sy) = view.toScreen(px, py)
+                val (backX, backY) = view.toPage(sx, sy)
+                assertEquals(px, backX, 0.01f)
+                assertEquals(py, backY, 0.01f)
+                assertEquals("$view $run", run.word, page.selectWord(backX, backY)?.anchor)
+            }
+        }
+        // Zoomed out to fit, the screen's pixels map to the page's units by the view's width.
+        val fitted = views.first()
+        assertEquals(page.width, fitted.toPage(1080f, 0f).first, 0.01f)
+    }
+
+    @Test
     fun aHandleExtendsTheChoiceWithinItsWorkOnly() {
         val (_, page) = page("Berakhot", "2b")
         val rashi = page.runs.filter { it.word >= 0 && page.kindOf(it.word) == BlockKind.Inner }

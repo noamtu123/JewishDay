@@ -102,6 +102,7 @@ import com.noamtu.jewishday.core.dafpage.DafPageSpec
 import com.noamtu.jewishday.core.dafpage.DafPaper
 import com.noamtu.jewishday.core.dafpage.PageBlock
 import com.noamtu.jewishday.core.dafpage.PageSelection
+import com.noamtu.jewishday.core.dafpage.PageViewport
 import com.noamtu.jewishday.core.dafpage.PlacedRun
 import com.noamtu.jewishday.core.dafpage.RunStyle
 import com.noamtu.jewishday.core.dafpage.ShasPage
@@ -332,18 +333,15 @@ private fun PageCanvas(
     BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         val viewWidth = constraints.maxWidth.toFloat()
         val viewHeight = constraints.maxHeight.toFloat()
-        val fit = viewWidth / laidOut.width
         // Zoom (1 fits the width) and where the page's top left is drawn, kept per page.
         var zoom by remember(laidOut) { mutableFloatStateOf(1f) }
         var offset by remember(laidOut) { mutableStateOf(Offset.Zero) }
 
-        fun clamp(proposed: Offset, scale: Float): Offset {
-            val width = laidOut.width * scale
-            val height = laidOut.height * scale
-            val x = if (width <= viewWidth) (viewWidth - width) / 2 else proposed.x.coerceIn(viewWidth - width, 0f)
-            val y = if (height <= viewHeight) 0f else proposed.y.coerceIn(viewHeight - height, 0f)
-            return Offset(x, y)
-        }
+        // Where the page is at [atZoom], its top left proposed at [proposed]: kept on the screen.
+        fun viewport(atZoom: Float = zoom, proposed: Offset = offset): PageViewport =
+            PageViewport.shown(viewWidth, viewHeight, laidOut.width, laidOut.height, atZoom, proposed.x, proposed.y)
+
+        fun clamp(proposed: Offset, atZoom: Float): Offset = viewport(atZoom, proposed).let { Offset(it.left, it.top) }
 
         // The words chosen to copy, per page, and whether a handle is being dragged.
         var selection by remember(laidOut) { mutableStateOf<PageSelection?>(null) }
@@ -354,17 +352,9 @@ private fun PageCanvas(
         // Where the canvas is in the window, for the toolbar.
         var origin by remember { mutableStateOf(Offset.Zero) }
 
-        fun toScreen(x: Float, y: Float): Offset {
-            val scale = fit * zoom
-            val shown = clamp(offset, scale)
-            return Offset(shown.x + x * scale, shown.y + y * scale)
-        }
+        fun toScreen(x: Float, y: Float): Offset = viewport().toScreen(x, y).let { (sx, sy) -> Offset(sx, sy) }
 
-        fun toPage(at: Offset): Offset {
-            val scale = fit * zoom
-            val shown = clamp(offset, scale)
-            return Offset((at.x - shown.x) / scale, (at.y - shown.y) / scale)
-        }
+        fun toPage(at: Offset): Offset = viewport().toPage(at.x, at.y).let { (px, py) -> Offset(px, py) }
 
         // The handles, on the screen, each with the word whose end it is: the start's under the right of the first word
         // (Hebrew reads from the right), the end's under the left of the last.
@@ -412,9 +402,7 @@ private fun PageCanvas(
 
         fun zoomTo(newZoom: Float, around: Offset) {
             val target = newZoom.coerceIn(1f, MaxZoom)
-            val old = fit * zoom
-            val new = fit * target
-            offset = clamp(around - (around - offset) * (new / old), new)
+            offset = clamp(around - (around - offset) * (target / zoom), target)
             zoom = target
         }
 
@@ -422,7 +410,7 @@ private fun PageCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { origin = it.positionInRoot() }
-                .pointerInput(laidOut) {
+                .pointerInput(laidOut, viewWidth, viewHeight) {
                     detectTapGestures(
                         onTap = { at ->
                             // While words are chosen, a tap only lets them go (one on a handle keeps them).
@@ -430,8 +418,8 @@ private fun PageCanvas(
                                 if (handleAt(at) == null) selection = null
                                 return@detectTapGestures
                             }
-                            val scale = fit * zoom
-                            laidOut.blockAt((at.x - offset.x) / scale, (at.y - offset.y) / scale)?.let(tap)
+                            val point = toPage(at)
+                            laidOut.blockAt(point.x, point.y)?.let(tap)
                         },
                         onDoubleTap = { at -> zoomTo(if (zoom > 1.5f) 1f else DoubleTapZoom, at) },
                         onLongPress = if (!PageTextSelectable) null else { at ->
@@ -443,7 +431,7 @@ private fun PageCanvas(
                         },
                     )
                 }
-                .pointerInput(laidOut) {
+                .pointerInput(laidOut, viewWidth, viewHeight) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         // A handle, taken, moves its end of the chosen words (aiming a little over the finger, at the
@@ -473,15 +461,26 @@ private fun PageCanvas(
                         }
                         var pinched = false
                         var swiped = 0f
+                        // A finger held still trembles a little: until it has moved past the touch slop (or a second
+                        // finger comes), nothing moves and nothing is consumed, so a tap and a long press still reach
+                        // the tap detector, which gives either up on any consumed change.
+                        var travel = Offset.Zero
+                        var moving = false
                         do {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.count { it.pressed }
                             val change = event.calculateZoom()
-                            val pan = event.calculatePan()
+                            var pan = event.calculatePan()
                             if (pressed >= 2) pinched = true
+                            if (!moving) {
+                                travel += pan
+                                if (!pinched && change == 1f && travel.getDistance() <= viewConfiguration.touchSlop) continue
+                                moving = true
+                                pan = travel
+                            }
                             if (change != 1f) zoomTo(zoom * change, event.calculateCentroid())
                             if (pan != Offset.Zero) {
-                                offset = clamp(offset + pan, fit * zoom)
+                                offset = clamp(offset + pan, zoom)
                                 // At the page's own width it cannot move sideways: a sideways drag turns it.
                                 if (zoom <= 1.01f && !pinched) swiped += pan.x
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -493,9 +492,9 @@ private fun PageCanvas(
         ) {
             drawIntoCanvas { canvas ->
                 val native = canvas.nativeCanvas
-                val scale = fit * zoom
-                val shown = clamp(offset, scale)
-                native.withTranslation(shown.x, shown.y) {
+                val shown = viewport()
+                val scale = shown.scale
+                native.withTranslation(shown.left, shown.top) {
                     scale(scale, scale)
                     // The paper, then the page on it.
                     drawRect(0f, 0f, laidOut.width, laidOut.height, paperPaint)
