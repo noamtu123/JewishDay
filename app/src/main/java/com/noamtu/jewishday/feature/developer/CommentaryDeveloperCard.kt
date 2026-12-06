@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -67,6 +68,14 @@ class CommentaryDeveloperViewModel @Inject constructor(
     }
 }
 
+// A pack address, short enough to read beside its label: a GitHub release by its tag ("texts-3"), anything else by its
+// host and path, without the scheme.
+internal fun shortAddress(url: String): String {
+    val bare = url.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+    val release = Regex("^github\\.com/[^/]+/[^/]+/releases/download/([^/]+)$").find(bare)
+    return release?.groupValues?.get(1) ?: bare
+}
+
 @Composable
 internal fun CommentaryDeveloperCard(viewModel: CommentaryDeveloperViewModel = hiltViewModel()) {
     val baseUrl by viewModel.baseUrl.collectAsStateWithLifecycle()
@@ -77,7 +86,7 @@ internal fun CommentaryDeveloperCard(viewModel: CommentaryDeveloperViewModel = h
         SectionTitle("Commentary packs")
         ValueRow(
             label = "Download from",
-            value = baseUrl.ifBlank { "Release (${viewModel.releaseUrl})" },
+            value = if (baseUrl.isBlank()) "Release ${shortAddress(viewModel.releaseUrl)}" else shortAddress(baseUrl),
             onClick = { editing = true },
         )
         Spacer(Modifier.height(8.dp))
@@ -100,9 +109,13 @@ internal fun CommentaryDeveloperCard(viewModel: CommentaryDeveloperViewModel = h
                     Text(
                         "An https folder URL that holds the pack files (a test release of your own, say). " +
                             "Android refuses plain http: for files on the computer, install them from a file. " +
-                            "Empty means the release.",
+                            "Empty means the release:",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    // The release's full address, to copy.
+                    SelectionContainer {
+                        Text(viewModel.releaseUrl, style = MaterialTheme.typography.bodySmall)
+                    }
                     OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true)
                 }
             },

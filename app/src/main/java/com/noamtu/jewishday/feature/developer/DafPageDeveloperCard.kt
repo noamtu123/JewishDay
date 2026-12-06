@@ -4,7 +4,8 @@ package com.noamtu.jewishday.feature.developer
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import com.noamtu.jewishday.ui.components.InfoCard
  * The page view of any amud, to hold beside a printed Gemara; and the same amud on Portal HaDaf HaYomi,
  * to check the link lands on it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit, onOpenPortal: (ShasPage) -> Unit) {
     var tractateName by rememberSaveable { mutableStateOf(VilnaShas.first().english) }
@@ -73,7 +75,8 @@ internal fun DafPageDeveloperCard(onOpenPageView: (ShasPage) -> Unit, onOpenPort
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wrapped, not squeezed: side by side the two buttons are wider than a 360dp phone's card.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = amud != null && tractate.book != null, onClick = { amud?.let { onOpenPageView(ShasPage(tractate, it)) } }) {
                 Text("Page view")
             }

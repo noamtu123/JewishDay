@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noamtu.jewishday.BuildConfig
 import com.noamtu.jewishday.core.dafpage.ShasPage
 import com.noamtu.jewishday.data.developerLocationPreset
+import com.noamtu.jewishday.i18n.ProvideLanguage
 import com.noamtu.jewishday.ui.components.InfoCard
 import com.noamtu.jewishday.ui.components.ScreenPaddingValues
 import com.noamtu.jewishday.ui.components.ScreenSurface
@@ -42,7 +43,10 @@ import com.noamtu.jewishday.ui.components.readableWidth
 import java.time.LocalDate
 import java.time.LocalTime
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The developer tools. They are in English only, so they are laid out as English is, left to right, in the Hebrew app
+ * too (dialogs and menus included).
+ */
 @Composable
 fun DeveloperScreen(
     modifier: Modifier = Modifier,
@@ -51,6 +55,19 @@ fun DeveloperScreen(
     onOpenPageView: (ShasPage) -> Unit = {},
     onOpenPortal: (ShasPage) -> Unit = {},
     viewModel: DeveloperViewModel = hiltViewModel(),
+) {
+    ProvideLanguage("en") { DeveloperContent(modifier, onExit, onShowZmanim, onOpenPageView, onOpenPortal, viewModel) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeveloperContent(
+    modifier: Modifier,
+    onExit: () -> Unit,
+    onShowZmanim: () -> Unit,
+    onOpenPageView: (ShasPage) -> Unit,
+    onOpenPortal: (ShasPage) -> Unit,
+    viewModel: DeveloperViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val overrides = state.overrides
